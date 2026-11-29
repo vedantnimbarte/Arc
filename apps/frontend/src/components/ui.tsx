@@ -1,4 +1,11 @@
-import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { CircleAlert, X } from 'lucide-react';
 import { friendlyError } from '../lib/friendlyError';
@@ -8,7 +15,7 @@ import { cn } from '../lib/cn';
 // own buttons and fields, so the same action looked different in every tab.
 // New and touched UI uses these; untouched code migrates as it's edited.
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'warn';
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   // Dark text on the accent: light text on the pale blue fails contrast.
@@ -16,6 +23,8 @@ const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   secondary: 'bg-bg-panel text-fg-base hover:bg-bg-hover',
   ghost: 'text-fg-muted hover:bg-surface-2 hover:text-fg-base',
   danger: 'bg-status-err/15 text-status-err hover:bg-status-err/25',
+  // "Go ahead anyway" on a risk gate (paste review, folder trust).
+  warn: 'bg-status-warn/15 text-status-warn hover:bg-status-warn/25',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -63,7 +72,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       autoComplete="off"
       className={cn(
         'h-8 min-w-0 rounded-md bg-bg-base px-2.5 text-sm text-fg-base ring-1 ring-inset ring-edge-2',
-        'placeholder:text-fg-subtle focus:outline-none focus:ring-accent/50 disabled:opacity-50',
+        'placeholder:text-fg-muted focus:outline-none focus:ring-accent/50 disabled:opacity-50',
         mono ? 'font-mono text-xs' : 'font-display',
         className,
       )}
@@ -71,6 +80,24 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     />
   );
 });
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { mono?: boolean }>(
+  function Textarea({ mono, className, ...rest }, ref) {
+    return (
+      <textarea
+        ref={ref}
+        spellCheck={false}
+        className={cn(
+          'min-w-0 resize-y rounded-md bg-bg-base px-2.5 py-1.5 text-sm text-fg-base ring-1 ring-inset ring-edge-2',
+          'placeholder:text-fg-muted focus:outline-none focus:ring-accent/50 disabled:opacity-50',
+          mono ? 'font-mono text-xs' : 'font-display',
+          className,
+        )}
+        {...rest}
+      />
+    );
+  },
+);
 
 /** What an empty view says: what goes here, and the one thing to do next. */
 export function EmptyState({
@@ -148,7 +175,7 @@ export function ErrorNote({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-fg-subtle hover:text-fg-base"
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-fg-muted hover:text-fg-base"
         >
           <X size={12} strokeWidth={2} />
         </button>

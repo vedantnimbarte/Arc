@@ -3,6 +3,7 @@ import { FileKey } from 'lucide-react';
 import { useSsh } from '../../state/ssh';
 import { fsPickFiles, isTauri } from '../../lib/tauri';
 import { Button, ErrorNote, Input } from '../ui';
+import { useDialogFocus } from '../../lib/focus';
 
 interface ImportKeyDialogProps {
   onClose: () => void;
@@ -13,6 +14,7 @@ interface ImportKeyDialogProps {
  *  and saves the passphrase to the OS keyring. The file itself stays where
  *  it is — we never copy or modify it. */
 export function ImportKeyDialog({ onClose }: ImportKeyDialogProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
   const importKey = useSsh((s) => s.keyImport);
 
   const [path, setPath] = useState('');
@@ -60,8 +62,14 @@ export function ImportKeyDialog({ onClose }: ImportKeyDialogProps) {
   };
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col bg-bg-panel animate-fade-in">
-      <div className="px-4 pb-1 pt-3 font-display text-sm font-semibold text-fg-base">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ssh-import-key-title"
+      className="absolute inset-0 z-10 flex flex-col bg-bg-panel animate-fade-in motion-reduce:animate-none"
+    >
+      <div id="ssh-import-key-title" className="px-4 pb-1 pt-3 font-display text-sm font-semibold text-fg-base">
         Import a key
       </div>
 
@@ -73,7 +81,6 @@ export function ImportKeyDialog({ onClose }: ImportKeyDialogProps) {
           <div className="flex items-center gap-1.5">
             <Input
               mono
-              autoFocus
               value={path}
               onChange={(e) => choosePath(e.target.value)}
               placeholder="/home/you/.ssh/id_ed25519"

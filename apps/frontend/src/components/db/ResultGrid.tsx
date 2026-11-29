@@ -174,7 +174,7 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
 
   // ─── Selection ────────────────────────────────────────────────────────────
 
-  const clickRowNumber = (ri: number, e: React.MouseEvent) => {
+  const clickRowNumber = (ri: number, e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => {
     setSelected((prev) => {
       if (e.shiftKey && anchor.current !== null) {
         const a = order.indexOf(anchor.current);
@@ -242,6 +242,37 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
   const page = browsing?.browse.page ?? 0;
   const go = (p: number) => browsing && browsing.onChange({ ...browsing.browse, page: p });
 
+  /** Arrow keys move between the row numbers and cells (`data-cell`); Home/End
+   *  jump along the row. Keys typed into a cell editor are left alone. */
+  const gridKeys = (e: React.KeyboardEvent<HTMLTableSectionElement>) => {
+    const cell = e.target as HTMLElement;
+    if (!cell.hasAttribute('data-cell')) return;
+    const tr = cell.parentElement as HTMLTableRowElement;
+    const cellsOf = (row: Element | undefined) =>
+      row ? Array.from(row.querySelectorAll<HTMLElement>(':scope > [data-cell]')) : [];
+    const cells = cellsOf(tr);
+    const ci = cells.indexOf(cell);
+    const rows = Array.from(e.currentTarget.rows);
+    const ri = rows.indexOf(tr);
+    const to =
+      e.key === 'ArrowRight'
+        ? cells[ci + 1]
+        : e.key === 'ArrowLeft'
+          ? cells[ci - 1]
+          : e.key === 'ArrowDown'
+            ? cellsOf(rows[ri + 1])[ci]
+            : e.key === 'ArrowUp'
+              ? cellsOf(rows[ri - 1])[ci]
+              : e.key === 'Home'
+                ? cells[0]
+                : e.key === 'End'
+                  ? cells.at(-1)
+                  : undefined;
+    if (!to) return;
+    e.preventDefault();
+    to.focus();
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Grid toolbar: paging and the filter, or what to do with the selection. */}
@@ -262,7 +293,7 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
             <span className="px-1 font-display text-2xs text-fg-base">
               {nSel} row{nSel === 1 ? '' : 's'} selected
             </span>
-            <span className="px-1 font-display text-2xs text-fg-subtle">Copy as</span>
+            <span className="px-1 font-display text-2xs text-fg-muted">Copy as</span>
             {(['csv', 'json', 'sql', 'markdown'] as const).map((f) => (
               <button key={f} type="button" onClick={() => void copySelection(f)} className={BAR_BTN}>
                 <Copy size={11} />
@@ -292,48 +323,56 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
         ) : (
           <>
             {browsing ? (
-              <span className="px-1 font-display text-2xs text-fg-subtle">
+              <span className="px-1 font-display text-2xs text-fg-muted">
                 Filter under each header: text, <code className="font-mono">=v</code>,{' '}
                 <code className="font-mono">&gt;v</code>, <code className="font-mono">null</code>
               </span>
             ) : (
               <label className="flex h-6 w-56 items-center gap-1.5 rounded bg-surface-1 px-2 ring-1 ring-inset ring-edge-1 focus-within:ring-accent/50">
-                <Search size={11} className="shrink-0 text-fg-subtle" />
+                <Search size={11} className="shrink-0 text-fg-subtle" aria-hidden />
                 <input
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Filter rows"
                   aria-label="Filter rows"
                   spellCheck={false}
-                  className="min-w-0 flex-1 bg-transparent font-mono text-xs text-fg-base placeholder:font-display placeholder:text-fg-subtle/70 focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent font-mono text-xs text-fg-base placeholder:font-display placeholder:text-fg-subtle focus:outline-none"
                 />
               </label>
             )}
             {!browsing && (filter || sort) && (
-              <span className="px-1.5 font-display text-2xs tabular-nums text-fg-subtle">
+              <span className="px-1.5 font-display text-2xs tabular-nums text-fg-muted">
                 {order.length} of {result.rows.length}
               </span>
             )}
             <span className="flex-1" />
             {editing ? (
               <>
-                <span className="px-1 font-display text-2xs text-fg-subtle">Double-click a cell to edit</span>
+                <span className="px-1 font-display text-2xs text-fg-muted">Double-click a cell (or press Enter on it) to edit</span>
                 <button type="button" onClick={() => update((e) => void e.inserts.push(new Map()))} className={BAR_BTN}>
                   <Plus size={11} /> Add row
                 </button>
               </>
             ) : (
-              readOnlyReason && <span className="px-1 font-display text-2xs text-fg-subtle">{readOnlyReason}</span>
+              readOnlyReason && <span className="px-1 font-display text-2xs text-fg-muted">{readOnlyReason}</span>
             )}
           </>
         )}
       </div>
+      <span role="status" aria-live="polite" className="sr-only">
+        {filter.trim() ? `${order.length} of ${result.rows.length} rows match` : ''}
+      </span>
 
       <div className="min-h-0 flex-1 overflow-auto">
         {/* Columns size to their content, like an IDE grid — stretching them
             to the pane's width pushed right-aligned numbers far from the
             header they belong to. */}
-        <table className="w-max border-separate border-spacing-0 text-left">
+        <table
+          role="grid"
+          aria-label="Query results"
+          aria-multiselectable
+          className="w-max border-separate border-spacing-0 text-left"
+        >
           <thead className="sticky top-0 z-[2] bg-bg-chrome">
             <tr>
               <th className={cn(TH, GUTTER, 'z-[3] w-10 px-1')} />
@@ -347,6 +386,13 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
                     key={`${c}-${i}`}
                     className={cn(TH, 'cursor-pointer select-none hover:bg-surface-1')}
                     onClick={() => headerClick(i)}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        headerClick(i);
+                      }
+                    }}
                     title={[link && `References ${link.to}`, col && `${col.data_type}${col.nullable ? '' : ' not null'}`].filter(Boolean).join('\n') || undefined}
                     aria-sort={dir === 1 ? 'ascending' : dir === -1 ? 'descending' : undefined}
                   >
@@ -361,7 +407,7 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
                       )}
                     </span>
                     {col && (
-                      <span className="mt-px block font-mono text-[10px] lowercase leading-3 text-fg-subtle">
+                      <span className="mt-px block font-mono text-[10px] lowercase leading-3 text-fg-muted">
                         {col.data_type}
                       </span>
                     )}
@@ -390,13 +436,14 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
               </tr>
             )}
           </thead>
-          <tbody>
-            {order.map((ri) => {
+          <tbody onKeyDown={gridKeys}>
+            {order.map((ri, pos) => {
               const deleted = edits?.deletes.has(ri) ?? false;
               const isSel = selected.has(ri);
               return (
                 <tr
                   key={ri}
+                  aria-selected={isSel}
                   className={cn(
                     'group/row hover:bg-surface-1',
                     deleted && 'bg-status-err/[0.09]',
@@ -405,10 +452,19 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
                 >
                   <td
                     onClick={(e) => clickRowNumber(ri, e)}
+                    data-cell
+                    // The first row number is the grid's one Tab stop; arrows go on from there.
+                    tabIndex={pos === 0 ? 0 : -1}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        clickRowNumber(ri, e);
+                      }
+                    }}
                     className={cn(
                       GUTTER,
                       'h-6 w-10 cursor-pointer select-none px-1.5 text-right font-mono text-2xs tabular-nums',
-                      isSel ? 'text-fg-base' : 'text-fg-subtle hover:text-fg-base',
+                      isSel ? 'text-fg-base' : 'text-fg-muted hover:text-fg-base',
                     )}
                     title={`Select row (Shift: range, ${MOD_KEY}: add)`}
                   >
@@ -444,7 +500,16 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
                       <td
                         key={ci}
                         title={value ?? 'NULL'}
+                        data-cell
+                        tabIndex={-1}
                         onDoubleClick={() => editing && !deleted && setEditingCell({ row: ri, col: ci })}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget || !editing || deleted) return;
+                          if (e.key === 'Enter' || e.key === 'F2') {
+                            e.preventDefault();
+                            setEditingCell({ row: ri, col: ci });
+                          }
+                        }}
                         className={cn(
                           TD,
                           'group/cell',
@@ -505,7 +570,15 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
                   return (
                     <td
                       key={ci}
+                      data-cell
+                      tabIndex={-1}
                       onDoubleClick={() => setEditingCell({ row: key, col: ci })}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === 'F2')) {
+                          e.preventDefault();
+                          setEditingCell({ row: key, col: ci });
+                        }
+                      }}
                       className={cn(TD, 'text-fg-base/90', isEditing && 'p-0')}
                     >
                       {isEditing ? (
@@ -517,7 +590,7 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
                       ) : has ? (
                         <CellText value={row.get(c) ?? null} />
                       ) : (
-                        <span className="italic text-fg-subtle/60">&lt;default&gt;</span>
+                        <span className="italic text-fg-muted">&lt;default&gt;</span>
                       )}
                     </td>
                   );
@@ -557,7 +630,7 @@ function ColumnFilter({ value, onCommit }: { value: string; onCommit: (v: string
       placeholder="filter"
       spellCheck={false}
       className={cn(
-        'h-6 w-full min-w-[5rem] bg-transparent px-2.5 font-mono text-xs font-normal normal-case tracking-normal text-fg-base placeholder:text-fg-subtle/40 focus:bg-bg-base focus:outline-none',
+        'h-6 w-full min-w-[5rem] bg-transparent px-2.5 font-mono text-xs font-normal normal-case tracking-normal text-fg-base placeholder:text-fg-subtle focus:bg-bg-base focus:outline-none focus:ring-1 focus:ring-inset focus:ring-accent/60',
         value && 'bg-accent-soft',
       )}
     />
@@ -565,7 +638,7 @@ function ColumnFilter({ value, onCommit }: { value: string; onCommit: (v: string
 }
 
 function CellText({ value }: { value: string | null }) {
-  return value === null ? <span className="italic text-fg-subtle/60">&lt;null&gt;</span> : <>{value}</>;
+  return value === null ? <span className="italic text-fg-muted">&lt;null&gt;</span> : <>{value}</>;
 }
 
 /** In-cell input. Enter commits, Escape cancels, the NULL button commits NULL. */
@@ -599,9 +672,14 @@ function CellEditor({
         placeholder={initial === null ? 'NULL' : undefined}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== 'Escape') return;
+          // Keep keyboard focus on the cell once the editor goes away.
+          const cell = ref.current?.closest('td');
           if (e.key === 'Enter') finish(() => onCommit(text));
-          if (e.key === 'Escape') finish(onCancel);
+          else finish(onCancel);
+          cell?.focus();
         }}
+        aria-label="Cell value"
         // Leaving an untouched NULL cell keeps it NULL rather than ''.
         onBlur={() => finish(() => onCommit(text === '' && initial === null ? null : text))}
         spellCheck={false}
@@ -615,7 +693,7 @@ function CellEditor({
           finish(() => onCommit(null));
         }}
         title="Set to NULL"
-        className="shrink-0 px-1.5 font-sans text-2xs text-fg-subtle hover:text-fg-base"
+        className="shrink-0 px-1.5 font-sans text-2xs text-fg-muted hover:text-fg-base"
       >
         NULL
       </button>

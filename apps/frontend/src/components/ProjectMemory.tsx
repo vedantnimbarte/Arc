@@ -48,7 +48,11 @@ export function ProjectMemory() {
 
         {error != null && <ErrorNote error={error} onDismiss={() => setError(null)} />}
         {!memory ? (
-          !error && <p className="font-display text-sm text-fg-muted">Reading project memory…</p>
+          !error && (
+            <p role="status" className="font-display text-sm text-fg-muted">
+              Reading project memory…
+            </p>
+          )
         ) : (
           <>
             <Section title="Project rules">
@@ -93,16 +97,14 @@ export function ProjectMemory() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-1 rounded-xl bg-surface-1 p-3">
-      <div className="px-1 pb-1 font-display text-xs font-medium text-fg-muted">
-        {title}
-      </div>
+      <h2 className="px-1 pb-1 font-display text-xs font-medium text-fg-muted">{title}</h2>
       {children}
     </section>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="px-1 font-display text-xs text-fg-subtle">{children}</p>;
+  return <p className="px-1 font-display text-xs text-fg-muted">{children}</p>;
 }
 
 function FileRow({ file, onOpen }: { file: MemoryFile; onOpen: (path: string) => void }) {
@@ -127,7 +129,7 @@ function ItemRow({ item, onOpen }: { item: MemoryItem; onOpen: (path: string) =>
     >
       <span className="flex items-center gap-2 text-sm text-fg-base">
         {item.name}
-        <span className="rounded bg-surface-2 px-1 text-2xs text-fg-subtle">{item.scope}</span>
+        <span className="rounded bg-surface-2 px-1 text-2xs text-fg-muted">{item.scope}</span>
       </span>
       {item.description && (
         <span className="line-clamp-2 text-xs text-fg-muted">{item.description}</span>

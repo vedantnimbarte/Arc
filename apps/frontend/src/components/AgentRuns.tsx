@@ -33,7 +33,7 @@ import { askConfirm, askText } from '../state/confirm';
 import { toast, toastError } from '../state/toast';
 import { HunkBlock, parseDiff } from './DiffView';
 import { Select } from './Select';
-import { ErrorNote } from './ui';
+import { EmptyState, ErrorNote } from './ui';
 import { friendlyError } from '../lib/friendlyError';
 
 /**
@@ -123,7 +123,7 @@ export function AgentRuns() {
           <span className="font-display text-xs font-medium tracking-tight text-fg-base">
             Agent runs
           </span>
-          <span className="font-display text-2xs tabular-nums text-fg-subtle">
+          <span role="status" className="font-display text-2xs tabular-nums text-fg-muted">
             {groups
               ? `${groups.length} launch${groups.length === 1 ? '' : 'es'} with separate checkouts`
               : ''}
@@ -136,7 +136,12 @@ export function AgentRuns() {
           aria-label="Refresh agent runs"
           className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
         >
-          <RefreshCw size={11} strokeWidth={2} className={cn(loading && 'animate-spin')} />
+          <RefreshCw
+            size={11}
+            strokeWidth={2}
+            aria-hidden
+            className={cn(loading && 'animate-spin motion-reduce:animate-none')}
+          />
         </button>
       </div>
 
@@ -174,19 +179,13 @@ export function AgentRuns() {
 }
 
 function Empty({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-8 text-center">
-      <Trophy size={18} strokeWidth={1.6} className="text-fg-subtle" />
-      <p className="font-display text-xs text-fg-muted">{title}</p>
-      <p className="max-w-sm font-display text-2xs leading-relaxed text-fg-subtle">{body}</p>
-    </div>
-  );
+  return <EmptyState icon={Trophy} title={title} body={body} className="min-h-0 flex-1" />;
 }
 
 const STATUS_LABEL: Record<RunStatus, { text: string; tone: string }> = {
   running: { text: 'running', tone: 'text-accent-bright' },
   waiting: { text: 'waiting on you', tone: 'text-status-warn' },
-  exited: { text: 'exited', tone: 'text-fg-subtle' },
+  exited: { text: 'exited', tone: 'text-fg-muted' },
 };
 
 function GroupBlock({
@@ -206,11 +205,16 @@ function GroupBlock({
 }) {
   return (
     <li className={cn('mb-px', selected && 'bg-surface-1')}>
-      <button type="button" onClick={onSelect} className="block w-full px-3 pb-1 pt-2 text-left">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={selected || undefined}
+        className="block w-full px-3 pb-1 pt-2 text-left"
+      >
         <p className="truncate font-display text-xs text-fg-base" title={group.label}>
           {group.label}
         </p>
-        <p className="truncate font-display text-2xs text-fg-subtle">
+        <p className="truncate font-display text-2xs text-fg-muted">
           {[
             group.agent,
             group.baseBranch ? `from ${group.baseBranch}` : 'no base branch',
@@ -227,7 +231,7 @@ function GroupBlock({
           const label = STATUS_LABEL[status];
           return (
             <li key={run.path} className="group/run flex items-center gap-2 px-3 py-1">
-              <span className={cn('shrink-0 text-2xs', label.tone)} title={label.text}>
+              <span className={cn('shrink-0 text-2xs', label.tone)} aria-hidden>
                 ●
               </span>
               <div className="min-w-0 flex-1">
@@ -235,7 +239,7 @@ function GroupBlock({
                   {tab?.title ?? `${group.agent ?? 'Agent'} ${run.index}`}
                   <span className={cn('ml-1.5 font-display text-2xs', label.tone)}>{label.text}</span>
                 </p>
-                <p className="truncate font-mono text-2xs text-fg-subtle" title={run.path}>
+                <p className="truncate font-mono text-2xs text-fg-muted" title={run.path}>
                   {run.branch} ·{' '}
                   {run.prunable ? (
                     'checkout missing'
@@ -259,7 +263,7 @@ function GroupBlock({
                   )}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-0.5 opacity-60 group-hover/run:opacity-100">
+              <div className="flex shrink-0 items-center gap-0.5 opacity-60 focus-within:opacity-100 group-hover/run:opacity-100">
                 {group.baseBranch && !run.prunable && (
                   <IconButton
                     label={`Merge into ${group.baseBranch}`}
@@ -372,32 +376,38 @@ function Compare({ group, stats }: { group: RaceGroup; stats: Record<string, Sta
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-2 px-3 py-1.5">
         <Select value={left} options={options} onChange={setLeft} ariaLabel="Compare from" mono size="compact" className="w-56" />
-        <span className="font-display text-2xs text-fg-subtle">→</span>
+        <span className="font-display text-2xs text-fg-subtle" aria-hidden>
+          →
+        </span>
         <Select value={right} options={options} onChange={setRight} ariaLabel="Compare to" mono size="compact" className="w-56" />
         {files && (
-          <span className="ml-auto font-display text-2xs tabular-nums text-fg-subtle">
+          <span className="ml-auto font-display text-2xs tabular-nums text-fg-muted">
             {files.files.length} files <span className="text-status-ok">+{files.insertions}</span>{' '}
             <span className="text-status-err">−{files.deletions}</span>
           </span>
         )}
       </div>
 
+      <span role="status" className="sr-only">
+        {files ? `${files.files.length} file${files.files.length === 1 ? '' : 's'} differ` : ''}
+      </span>
       {error != null && <ErrorNote error={error} className="mx-3 mb-1.5" />}
 
       <div className="flex min-h-0 flex-1">
         <ul className="w-56 shrink-0 overflow-y-auto bg-bg-chrome py-1">
           {!from || !to ? (
-            <li className="px-3 py-1 font-display text-2xs text-fg-subtle">
+            <li className="px-3 py-1 font-display text-2xs text-fg-muted">
               {left === right ? 'Pick two different sides to compare.' : 'Reading…'}
             </li>
           ) : files?.files.length === 0 ? (
-            <li className="px-3 py-1 font-display text-2xs text-fg-subtle">No differences.</li>
+            <li className="px-3 py-1 font-display text-2xs text-fg-muted">No differences.</li>
           ) : (
             files?.files.map((f) => (
               <li key={f.path}>
                 <button
                   type="button"
                   onClick={() => setFile(f.path)}
+                  aria-current={f.path === file || undefined}
                   title={f.path}
                   className={cn(
                     'flex w-full items-center gap-2 px-3 py-0.5 text-left font-mono text-2xs',
@@ -415,14 +425,14 @@ function Compare({ group, stats }: { group: RaceGroup; stats: Record<string, Sta
         <div className="min-w-0 flex-1 overflow-auto text-sm">
           {file && (
             <div className="flex bg-surface-1">
-              <div className="w-1/2 truncate px-3 py-1 font-mono text-2xs text-fg-subtle">
+              <div className="w-1/2 truncate px-3 py-1 font-mono text-2xs text-fg-muted">
                 {labelOf(left)}
               </div>
-              <div className="w-1/2 truncate px-3 py-1 font-mono text-2xs text-fg-subtle">{labelOf(right)}</div>
+              <div className="w-1/2 truncate px-3 py-1 font-mono text-2xs text-fg-muted">{labelOf(right)}</div>
             </div>
           )}
           {file && diff !== null && hunks.length === 0 && (
-            <p className="px-3 py-3 font-display text-xs text-fg-subtle">No text changes (binary or permissions only).</p>
+            <p className="px-3 py-3 font-display text-xs text-fg-muted">No text changes (binary or permissions only).</p>
           )}
           {hunks.map((hunk, i) => (
             // `head` scope: a comparison is read-only, so no stage/discard.

@@ -498,7 +498,9 @@ impl Tunnel {
         dest_port: u16,
         asker: Option<crate::HostKeyAsker>,
     ) -> Result<Tunnel> {
-        let dialed = crate::dial(target, jump, 30, asker, None).await?;
+        let target = crate::SshLogin::from(target);
+        let jump = jump.map(crate::SshLogin::from);
+        let dialed = crate::dial(&target, jump.as_ref(), 30, asker, None).await?;
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
             .await
             .context("listen on 127.0.0.1")?;

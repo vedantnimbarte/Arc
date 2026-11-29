@@ -2,9 +2,20 @@ import { useState } from 'react';
 import { useSsh } from '../../state/ssh';
 import { Select } from '../Select';
 import { Button, ErrorNote, Input } from '../ui';
-import type { SshForwardSpec, SshHost } from '../../lib/tauri';
+import type { SshAuthKind, SshForwardSpec, SshHost } from '../../lib/tauri';
+import { cn } from '../../lib/cn';
 import { ForwardInput, ForwardRow } from './ForwardControls';
-import { withForward } from './common';
+import { authLabel, withForward } from './common';
+import { useDialogFocus } from '../../lib/focus';
+
+const AUTH_KINDS: SshAuthKind[] = ['key', 'password', 'agent'];
+
+const AUTH_HINT: Record<SshAuthKind, string | undefined> = {
+  key: undefined,
+  password: 'Arc asks for it when you connect, and can keep it in your system keychain.',
+  agent:
+    'Uses the keys your running SSH agent holds: ssh-agent, or on Windows the OpenSSH Authentication Agent or Pageant.',
+};
 
 interface HostEditDialogProps {
   /** Existing host, or null when creating a new one. */
@@ -21,6 +32,7 @@ export function HostEditDialog({ existing, onClose }: HostEditDialogProps) {
   const hosts = useSsh((s) => s.hosts);
   const upsert = useSsh((s) => s.hostUpsert);
   const setDetail = useSsh((s) => s.openHostDetail);
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
 
   const [name, setName] = useState(existing?.name ?? '');
   const [host, setHost] = useState(existing?.host ?? '');
@@ -30,6 +42,7 @@ export function HostEditDialog({ existing, onClose }: HostEditDialogProps) {
   const [identityId, setIdentityId] = useState(
     existing ? existing.identity_id ?? '' : keys.length === 1 ? keys[0]!.id : '',
   );
+  const [auth, setAuth] = useState<SshAuthKind>(existing?.auth ?? 'key');
   const [keepalive, setKeepalive] = useState(String(existing?.keepalive_secs ?? 30));
   const [startupCmd, setStartupCmd] = useState(existing?.startup_cmd ?? '');
   const [jumpHostId, setJumpHostId] = useState(existing?.jump_host_id ?? '');
@@ -57,6 +70,8 @@ export function HostEditDialog({ existing, onClose }: HostEditDialogProps) {
         host: host.trim(),
         port: Math.max(1, parseInt(port, 10) || 22),
         username: username.trim(),
+        auth,
+        // Kept when switching away, so switching back doesn't lose it.
         identity_id: identityId || null,
         keepalive_secs: Math.max(0, parseInt(keepalive, 10) || 30),
         startup_cmd: startupCmd.trim() ? startupCmd : null,
@@ -74,15 +89,21 @@ export function HostEditDialog({ existing, onClose }: HostEditDialogProps) {
   };
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col bg-bg-panel animate-fade-in">
-      <div className="px-4 pb-1 pt-3 font-display text-sm font-semibold text-fg-base">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ssh-host-form-title"
+      className="absolute inset-0 z-10 flex flex-col bg-bg-panel animate-fade-in motion-reduce:animate-none"
+    >
+      <div id="ssh-host-form-title" className="px-4 pb-1 pt-3 font-display text-sm font-semibold text-fg-base">
         {existing ? 'Edit host' : 'Add a host'}
       </div>
       <form id="ssh-host-form" onSubmit={submit} className="flex-1 overflow-y-auto px-4 py-3">
         <FormRow label="Host address">
           <Input
             mono
-            autoFocus
+            aria-label="Host address"
             value={host}
             onChange={(e) => setHost(e.target.value)}
             placeholder="server.example.com or 10.0.4.21"
@@ -93,6 +114,7 @@ export function HostEditDialog({ existing, onClose }: HostEditDialogProps) {
           <FormRow label="User name">
             <Input
               mono
+              aria-label="User name"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="ubuntu"
@@ -102,6 +124,7 @@ export function HostEditDialog({ existing, onClose }: HostEditDialogProps) {
           <FormRow label="Port">
             <Input
               mono
+              aria-label="Port"
               value={port}
               onChange={(e) => setPort(e.target.value)}
               placeholder="22"
@@ -110,29 +133,59 @@ export function HostEditDialog({ existing, onClose }: HostEditDialogProps) {
             />
           </FormRow>
         </div>
-        <FormRow
-          label="Sign in with"
-          hint={
-            keys.length === 0
-              ? 'Arc signs in with a key file. You have none yet: save this host, then create or import one under Keys.'
-              : undefined
-          }
-        >
-          <Select
-            value={identityId}
-            onChange={setIdentityId}
-            ariaLabel="Key"
-            options={[
-              {
-                value: '',
-                label: 'No key yet',
-                hint: "You can save the host, but it can't connect until it has a key.",
-                risky: true,
-              },
-              ...keys.map((k) => ({ value: k.id, label: k.name, hint: `Key file · ${k.kind}` })),
-            ]}
-          />
+        <FormRow label="Sign in with" hint={AUTH_HINT[auth]}>
+          {/* Native radios, so arrow keys move between them. */}
+          <div
+            role="radiogroup"
+            aria-label="Sign in with"
+            className="grid grid-cols-3 gap-0.5 rounded-md bg-bg-base p-0.5 ring-1 ring-inset ring-edge-2"
+          >
+            {AUTH_KINDS.map((kind) => (
+              <label
+                key={kind}
+                className={cn(
+                  'flex cursor-pointer items-center justify-center rounded-[5px] px-2 py-1 font-display text-xs transition-colors focus-within:ring-1 focus-within:ring-accent/60',
+                  auth === kind ? 'bg-surface-2 text-fg-base' : 'text-fg-muted hover:text-fg-base',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="ssh-auth"
+                  value={kind}
+                  checked={auth === kind}
+                  onChange={() => setAuth(kind)}
+                  className="sr-only"
+                />
+                {authLabel(kind)}
+              </label>
+            ))}
+          </div>
         </FormRow>
+        {auth === 'key' && (
+          <FormRow
+            label="Key"
+            hint={
+              keys.length === 0
+                ? 'You have no keys yet: save this host, then create or import one under Keys.'
+                : undefined
+            }
+          >
+            <Select
+              value={identityId}
+              onChange={setIdentityId}
+              ariaLabel="Key"
+              options={[
+                {
+                  value: '',
+                  label: 'No key yet',
+                  hint: "You can save the host, but it can't connect until it has a key.",
+                  risky: true,
+                },
+                ...keys.map((k) => ({ value: k.id, label: k.name, hint: `Key file · ${k.kind}` })),
+              ]}
+            />
+          </FormRow>
+        )}
         <FormRow label="Name (optional)">
           <Input
             value={name}

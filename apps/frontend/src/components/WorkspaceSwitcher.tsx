@@ -4,6 +4,7 @@ import { Check, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useWorkspace, type WorkspaceMeta } from '../state/workspace';
 import { groupColorDef, rgba } from '../lib/tabGroups';
 import { cn } from '../lib/cn';
+import { useMenuFocus } from '../lib/focus';
 import { WorkspaceEditPanel, DEFAULT_WORKSPACE_COLOR as DEFAULT_COLOR } from './WorkspaceEditPanel';
 import { askConfirm } from '../state/confirm';
 
@@ -57,6 +58,7 @@ export function WorkspaceSwitcher() {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const menu = useMenuFocus(panelRef, open && !!pos);
 
   const active = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
   const countFor = (id: string) => tabs.reduce((n, t) => (t.workspaceId === id ? n + 1 : n), 0);
@@ -166,10 +168,10 @@ export function WorkspaceSwitcher() {
               </div>
             ) : (
               <>
-                <div className="px-3 pb-1 pt-2 font-display text-2xs text-fg-subtle/80">
+                <div id="workspace-menu-label" className="px-3 pb-1 pt-2 font-display text-2xs text-fg-muted">
                   Workspaces
                 </div>
-                <div role="menu" className="max-h-[60vh] overflow-y-auto px-1 pb-1">
+                <div role="menu" aria-labelledby="workspace-menu-label" {...menu} className="max-h-[60vh] overflow-y-auto px-1 pb-1">
                   {workspaces.map((w) => {
                     const isActive = w.id === active.id;
                     const count = countFor(w.id);
@@ -188,15 +190,16 @@ export function WorkspaceSwitcher() {
                             switchWorkspace(w.id);
                             close();
                           }}
-                          className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
+                          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left"
                         >
                           <WorkspaceBadge w={w} size={20} />
                           <span className="min-w-0 flex-1 truncate font-display text-sm tracking-tight text-fg-base/90">
                             {w.name}
                           </span>
                           <span
-                            className="font-display text-2xs tabular-nums text-fg-subtle"
+                            className="font-display text-2xs tabular-nums text-fg-muted"
                             title={`${count} tab${count === 1 ? '' : 's'}`}
+                            aria-label={`${count} tab${count === 1 ? '' : 's'}`}
                           >
                             {count}
                           </span>
@@ -204,6 +207,7 @@ export function WorkspaceSwitcher() {
                             size={13}
                             strokeWidth={2.2}
                             className={cn('shrink-0 text-accent-bright', !isActive && 'invisible')}
+                            aria-hidden
                           />
                         </button>
                         <div className="flex shrink-0 items-center gap-0.5 pr-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">

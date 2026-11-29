@@ -335,7 +335,7 @@ function TitleBar({
           <span
             className={cn(
               'rounded-full bg-surface-1 px-1.5 py-[1px] font-mono text-2xs tabular-nums text-fg-muted',
-              loading && 'animate-pulse-soft',
+              loading && 'animate-pulse-soft motion-reduce:animate-none',
             )}
           >
             {commitCount}
@@ -345,7 +345,7 @@ function TitleBar({
       <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
         <button
           onClick={() => { useGitUi.getState().openPrList(); useGitUi.getState().setPrExpanded(true); }}
-          className="group flex h-6 items-center gap-1 rounded-full px-2 text-fg-subtle transition-all duration-200 ease-out hover:bg-surface-2 hover:text-fg-base active:scale-95"
+          className="group flex h-6 items-center gap-1 rounded-full px-2 text-fg-muted transition-all duration-200 ease-out hover:bg-surface-2 hover:text-fg-base active:scale-95"
           aria-label="Pull requests"
           title="Pull requests"
         >
@@ -354,7 +354,7 @@ function TitleBar({
         </button>
         <button
           onClick={() => useGitUi.getState().setRebasePanelOpen(true)}
-          className="group flex h-6 items-center gap-1 rounded-full px-2 text-fg-subtle transition-all duration-200 ease-out hover:bg-surface-2 hover:text-fg-base active:scale-95"
+          className="group flex h-6 items-center gap-1 rounded-full px-2 text-fg-muted transition-all duration-200 ease-out hover:bg-surface-2 hover:text-fg-base active:scale-95"
           aria-label="Reorder commits (interactive rebase)"
           title="Reorder commits (interactive rebase)"
         >
@@ -363,7 +363,7 @@ function TitleBar({
         </button>
         <button
           onClick={onRefresh}
-          className="group flex h-6 w-6 items-center justify-center rounded-full text-fg-subtle transition-all duration-200 ease-out hover:bg-surface-2 hover:text-fg-base active:scale-90"
+          className="group flex h-6 w-6 items-center justify-center rounded-full text-fg-muted transition-all duration-200 ease-out hover:bg-surface-2 hover:text-fg-base active:scale-90"
           aria-label="Refresh"
           title="Refresh"
         >
@@ -372,13 +372,13 @@ function TitleBar({
             strokeWidth={2.1}
             className={cn(
               'transition-transform duration-500 ease-apple group-hover:rotate-180',
-              loading && 'animate-spin',
+              loading && 'animate-spin motion-reduce:animate-none',
             )}
           />
         </button>
         <button
           onClick={close}
-          className="group flex h-6 w-6 items-center justify-center rounded-full text-fg-subtle transition-all duration-200 ease-out hover:bg-status-err/15 hover:text-status-err active:scale-90"
+          className="group flex h-6 w-6 items-center justify-center rounded-full text-fg-muted transition-all duration-200 ease-out hover:bg-status-err/15 hover:text-status-err active:scale-90"
           aria-label="Close"
           title="Close (Esc)"
         >

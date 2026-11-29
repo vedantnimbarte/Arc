@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { DbSafety } from '../../lib/tauri';
 import { cn } from '../../lib/cn';
+import { rovingKeyDown } from '../../lib/focus';
 
 /**
  * Shared chrome for the database client, in an IDE's vocabulary: dense tool
@@ -72,6 +73,7 @@ export function ToolButton({
   tone,
   children,
   spin,
+  expanded,
 }: {
   icon: LucideIcon;
   /** Tooltip and accessible name. */
@@ -84,6 +86,8 @@ export function ToolButton({
   /** Optional visible text after the icon. */
   children?: ReactNode;
   spin?: boolean;
+  /** Set when the button opens a menu: whether it is open. */
+  expanded?: boolean;
 }) {
   return (
     <button
@@ -92,7 +96,9 @@ export function ToolButton({
       disabled={disabled}
       title={label}
       aria-label={children ? undefined : label}
-      aria-pressed={active}
+      aria-pressed={expanded === undefined ? active : undefined}
+      aria-haspopup={expanded === undefined ? undefined : 'menu'}
+      aria-expanded={expanded}
       className={cn(
         'flex h-6 shrink-0 items-center gap-1 rounded font-display text-xs transition-colors',
         children ? 'px-1.5' : 'w-6 justify-center',
@@ -107,7 +113,7 @@ export function ToolButton({
           'shrink-0',
           tone === 'run' && 'fill-status-ok/80 text-status-ok',
           tone === 'stop' && 'fill-status-err/80 text-status-err',
-          spin && 'animate-spin',
+          spin && 'animate-spin motion-reduce:animate-none',
         )}
       />
       {children}
@@ -137,10 +143,13 @@ export function ToolWindowHeader({
   children,
   actions,
   className,
+  tabsLabel,
 }: {
   children: ReactNode;
   actions?: ReactNode;
   className?: string;
+  /** Set when the children are ToolTabs: names the tab list. */
+  tabsLabel?: string;
 }) {
   return (
     <div
@@ -149,7 +158,17 @@ export function ToolWindowHeader({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">{children}</div>
+      <div
+        role={tabsLabel ? 'tablist' : undefined}
+        aria-label={tabsLabel}
+        // Arrow keys step between tabs, wherever the tablist sits inside.
+        onKeyDown={(e) =>
+          (e.target as HTMLElement).getAttribute('role') === 'tab' && rovingKeyDown(e, '[role="tab"]', 'horizontal')
+        }
+        className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
+      >
+        {children}
+      </div>
       {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
     </div>
   );
@@ -178,12 +197,12 @@ export function ToolTab({
       className={cn(
         'relative flex h-8 shrink-0 items-center gap-1.5 px-2.5 font-display text-xs transition-colors',
         'focus-visible:outline-none focus-visible:shadow-focus',
-        active ? 'text-fg-base' : 'text-fg-subtle hover:text-fg-muted',
+        active ? 'text-fg-base' : 'text-fg-muted hover:text-fg-base',
       )}
     >
       {Icon && <Icon size={12} strokeWidth={2} className={active ? 'text-accent-bright' : undefined} />}
       {children}
-      {count != null && <span className="font-display text-2xs tabular-nums text-fg-subtle">{count}</span>}
+      {count != null && <span className="font-display text-2xs tabular-nums text-fg-muted">{count}</span>}
       <span
         aria-hidden
         className={cn('absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-accent', active ? 'opacity-100' : 'opacity-0')}
@@ -198,7 +217,7 @@ export function ToolTitle({ icon: Icon, title, subtitle }: { icon: LucideIcon; t
     <span className="flex min-w-0 items-center gap-1.5 px-1">
       <Icon size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" />
       <span className="truncate font-mono text-xs font-medium text-fg-base">{title}</span>
-      {subtitle && <span className="truncate font-display text-2xs text-fg-subtle">{subtitle}</span>}
+      {subtitle && <span className="truncate font-display text-2xs text-fg-muted">{subtitle}</span>}
     </span>
   );
 }
@@ -227,7 +246,7 @@ export function ObjIcon({ kind, size = 12 }: { kind: ObjKind; size?: number }) {
 
 export function StatusBar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-6 shrink-0 items-center gap-3 overflow-hidden bg-bg-chrome px-3 font-display text-2xs text-fg-subtle">
+    <div className="flex h-6 shrink-0 items-center gap-3 overflow-hidden bg-bg-chrome px-3 font-display text-2xs text-fg-muted">
       {children}
     </div>
   );
@@ -258,7 +277,7 @@ export function EnvBadge({ env }: { env: Env }) {
 /** Empty or loading centre of a tool window. */
 export function Placeholder({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-full min-h-[8rem] flex-col items-center justify-center gap-2 px-6 text-center font-display text-xs text-fg-subtle">
+    <div className="flex h-full min-h-[8rem] flex-col items-center justify-center gap-2 px-6 text-center font-display text-xs text-fg-muted">
       {children}
     </div>
   );
@@ -299,21 +318,28 @@ export function ToolMenu({
   const anchor = useRef<HTMLSpanElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
+  /** Close; from the keyboard, hand focus back to the button that opened it. */
+  const close = (refocus: boolean) => {
+    setPos(null);
+    if (refocus) anchor.current?.querySelector('button')?.focus();
+  };
+
   useEffect(() => {
     if (!pos) return;
+    list.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([disabled])')?.focus();
     const away = (e: MouseEvent) => {
       const t = e.target as Node;
       if (!list.current?.contains(t) && !anchor.current?.contains(t)) setPos(null);
     };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPos(null);
-    const close = () => setPos(null);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close(list.current?.contains(document.activeElement) ?? false);
+    const onResize = () => setPos(null);
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc);
-    window.addEventListener('resize', close);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('mousedown', away);
       document.removeEventListener('keydown', esc);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', onResize);
     };
   }, [pos]);
 
@@ -325,8 +351,8 @@ export function ToolMenu({
 
   return (
     <>
-      <span ref={anchor} className="flex shrink-0" aria-haspopup="menu" aria-expanded={!!pos}>
-        <ToolButton icon={icon} label={label} active={!!pos} onClick={toggle}>
+      <span ref={anchor} className="flex shrink-0">
+        <ToolButton icon={icon} label={label} active={!!pos} expanded={!!pos} onClick={toggle}>
           {children}
         </ToolButton>
       </span>
@@ -335,6 +361,11 @@ export function ToolMenu({
           ref={list}
           role="menu"
           aria-label={label}
+          onKeyDown={(e) => {
+            rovingKeyDown(e);
+            if (e.defaultPrevented) e.stopPropagation();
+            if (e.key === 'Tab') setPos(null);
+          }}
           className="fixed z-50 min-w-[12rem] rounded-lg bg-bg-panel p-1 shadow-sheet ring-1 ring-edge-2"
           style={pos}
         >
@@ -350,7 +381,7 @@ export function ToolMenu({
                 disabled={item.disabled}
                 title={item.hint}
                 onClick={() => {
-                  setPos(null);
+                  close(true);
                   item.onClick();
                 }}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-display text-xs text-fg-base transition-colors hover:bg-bg-hover focus-visible:bg-bg-hover focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
@@ -372,4 +403,4 @@ export const textBtn =
 export const primaryBtn =
   'flex h-6 shrink-0 items-center gap-1 rounded bg-accent px-2.5 font-display text-xs font-semibold text-bg-base transition-colors hover:bg-accent-bright focus-visible:outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-35';
 export const inputCls =
-  'h-7 rounded bg-surface-1 px-2 font-mono text-xs text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle/70 focus:outline-none focus:ring-accent/60';
+  'h-7 rounded bg-surface-1 px-2 font-mono text-xs text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle focus:outline-none focus:ring-accent/60';

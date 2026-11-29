@@ -140,7 +140,7 @@ export function PullsView() {
       detail={
         selected === null ? (
           <div className="flex h-full items-center justify-center px-8">
-            <p className="max-w-xs text-center font-display text-xs text-fg-subtle">
+            <p className="max-w-xs text-center font-display text-xs text-fg-muted">
               Pick a pull request to read its conversation and diff.
             </p>
           </div>
@@ -267,7 +267,7 @@ function PullDetail({
         facts={
           <>
             <Avatar src={pr.author_avatar} login={pr.author} />
-            <span className="font-display text-2xs text-fg-subtle">wants to merge</span>
+            <span className="font-display text-2xs text-fg-muted">wants to merge</span>
             <BranchFlow head={pr.head} base={pr.base} />
             <span className="font-mono text-2xs tabular-nums">
               <span className="text-status-ok">+{additions}</span>{' '}
@@ -282,7 +282,7 @@ function PullDetail({
                     ? 'text-status-ok'
                     : r.state === 'CHANGES_REQUESTED'
                       ? 'text-status-err'
-                      : 'text-fg-subtle',
+                      : 'text-fg-muted',
                 )}
               >
                 {r.author} {reviewWord(r.state)}
@@ -385,7 +385,7 @@ function TabButton({
         'focus-visible:outline-none focus-visible:shadow-focus',
         active
           ? 'border-accent font-medium text-fg-base'
-          : 'border-transparent text-fg-subtle hover:text-fg-muted',
+          : 'border-transparent text-fg-muted hover:text-fg-base',
       )}
     >
       <Icon size={13} strokeWidth={2} />
@@ -472,7 +472,7 @@ function FileList({ files }: { files: GitHostPrDetail['files'] }) {
               />
               <FileStatus status={f.status} />
               <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                <span className="text-fg-subtle">{slash >= 0 ? f.path.slice(0, slash + 1) : ''}</span>
+                <span className="text-fg-muted">{slash >= 0 ? f.path.slice(0, slash + 1) : ''}</span>
                 <span className="text-fg-base/90">{f.path.slice(slash + 1)}</span>
               </span>
               <span className="shrink-0 font-mono text-2xs tabular-nums">
@@ -498,7 +498,7 @@ function FileList({ files }: { files: GitHostPrDetail['files'] }) {
                     </div>
                   ))
                 ) : (
-                  <span className="px-3 italic text-fg-subtle">
+                  <span className="px-3 italic text-fg-muted">
                     No diff — the file is binary, or the patch was too large for the API.
                   </span>
                 )}

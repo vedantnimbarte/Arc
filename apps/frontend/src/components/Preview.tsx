@@ -13,6 +13,7 @@ import { useWorkspace } from '../state/workspace';
 import { detectFramework, FALLBACK_PORTS, type FrameworkHit } from '../lib/framework';
 import { networkProbePort, shellOpenExternal } from '../lib/tauri';
 import { Button, EmptyState } from './ui';
+import { rovingKeyDown } from '../lib/focus';
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -48,6 +49,8 @@ export function Preview({ tabId }: Props) {
   /** History only works when the frame is same-origin; a dev server on its
    *  own port never is, so Back/Forward stay off rather than doing nothing. */
   const [canNav, setCanNav] = useState(false);
+  /** Read out by the live region when the frame finishes loading. */
+  const [loadedNote, setLoadedNote] = useState('');
   const probeSeq = useRef(0);
 
   // Probe local addresses before showing them: a dead port otherwise renders
@@ -102,6 +105,7 @@ export function Preview({ tabId }: Props) {
   }, [loadedUrl, probe]);
 
   const onFrameLoad = useCallback(() => {
+    setLoadedNote(`Preview loaded ${loadedUrl}`);
     try {
       // Throws for a cross-origin frame.
       void iframeRef.current?.contentWindow?.location.href;
@@ -109,7 +113,7 @@ export function Preview({ tabId }: Props) {
     } catch {
       setCanNav(false);
     }
-  }, []);
+  }, [loadedUrl]);
 
   // Same-origin only — fine for localhost dev servers. Cross-origin requests
   // throw SecurityError; we swallow that silently.
@@ -172,8 +176,9 @@ export function Preview({ tabId }: Props) {
         </IconButton>
 
         <div className="flex flex-1 items-center gap-1.5 rounded-md bg-bg-panel px-2 py-1 focus-within:shadow-focus">
-          <Globe size={11} strokeWidth={2.1} className="shrink-0 text-fg-subtle" />
+          <Globe size={11} strokeWidth={2.1} className="shrink-0 text-fg-subtle" aria-hidden />
           <input
+            aria-label="Address"
             value={inputUrl}
             onChange={(e) => setInputUrl(e.target.value)}
             placeholder="http://localhost:5173"
@@ -187,6 +192,8 @@ export function Preview({ tabId }: Props) {
             type="button"
             onClick={() => setPickerOpen((o) => !o)}
             aria-label="Find running servers"
+            aria-haspopup="menu"
+            aria-expanded={pickerOpen}
             title="Find running servers"
             className="flex h-4 w-4 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-surface-3 hover:text-fg-base"
           >
@@ -203,6 +210,10 @@ export function Preview({ tabId }: Props) {
           <ExternalLink size={12} strokeWidth={2.1} />
         </IconButton>
       </form>
+
+      <div role="status" aria-live="polite" className="sr-only">
+        {down ? `Nothing is running at ${down.host}:${down.port}` : loadedNote}
+      </div>
 
       {/* Body */}
       <div className="relative min-h-0 flex-1">
@@ -312,7 +323,12 @@ function PortPicker({ anchor, onClose, onPick }: PortPickerProps) {
         onClose();
       }
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        anchor?.focus();
+      }
+    };
     document.addEventListener('mousedown', onMouse, { capture: true });
     document.addEventListener('keydown', onKey);
     return () => {
@@ -320,6 +336,16 @@ function PortPicker({ anchor, onClose, onPick }: PortPickerProps) {
       document.removeEventListener('keydown', onKey);
     };
   }, [anchor, onClose]);
+
+  // Take focus so arrow keys reach the rows; Down lands on the first one.
+  useEffect(() => {
+    menuRef.current?.focus();
+  }, []);
+
+  const pick = (port: number) => {
+    onPick(port);
+    anchor?.focus();
+  };
 
   const detectedPorts = hit?.ports ?? [];
   const live = useMemo(
@@ -341,37 +367,39 @@ function PortPicker({ anchor, onClose, onPick }: PortPickerProps) {
       ref={menuRef}
       role="menu"
       aria-label="Running servers"
+      tabIndex={-1}
+      onKeyDown={(e) => rovingKeyDown(e)}
       style={{ position: 'fixed', left: pos.left, top: pos.top }}
-      className="material-sheet z-50 w-60 animate-popover-in overflow-hidden rounded-md p-1.5 shadow-sheet"
+      className="material-sheet z-50 w-60 animate-popover-in motion-reduce:animate-none overflow-hidden rounded-md p-1.5 shadow-sheet"
     >
       <div className="flex items-center justify-between px-2 py-1">
         <span className="font-display text-xs text-fg-muted">
           {!hit ? 'Looking at your project…' : hit.framework === 'Unknown' ? 'Dev servers' : hit.framework}
         </span>
-        {probing && <span className="font-display text-2xs text-fg-subtle">Checking…</span>}
+        {probing && <span className="font-display text-2xs text-fg-muted">Checking…</span>}
       </div>
 
       {!probing && (
         <>
-          <div className="px-2 pb-0.5 pt-2 font-display text-2xs font-medium text-fg-subtle">
+          <div className="px-2 pb-0.5 pt-2 font-display text-2xs font-medium text-fg-muted">
             Running now
           </div>
           {live.length === 0 && (
             <div className="px-2 py-1.5 font-display text-xs text-fg-muted">No servers running right now</div>
           )}
           {live.map((p) => (
-            <PortRow key={p} port={p} live onClick={() => onPick(p)} />
+            <PortRow key={p} port={p} live onClick={() => pick(p)} />
           ))}
         </>
       )}
 
       {defaults.length > 0 && (
         <>
-          <div className="px-2 pb-0.5 pt-2 font-display text-2xs font-medium text-fg-subtle">
+          <div className="px-2 pb-0.5 pt-2 font-display text-2xs font-medium text-fg-muted">
             Common ports
           </div>
           {defaults.map((p) => (
-            <PortRow key={p} port={p} live={false} onClick={() => onPick(p)} />
+            <PortRow key={p} port={p} live={false} onClick={() => pick(p)} />
           ))}
         </>
       )}
@@ -391,6 +419,7 @@ function PortRow({
 }) {
   return (
     <button
+      type="button"
       role="menuitem"
       onClick={onClick}
       className={cn(

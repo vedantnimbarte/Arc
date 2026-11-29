@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowUp,
   Check,
@@ -23,7 +23,7 @@ import { diffStat, useClaudeCode, type ClaudeChatItem, type ClaudeSessionHook } 
 import type { ClaudePermissionMode } from '../../lib/tauri';
 import { useFiles } from '../../state/files';
 import { expandToWindow } from '../../state/acpAgents';
-import { SlashHints, completeSlash } from './SlashHints';
+import { SlashHints, completeSlash, slashAria, stepSlash } from './SlashHints';
 import { gitDiffTrees, gitSnapshotTree, isTauri } from '../../lib/tauri';
 import { parseNumstat } from '../../lib/agentRuns';
 import { explainChangesPrompt } from '../../lib/agentPrompt';
@@ -73,7 +73,11 @@ export function ClaudePanel() {
   }, [status, detect]);
 
   if (status === 'checking') {
-    return <p className="px-3 py-3 font-display text-xs text-fg-subtle">Looking for Claude Code…</p>;
+    return (
+      <p role="status" className="px-3 py-3 font-display text-xs text-fg-muted">
+        Looking for Claude Code…
+      </p>
+    );
   }
 
   if (status === 'unavailable') return <NotInstalled onRetry={() => void detect()} />;
@@ -103,7 +107,7 @@ export function NotInstalled({
   const name = agent ?? 'Claude Code';
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-      <Sparkles size={roomy ? 20 : 18} strokeWidth={1.6} className="text-fg-subtle" />
+      <Sparkles size={roomy ? 20 : 18} strokeWidth={1.6} className="text-fg-subtle" aria-hidden />
       <p className={cn('font-display font-semibold text-fg-base', roomy ? 'text-base' : 'text-sm')}>
         {name} isn&rsquo;t installed
       </p>
@@ -124,7 +128,7 @@ export function NotInstalled({
             className="selectable flex max-w-full items-center gap-2 rounded-md bg-bg-base px-3 py-1.5 font-mono text-xs text-fg-base transition-colors hover:bg-bg-hover"
           >
             <span className="truncate">{CLAUDE_INSTALL}</span>
-            <Copy size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" />
+            <Copy size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" aria-hidden />
           </button>
         </>
       )}
@@ -193,6 +197,8 @@ export function SessionChat({
   const root = useFiles((s) => s.root);
 
   const [text, setText] = useState('');
+  const [slashSel, setSlashSel] = useState(0);
+  const slashId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -233,7 +239,7 @@ export function SessionChat({
           <span
             className={cn(
               'shrink-0 rounded bg-surface-1 px-1.5 py-0.5 font-display text-2xs',
-              risky ? 'text-status-warn' : 'text-fg-subtle',
+              risky ? 'text-status-warn' : 'text-fg-muted',
             )}
             title={`Permission mode: ${modeName(mode)}. Change it in Settings → Claude Code.`}
           >
@@ -269,7 +275,7 @@ export function SessionChat({
         {chat.length === 0 && !pending ? (
           <div className="px-1 py-4">
             <p className="font-display text-sm text-fg-base">What should {agent} do?</p>
-            <p className="mt-1 font-display text-xs leading-relaxed text-fg-subtle">
+            <p className="mt-1 font-display text-xs leading-relaxed text-fg-muted">
               Describe it in plain words. It reads and edits files in the open folder, and every file
               it changes shows up below for review.
             </p>
@@ -284,7 +290,9 @@ export function SessionChat({
           <div className="flex flex-col gap-2">
             <Transcript chat={chat} root={root} />
             {streaming && !pending && (
-              <span className="animate-pulse-soft px-1 font-display text-xs text-fg-subtle">Working…</span>
+              <span className="animate-pulse-soft px-1 font-display text-xs text-fg-muted motion-reduce:animate-none">
+                Working…
+              </span>
             )}
           </div>
         )}
@@ -295,7 +303,7 @@ export function SessionChat({
           done, which reads as Claude declining rather than Arc's mode. */}
       {denials.length > 0 && (
         <div className="flex shrink-0 items-start gap-1.5 bg-bg-panel px-2 py-1.5 font-display text-xs text-status-warn">
-          <ShieldAlert size={12} strokeWidth={2} className="mt-px shrink-0" />
+          <ShieldAlert size={12} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
           <span className="min-w-0 break-words">
             Blocked by {mode ? `the ${modeName(mode)} mode` : 'permissions'}: {denials.join(', ')}
           </span>
@@ -307,13 +315,23 @@ export function SessionChat({
       <div className="shrink-0 px-2 py-2">
         {pickers && <div className="mb-1.5 flex flex-wrap gap-1">{pickers}</div>}
         <div className="relative flex items-end gap-1 rounded-md bg-surface-1 px-1.5 py-1 ring-accent/50 focus-within:ring-1">
-          <SlashHints text={text} onPick={setText} />
+          <SlashHints text={text} onPick={setText} id={slashId} active={slashSel} />
           <textarea
             ref={inputRef}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSlashSel(0);
+            }}
+            {...slashAria(text, slashId, slashSel)}
             onKeyDown={(e) => {
-              const completed = e.key === 'Tab' ? completeSlash(text) : null;
+              const step = stepSlash(text, slashSel, e.key);
+              if (step !== null) {
+                e.preventDefault();
+                setSlashSel(step);
+                return;
+              }
+              const completed = e.key === 'Tab' ? completeSlash(text, slashSel) : null;
               if (completed) {
                 e.preventDefault();
                 setText(completed);
@@ -341,7 +359,7 @@ export function SessionChat({
               onClick={() => void cancel()}
               aria-label="Stop this turn"
               title="Stop"
-              className="mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-fg-muted transition-all hover:text-status-err active:scale-95"
+              className="mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-fg-muted transition-all hover:text-status-err active:scale-95 motion-reduce:transform-none"
             >
               <Square size={10} strokeWidth={2.6} />
             </button>
@@ -353,7 +371,7 @@ export function SessionChat({
               aria-label={`Send to ${agent}`}
               title="Send (Enter)"
               className={cn(
-                'mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all active:scale-95',
+                'mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all active:scale-95 motion-reduce:transform-none',
                 text.trim() ? 'surface-silver' : 'bg-surface-1 text-fg-subtle',
               )}
             >
@@ -364,11 +382,43 @@ export function SessionChat({
         {/* What this conversation has cost, straight from the CLI's own
             per-turn accounting; token counts are there on hover. */}
         {(costUsd > 0 || usage) && (
-          <div className="mt-1 px-1 text-right font-display text-2xs tabular-nums text-fg-subtle" title={tokens}>
+          <div className="mt-1 px-1 text-right font-display text-2xs tabular-nums text-fg-muted" title={tokens}>
             {costUsd > 0 ? `$${costUsd.toFixed(4)} spent` : tokens}
           </div>
         )}
       </div>
+      <TurnStatus agent={agent} streaming={streaming} asking={!!pending} />
+    </div>
+  );
+}
+
+/**
+ * Says a turn's start and end to screen readers, and when the agent stops to
+ * ask — not each streamed token. Always mounted, since a live region that
+ * appears with its first message often isn't announced.
+ */
+export function TurnStatus({
+  agent,
+  streaming,
+  asking,
+}: {
+  agent: string;
+  streaming: boolean;
+  asking: boolean;
+}) {
+  const [message, setMessage] = useState('');
+  const was = useRef(streaming);
+  useEffect(() => {
+    if (was.current === streaming) return;
+    was.current = streaming;
+    setMessage(streaming ? `${agent} is working` : `${agent} finished`);
+  }, [streaming, agent]);
+  useEffect(() => {
+    if (asking) setMessage(`${agent} is asking for permission`);
+  }, [asking, agent]);
+  return (
+    <div role="status" aria-live="polite" className="sr-only">
+      {message}
     </div>
   );
 }
@@ -399,7 +449,7 @@ function PermissionPrompt({ store }: { store: ClaudeSessionHook }) {
       className="mt-2 rounded-md bg-bg-panel px-2.5 py-2.5 ring-1 ring-status-warn/45"
     >
       <div className="flex items-start gap-1.5">
-        <ShieldQuestion size={13} strokeWidth={2} className="mt-px shrink-0 text-status-warn" />
+        <ShieldQuestion size={13} strokeWidth={2} className="mt-px shrink-0 text-status-warn" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="font-display text-xs text-fg-base">
             Allow <span className="font-semibold">{pending.title || pending.tool}</span>?
@@ -453,6 +503,7 @@ export function EditedFiles({ store }: { store: ClaudeSessionHook }) {
   const treeRoot = useFiles((s) => s.root);
   const root = windowCwd ?? treeRoot;
   const [collapsed, setCollapsed] = useState(false);
+  const listId = useId();
   const stats = useLineStats(root, files);
 
   if (files.length === 0) return null;
@@ -473,12 +524,13 @@ export function EditedFiles({ store }: { store: ClaudeSessionHook }) {
           type="button"
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
+          aria-controls={listId}
           className="flex min-w-0 flex-1 items-center gap-1 px-2 py-1.5 font-display text-xs text-fg-muted transition-colors hover:bg-surface-1 hover:text-fg-base"
         >
           {collapsed ? (
-            <ChevronRight size={11} strokeWidth={2.2} />
+            <ChevronRight size={11} strokeWidth={2.2} aria-hidden />
           ) : (
-            <ChevronDown size={11} strokeWidth={2.2} />
+            <ChevronDown size={11} strokeWidth={2.2} aria-hidden />
           )}
           <span>
             {files.length} file{files.length === 1 ? '' : 's'} changed
@@ -490,18 +542,19 @@ export function EditedFiles({ store }: { store: ClaudeSessionHook }) {
             </span>
           )}
         </button>
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="ghost"
           disabled={streaming}
           onClick={() => void send(explainChangesPrompt(changed))}
           title="Ask the agent to explain these edits before you keep them"
-          className="mr-1 shrink-0 rounded px-1.5 py-0.5 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-40"
+          className="mr-1"
         >
           Explain changes
-        </button>
+        </Button>
       </div>
       {!collapsed && (
-        <ul className="max-h-40 overflow-y-auto pb-1">
+        <ul id={listId} className="max-h-40 overflow-y-auto pb-1">
           {files.map((f) => (
             <li key={f.path}>
               <button
@@ -510,7 +563,7 @@ export function EditedFiles({ store }: { store: ClaudeSessionHook }) {
                 title={`Open the diff for ${f.path}`}
                 className="flex w-full items-center gap-1.5 px-3 py-0.5 text-left transition-colors hover:bg-surface-1"
               >
-                <FileDiff size={11} strokeWidth={2} className="shrink-0 text-fg-subtle" />
+                <FileDiff size={11} strokeWidth={2} className="shrink-0 text-fg-subtle" aria-hidden />
                 <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-muted">
                   {basename(f.path)}
                 </span>
@@ -521,7 +574,7 @@ export function EditedFiles({ store }: { store: ClaudeSessionHook }) {
                   </span>
                 )}
                 {f.edits > 1 && (
-                  <span className="shrink-0 font-display text-2xs text-fg-subtle">{f.edits} edits</span>
+                  <span className="shrink-0 font-display text-2xs text-fg-muted">{f.edits} edits</span>
                 )}
               </button>
             </li>
@@ -684,14 +737,14 @@ export function ChatRow({ item, root }: { item: ClaudeChatItem; root?: string | 
         <div
           className={cn(
             'flex items-start gap-1.5 px-1 font-display text-2xs',
-            item.allowed ? 'text-fg-subtle' : 'text-status-err',
+            item.allowed ? 'text-fg-muted' : 'text-status-err',
           )}
           title={item.summary}
         >
           {item.allowed ? (
-            <Check size={11} strokeWidth={2} className="mt-px shrink-0" />
+            <Check size={11} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
           ) : (
-            <X size={11} strokeWidth={2} className="mt-px shrink-0" />
+            <X size={11} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
           )}
           <span className="min-w-0 truncate">
             You {item.allowed ? 'allowed' : 'denied'} {item.tool}
@@ -743,27 +796,29 @@ function Fold({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const bodyId = useId();
   return (
     <div className="px-1">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
+        aria-controls={bodyId}
         className={cn(
           'flex w-full items-center gap-1 rounded px-1 py-0.5 text-2xs transition-colors hover:bg-surface-1',
-          tone === 'error' ? 'text-status-err' : 'text-fg-subtle',
+          tone === 'error' ? 'text-status-err' : 'text-fg-muted',
         )}
       >
         {open ? (
-          <ChevronDown size={10} strokeWidth={2.2} className="shrink-0" />
+          <ChevronDown size={10} strokeWidth={2.2} className="shrink-0" aria-hidden />
         ) : (
-          <ChevronRight size={10} strokeWidth={2.2} className="shrink-0" />
+          <ChevronRight size={10} strokeWidth={2.2} className="shrink-0" aria-hidden />
         )}
         {icon}
         <span className="min-w-0 flex-1 truncate text-left">{label}</span>
         {trailing}
       </button>
-      {open && children}
+      <div id={bodyId}>{open && children}</div>
     </div>
   );
 }

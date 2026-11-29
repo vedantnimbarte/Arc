@@ -72,3 +72,18 @@ export function laneColor(name: string): string {
 export function languageColor(language: string): string {
   return LANGUAGE_COLORS[language] ?? (language ? laneColor(language) : '#8a8f98');
 }
+
+/** A plain sentence for a rate-limited request, read from the reset time
+ *  rust/git-host puts in the error ("resets at <ISO>" or "retry after <n>s").
+ *  `null` for any other error, so the caller falls back to friendlyError. */
+export function rateLimitMessage(error: string, now: number = Date.now()): string | null {
+  const reset = /rate limit exceeded; resets at (\S+)/.exec(error);
+  const retry = /rate limit exceeded; retry after (\d+)s/.exec(error);
+  const at = reset?.[1] ? Date.parse(reset[1]) : retry ? now + Number(retry[1]) * 1000 : NaN;
+  if (Number.isNaN(at)) return null;
+  const d = new Date(at);
+  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return reset
+    ? `GitHub's hourly request limit is used up. Try again after ${hhmm}.`
+    : `GitHub asked Arc to slow down for a moment. Try again after ${hhmm}.`;
+}

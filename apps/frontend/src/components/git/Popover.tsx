@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../lib/cn';
+import { useMenuFocus } from '../../lib/focus';
 
 /**
  * A trigger button plus a small menu that opens under it. Portaled with fixed
@@ -27,6 +28,9 @@ export function Popover({
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number }>({ left: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  // First item takes focus on open; arrows walk the items; closing hands
+  // focus back to the trigger.
+  const menuKeys = useMenuFocus(menuRef, open);
 
   useLayoutEffect(() => {
     if (!open || !btnRef.current) return;
@@ -80,8 +84,10 @@ export function Popover({
           <div
             ref={menuRef}
             role="menu"
+            aria-label={label}
+            onKeyDown={menuKeys.onKeyDown}
             style={{ ...pos, width }}
-            className="fixed z-[9999] rounded-lg bg-bg-panel p-1 shadow-sheet ring-1 ring-edge-2 animate-fade-in"
+            className="fixed z-[9999] rounded-lg bg-bg-panel p-1 shadow-sheet ring-1 ring-edge-2 animate-fade-in motion-reduce:animate-none"
           >
             {children(() => setOpen(false))}
           </div>,
@@ -118,7 +124,7 @@ export function MenuItem({
       )}
     >
       <span>{children}</span>
-      {hint && <span className="mt-0.5 text-2xs text-fg-subtle">{hint}</span>}
+      {hint && <span className="mt-0.5 text-2xs text-fg-muted">{hint}</span>}
     </button>
   );
 }

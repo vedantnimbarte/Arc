@@ -83,7 +83,7 @@ export function UsageDashboard() {
             </div>
 
             <Section title={`Tokens per day, last ${WINDOW_DAYS} days`}>
-              <p className="font-display text-2xs tabular-nums text-fg-subtle">
+              <p className="font-display text-2xs tabular-nums text-fg-muted">
                 {summary.byDay.some((d) => d.tokens > 0)
                   ? `Busiest day: ${formatTokens(peakDay)} tokens`
                   : `Nothing in the last ${WINDOW_DAYS} days`}
@@ -99,7 +99,7 @@ export function UsageDashboard() {
                 ))}
               </div>
               {summary.byDay.length > 0 && (
-                <div className="flex justify-between font-display text-2xs text-fg-subtle">
+                <div className="flex justify-between font-display text-2xs text-fg-muted">
                   <span>{shortDate(summary.byDay[0]!.day)}</span>
                   <span>Today</span>
                 </div>
@@ -139,7 +139,7 @@ export function UsageDashboard() {
               </Section>
             </div>
 
-            <p className="font-display text-2xs text-fg-subtle">
+            <p className="font-display text-2xs text-fg-muted">
               Wingman spend is tracked by Wingman itself and shown in its panel.
             </p>
           </>

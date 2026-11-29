@@ -17,6 +17,7 @@ import {
   type KeyBinding,
 } from '../state/shortcuts';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 
 interface Props {
   open: boolean;
@@ -36,6 +37,8 @@ export function ShortcutsDialog({ open, onClose }: Props) {
 
   const [query, setQuery] = useState('');
   const [capturing, setCapturing] = useState<ActionId | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, open);
 
   // Esc closes (unless we're mid-capture — then Esc means "cancel capture").
   useEffect(() => {
@@ -100,6 +103,10 @@ export function ShortcutsDialog({ open, onClose }: Props) {
       }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-dialog-title"
         onClick={(e) => e.stopPropagation()}
         className="material-sheet mt-[8vh] flex h-[80vh] w-[720px] max-w-[94vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
@@ -107,7 +114,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-border-hairline bg-bg-chrome px-4">
           <div className="flex items-center gap-2">
             <Keyboard size={13} strokeWidth={2.1} className="text-accent-bright" />
-            <span className="font-display text-base font-semibold tracking-tight text-fg-base">
+            <span id="shortcuts-dialog-title" className="font-display text-base font-semibold tracking-tight text-fg-base">
               Keyboard Shortcuts
             </span>
           </div>
@@ -122,7 +129,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
             </button>
             <button
               onClick={onClose}
-              className="rounded-md p-1.5 text-fg-subtle transition-all duration-150 ease-apple hover:bg-surface-2 hover:text-fg-base"
+              className="rounded-md p-1.5 text-fg-muted transition-all duration-150 ease-apple hover:bg-surface-2 hover:text-fg-base"
               aria-label="Close"
               title="Close (esc)"
             >
@@ -135,7 +142,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
             write, so picking one and then rebinding a single key is normal
             and just reads as "custom" afterwards. */}
         <div className="flex items-center gap-2 border-b border-border-hairline px-3.5 py-2">
-          <span className="font-display text-xs text-fg-subtle">Keymap</span>
+          <span className="font-display text-xs text-fg-muted">Keymap</span>
           <div className="flex items-center gap-1">
             {KEYMAP_PRESETS.map((p) => (
               <button
@@ -155,7 +162,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
             ))}
           </div>
           {preset === null && (
-            <span className="font-display text-xs italic text-fg-subtle">custom</span>
+            <span className="font-display text-xs italic text-fg-muted">custom</span>
           )}
         </div>
 
@@ -165,15 +172,16 @@ export function ShortcutsDialog({ open, onClose }: Props) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Filter shortcuts"
             placeholder="filter by action or key…"
-            className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-muted focus:outline-none"
             autoComplete="off"
             spellCheck={false}
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="rounded p-1 text-fg-subtle hover:bg-surface-2 hover:text-fg-base"
+              className="rounded p-1 text-fg-muted hover:bg-surface-2 hover:text-fg-base"
               aria-label="Clear filter"
             >
               <X size={10} strokeWidth={2.2} />
@@ -188,7 +196,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
             if (rows.length === 0) return null;
             return (
               <section key={cat} className="mb-3">
-                <h3 className="px-1 pb-1 font-display text-2xs font-semibold text-fg-subtle">
+                <h3 className="px-1 pb-1 font-display text-2xs font-semibold text-fg-muted">
                   {cat}
                 </h3>
                 <div className="space-y-0.5">
@@ -219,7 +227,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
             <div className="mb-2 mt-1">
               <div className="mb-2 flex items-center gap-2 px-1">
                 <div className="h-px flex-1 bg-border-hairline" />
-                <span className="font-display text-2xs font-semibold text-fg-subtle">
+                <span className="font-display text-2xs font-semibold text-fg-muted">
                   Built-in · not rebindable
                 </span>
                 <div className="h-px flex-1 bg-border-hairline" />
@@ -229,7 +237,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
                 if (rows.length === 0) return null;
                 return (
                   <section key={cat} className="mb-3">
-                    <h3 className="px-1 pb-1 font-display text-2xs font-semibold text-fg-subtle">
+                    <h3 className="px-1 pb-1 font-display text-2xs font-semibold text-fg-muted">
                       {cat}
                     </h3>
                     <div className="space-y-0.5">
@@ -242,7 +250,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
                             <span className="font-display text-sm font-medium tracking-tight text-fg-base">
                               {s.label}
                             </span>
-                            <p className="truncate font-display text-xs text-fg-subtle">
+                            <p className="truncate font-display text-xs text-fg-muted">
                               {s.description}
                             </p>
                           </div>
@@ -258,7 +266,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
             </div>
           )}
           {filtered.length === 0 && filteredRef.length === 0 && (
-            <div className="flex items-center justify-center gap-1.5 px-4 py-12 font-display text-sm italic text-fg-subtle">
+            <div className="flex items-center justify-center gap-1.5 px-4 py-12 font-display text-sm italic text-fg-muted">
               <Search size={11} strokeWidth={2} />
               no actions match "{query}"
             </div>
@@ -266,7 +274,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-between border-t border-border-hairline px-3.5 py-2 font-display text-2xs text-fg-subtle">
+        <div className="flex shrink-0 items-center justify-between border-t border-border-hairline px-3.5 py-2 font-display text-2xs text-fg-muted">
           <span>
             <kbd className="font-mono">click</kbd> a binding to rebind ·{' '}
             <kbd className="font-mono">esc</kbd> to cancel
@@ -355,7 +363,7 @@ function ShortcutRow({
             </span>
           )}
         </div>
-        <p className="truncate font-display text-xs text-fg-subtle">
+        <p className="truncate font-display text-xs text-fg-muted">
           {meta.description}
         </p>
       </div>
@@ -364,6 +372,7 @@ function ShortcutRow({
         <div className="flex items-center gap-2">
           {conflict && (
             <span
+              role="alert"
               className="flex items-center gap-1 font-display text-2xs text-status-warn"
               title="This combo is already bound to another action"
             >
@@ -410,7 +419,7 @@ function ShortcutRow({
               'rounded-md border px-2.5 py-1 font-mono text-xs transition-colors',
               binding
                 ? 'border-border-subtle bg-bg-base text-fg-base hover:border-border-strong hover:bg-bg-hover'
-                : 'border-dashed border-border-subtle text-fg-subtle italic hover:border-border-strong',
+                : 'border-dashed border-border-subtle text-fg-muted italic hover:border-border-strong',
             )}
             title="Click to rebind"
           >
@@ -419,7 +428,7 @@ function ShortcutRow({
           {isCustom && (
             <button
               onClick={onReset}
-              className="rounded-md p-1 text-fg-subtle opacity-0 transition-all hover:bg-surface-2 hover:text-fg-base group-hover:opacity-100"
+              className="rounded-md p-1 text-fg-muted opacity-0 transition-all hover:bg-surface-2 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100"
               title="Reset to default"
               aria-label="Reset to default"
             >

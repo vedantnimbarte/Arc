@@ -3,7 +3,7 @@ import { ExternalLink, GitBranch, RefreshCw, type LucideIcon } from 'lucide-reac
 import { shellOpenExternal, type GitHostComment } from '../../lib/tauri';
 import { cn } from '../../lib/cn';
 import { ErrorNote } from '../ui';
-import { laneColor, relative } from './format';
+import { laneColor, rateLimitMessage, relative } from './format';
 import type { Glyph } from './stateGlyph';
 
 /**
@@ -62,12 +62,12 @@ export function StateFilter({
             'focus-visible:outline-none focus-visible:shadow-focus',
             value === o.value
               ? 'bg-surface-3 text-fg-base shadow-control'
-              : 'text-fg-subtle hover:text-fg-muted',
+              : 'text-fg-muted hover:text-fg-base',
           )}
         >
           {o.label}
           {o.count != null && (
-            <span className="tabular-nums text-fg-subtle">{o.count}</span>
+            <span className="tabular-nums text-fg-muted">{o.count}</span>
           )}
         </button>
       ))}
@@ -81,9 +81,9 @@ export function RefreshButton({ loading, onClick }: { loading: boolean; onClick:
       onClick={onClick}
       aria-label="Refresh"
       title="Refresh"
-      className="flex h-7 w-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
+      className="flex h-7 w-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
     >
-      <RefreshCw size={13} strokeWidth={2} className={cn(loading && 'animate-spin')} />
+      <RefreshCw size={13} strokeWidth={2} className={cn(loading && 'animate-spin motion-reduce:animate-none')} />
     </button>
   );
 }
@@ -91,7 +91,7 @@ export function RefreshButton({ loading, onClick }: { loading: boolean; onClick:
 /** How many items the toolbar is showing, in words. */
 export function Count({ n, one, many }: { n: number; one: string; many: string }) {
   return (
-    <span className="font-display text-2xs text-fg-subtle">
+    <span className="font-display text-2xs text-fg-muted">
       <span className="tabular-nums text-fg-muted">{n}</span> {n === 1 ? one : many}
     </span>
   );
@@ -100,12 +100,14 @@ export function Count({ n, one, many }: { n: number; one: string; many: string }
 /** The stored error as one plain sentence, with GitHub's own text behind
  *  Details. Views keep `setError(String(e))`; the wording happens here. */
 export function ErrorTray({ message }: { message: string }) {
-  return <ErrorNote error={message} className="mb-2" />;
+  return (
+    <ErrorNote error={message} message={rateLimitMessage(message) ?? undefined} className="mb-2" />
+  );
 }
 
 export function EmptyNote({ children }: { children: ReactNode }) {
   return (
-    <p className="px-3 py-10 text-center font-display text-xs leading-relaxed text-fg-subtle">
+    <p className="px-3 py-10 text-center font-display text-xs leading-relaxed text-fg-muted">
       {children}
     </p>
   );
@@ -114,7 +116,7 @@ export function EmptyNote({ children }: { children: ReactNode }) {
 export function Loading() {
   return (
     <div className="flex h-full items-center justify-center py-10">
-      <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
+      <span className="h-1.5 w-1.5 animate-pulse-soft motion-reduce:animate-none rounded-full bg-accent" />
     </div>
   );
 }
@@ -131,7 +133,7 @@ export function ago(iso: string): string {
  *  and the icon do that job. */
 export function Fact({ icon: Icon, children }: { icon?: LucideIcon; children: ReactNode }) {
   return (
-    <span className="inline-flex min-w-0 shrink-0 items-center gap-1 font-display text-2xs tabular-nums text-fg-subtle">
+    <span className="inline-flex min-w-0 shrink-0 items-center gap-1 font-display text-2xs tabular-nums text-fg-muted">
       {Icon && <Icon size={10} strokeWidth={2.2} className="shrink-0" />}
       <span className="truncate">{children}</span>
     </span>
@@ -172,7 +174,7 @@ export function BranchFlow({ head, base }: { head: string; base: string }) {
   return (
     <span className="inline-flex min-w-0 shrink items-center gap-1">
       <BranchChip name={head} />
-      <span className="font-mono text-2xs text-fg-subtle" aria-label="into">
+      <span className="font-mono text-2xs text-fg-muted" aria-label="into">
         →
       </span>
       {/* The base is usually short and the one you check — keep it whole. */}
@@ -220,7 +222,7 @@ export function GitHubLink({ url, label = 'Open on GitHub' }: { url: string; lab
       onClick={() => void shellOpenExternal(url)}
       title={label}
       aria-label={label}
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
     >
       <ExternalLink size={13} strokeWidth={2} />
     </button>
@@ -248,7 +250,7 @@ export function DetailHeader({
     <div className="shrink-0 px-5 pb-3.5 pt-4">
       <div className="flex items-center gap-2">
         <StateBadge glyph={glyph} />
-        <span className="font-mono text-xs tabular-nums text-fg-subtle">{number}</span>
+        <span className="font-mono text-xs tabular-nums text-fg-muted">{number}</span>
         <div className="flex-1" />
         {actions}
         <GitHubLink url={htmlUrl} />
@@ -330,14 +332,15 @@ export function CommentThread({
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void post();
           }}
           placeholder="Leave a comment"
+          aria-label="Comment"
           rows={3}
-          className="w-full resize-y rounded-lg bg-surface-1 p-2.5 font-display text-xs leading-relaxed text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle/70 focus:outline-none focus:shadow-focus"
+          className="w-full resize-y rounded-lg bg-surface-1 p-2.5 font-display text-xs leading-relaxed text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-muted focus:outline-none focus:shadow-focus"
         />
         <div className="mt-2 flex items-center gap-2">
           <button onClick={() => void post()} disabled={busy || !draft.trim()} className={buttonQuiet}>
             {busy ? 'Posting…' : 'Comment'}
           </button>
-          <span className="font-display text-2xs text-fg-subtle">Ctrl+Enter to post</span>
+          <span className="font-display text-2xs text-fg-muted">Ctrl+Enter to post</span>
         </div>
       </div>
     </div>
@@ -375,9 +378,9 @@ function Entry({
         <p className="flex items-center gap-2 border-b border-edge-1 px-3 py-1.5 font-display text-2xs text-fg-muted">
           <span className="font-medium text-fg-base/85">{author}</span>
           {opening ? (
-            <span className="text-fg-subtle">opened this</span>
+            <span className="text-fg-muted">opened this</span>
           ) : (
-            when && <span className="text-fg-subtle">{ago(when)}</span>
+            when && <span className="text-fg-muted">{ago(when)}</span>
           )}
         </p>
         {body.trim() ? (
@@ -385,7 +388,7 @@ function Entry({
             {body}
           </p>
         ) : (
-          <p className="px-3 py-2.5 font-display text-xs italic text-fg-subtle">No description.</p>
+          <p className="px-3 py-2.5 font-display text-xs italic text-fg-muted">No description.</p>
         )}
       </div>
     </li>

@@ -155,14 +155,14 @@ export function InboxView() {
                     aria-hidden
                   />
                   <span className="truncate font-semibold text-fg-muted">{g.repo}</span>
-                  <span className="text-fg-subtle">{g.items.length}</span>
+                  <span className="text-fg-muted">{g.items.length}</span>
                 </h3>
                 <div className={laneEnds}>
                   {g.items.map((n) => (
                     <ListRow
                       key={n.id}
                       glyph={subjectIcon(n.subject_type)}
-                      glyphClass={n.unread ? 'text-accent-bright' : 'text-fg-subtle'}
+                      glyphClass={n.unread ? 'text-accent-bright' : 'text-fg-muted'}
                       title={
                         <span className={n.unread ? 'font-semibold text-fg-base' : 'text-fg-muted'}>
                           {n.title}

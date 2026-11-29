@@ -21,6 +21,7 @@ import {
 import { useFiles } from '../../state/files';
 import { gitRemotes } from '../../lib/tauri';
 import { cn } from '../../lib/cn';
+import { useMenuFocus } from '../../lib/focus';
 import { askConfirm } from '../../state/confirm';
 import { Button, EmptyState } from '../ui';
 import { SignIn } from './SignIn';
@@ -145,7 +146,7 @@ function AccountBar() {
         >
           <FolderGit2 size={13} strokeWidth={2} className="shrink-0 text-fg-subtle" />
           <span className="truncate font-display text-xs">
-            <span className="text-fg-subtle">{parts.owner}/</span>
+            <span className="text-fg-muted">{parts.owner}/</span>
             <span className="font-semibold text-fg-base">{parts.name}</span>
           </span>
           {isWorkspace && (
@@ -157,7 +158,7 @@ function AccountBar() {
           <ChevronsUpDown size={11} strokeWidth={2} className="shrink-0 text-fg-subtle" />
         </button>
       ) : (
-        <span className="font-display text-xs text-fg-subtle">No repository picked</span>
+        <span className="font-display text-xs text-fg-muted">No repository picked</span>
       )}
 
       <div className="flex-1" />
@@ -178,6 +179,8 @@ function AccountMenu({ login, avatarUrl }: { login: string; avatarUrl: string })
   const signOut = useGitHub((s) => s.signOut);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuKeys = useMenuFocus(menuRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -210,6 +213,7 @@ function AccountMenu({ login, avatarUrl }: { login: string; avatarUrl: string })
         aria-haspopup="menu"
         aria-expanded={open}
         title="Account"
+        aria-label={`GitHub account ${login}`}
         className="flex h-7 min-w-0 items-center gap-2 rounded-md pl-0.5 pr-1.5 transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-focus"
       >
         <img src={avatarUrl} alt="" className="h-6 w-6 shrink-0 rounded-full" />
@@ -218,8 +222,11 @@ function AccountMenu({ login, avatarUrl }: { login: string; avatarUrl: string })
       </button>
       {open && (
         <div
+          ref={menuRef}
           role="menu"
-          className="material-sheet absolute left-0 top-full z-50 mt-1 w-48 animate-popover-in rounded-md p-1 shadow-sheet"
+          aria-label="Account"
+          onKeyDown={menuKeys.onKeyDown}
+          className="material-sheet absolute left-0 top-full z-50 mt-1 w-48 animate-popover-in motion-reduce:animate-none rounded-md p-1 shadow-sheet"
         >
           <button
             role="menuitem"
@@ -291,7 +298,7 @@ function RailGroup({
   return (
     <div className="flex flex-col gap-px">
       {heading && (
-        <p title={title} className="mb-1 truncate px-2.5 font-display text-2xs font-semibold text-fg-subtle">
+        <p title={title} className="mb-1 truncate px-2.5 font-display text-2xs font-semibold text-fg-muted">
           {heading}
         </p>
       )}
@@ -309,7 +316,7 @@ function RailGroup({
               active
                 ? 'bg-surface-2 font-medium text-fg-base'
                 : dim
-                  ? 'text-fg-subtle hover:bg-surface-1 hover:text-fg-muted'
+                  ? 'text-fg-muted hover:bg-surface-1 hover:text-fg-base'
                   : 'text-fg-muted hover:bg-surface-1 hover:text-fg-base',
             )}
           >
@@ -323,7 +330,7 @@ function RailGroup({
             <Icon
               size={14}
               strokeWidth={2}
-              className={active ? 'text-accent-bright' : 'text-fg-subtle'}
+              className={active ? 'text-accent-bright' : 'text-fg-muted'}
             />
             <span className="truncate">{label}</span>
           </button>

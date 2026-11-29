@@ -27,6 +27,8 @@ import { NotificationCenter } from './NotificationCenter';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { formatBinding, getBinding } from '../state/shortcuts';
 import { cn } from '../lib/cn';
+import { useFocusTrap, useMenuFocus } from '../lib/focus';
+import { Button, Input } from './ui';
 import { fsPickFolder, fsWriteFile, ptyListAiClis, type AiCliInfo } from '../lib/tauri';
 
 const AgentLauncher = lazy(() =>
@@ -61,6 +63,7 @@ export function TabBar() {
   const [aiClis, setAiClis] = useState<AiCliInfo[]>([]);
   const plusRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menu = useMenuFocus(menuRef, menuOpen && !!menuPos);
   // One-shot detection. The list is cheap (PATH scan) but doesn't change
   // mid-session, so we cache it. Users who install a CLI mid-session can
   // hit the action again to re-detect (we re-run on every menu open below).
@@ -197,13 +200,13 @@ export function TabBar() {
         <div className="pointer-events-none absolute inset-y-0 left-1/2 flex w-[min(440px,36vw)] -translate-x-1/2 items-center">
           <button
             onClick={() => void runCommand('shortcut.open-command-palette')}
-            className="pointer-events-auto flex h-7 w-full items-center gap-2 rounded-lg bg-bg-base px-2.5 text-left font-display text-sm text-fg-subtle ring-1 ring-inset ring-edge-1 transition-colors duration-150 hover:text-fg-muted hover:ring-edge-2"
+            className="pointer-events-auto flex h-7 w-full items-center gap-2 rounded-lg bg-bg-base px-2.5 text-left font-display text-sm text-fg-muted ring-1 ring-inset ring-edge-1 transition-colors duration-150 hover:text-fg-base hover:ring-edge-2"
           >
             <Search size={14} strokeWidth={1.9} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">
               Search files, run a command, or ask an agent
             </span>
-            <kbd className="shrink-0 rounded border border-edge-2 px-1.5 font-display text-2xs text-fg-subtle">
+            <kbd className="shrink-0 rounded border border-edge-2 px-1.5 font-display text-2xs text-fg-muted">
               {formatBinding(getBinding('open-command-palette'))}
             </kbd>
           </button>
@@ -236,6 +239,8 @@ export function TabBar() {
           <div
             ref={menuRef}
             role="menu"
+            aria-label="New"
+            {...menu}
             style={{ position: 'fixed', top: menuPos.top, left: menuPos.left }}
             className={cn(
               'material-sheet z-50 animate-popover-in overflow-hidden rounded-md shadow-sheet ring-1 ring-edge-2',
@@ -258,27 +263,27 @@ export function TabBar() {
                     setMenuOpen(false);
                     void runCommand('workspace.launcher');
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                 >
                   <LayoutGrid size={12} strokeWidth={2} className="text-fg-subtle" />
                   <span className="flex-1">Launcher…</span>
                 </button>
-                <div className="my-1 border-t border-edge-1" />
+                <div role="separator" className="my-1 border-t border-edge-1" />
                 <button
                   role="menuitem"
                   onClick={handleNewTerminal}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                 >
                   <TerminalIcon size={12} strokeWidth={2} className="text-fg-subtle" />
                   <span className="flex-1">Terminal</span>
-                  <kbd className="font-mono text-2xs text-fg-subtle">
+                  <kbd className="font-mono text-2xs text-fg-muted">
                     {formatBinding(getBinding('new-terminal'))}
                   </kbd>
                 </button>
                 <button
                   role="menuitem"
                   onClick={newEditor}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                 >
                   <FileCode size={12} strokeWidth={2} className="text-fg-subtle" />
                   <span className="flex-1">Editor (new file)</span>
@@ -286,7 +291,7 @@ export function TabBar() {
                 <button
                   role="menuitem"
                   onClick={handleNewPreview}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                 >
                   <Monitor size={12} strokeWidth={2} className="text-fg-subtle" />
                   <span className="flex-1">Preview</span>
@@ -294,7 +299,7 @@ export function TabBar() {
                 <button
                   role="menuitem"
                   onClick={handleNewApiClient}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                 >
                   <Send size={12} strokeWidth={2} className="text-fg-subtle" />
                   <span className="flex-1">API Client</span>
@@ -302,7 +307,7 @@ export function TabBar() {
                 <button
                   role="menuitem"
                   onClick={handleNewDbClient}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                 >
                   <Database size={12} strokeWidth={2} className="text-fg-subtle" />
                   <span className="flex-1">Database</span>
@@ -311,7 +316,7 @@ export function TabBar() {
                   <button
                     role="menuitem"
                     onClick={handleNewClaude}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                   >
                     <Sparkles size={12} strokeWidth={2} className="text-fg-subtle" />
                     <span className="flex-1">Claude Code</span>
@@ -320,19 +325,19 @@ export function TabBar() {
                 <button
                   role="menuitem"
                   onClick={handleNewGitHub}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                 >
                   <Github size={12} strokeWidth={2} className="text-fg-subtle" />
                   <span className="flex-1">GitHub</span>
                 </button>
-                <div className="my-1 border-t border-edge-1" />
+                <div role="separator" className="my-1 border-t border-edge-1" />
                 {/* One row into the launch panel, rather than a flat list of every
               detected CLI — the panel offers all thirteen Arc supports plus
               the instance count, which a menu row cannot carry. */}
                 <button
                   role="menuitem"
                   onClick={() => setMenuView('agents')}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                 >
                   <Bot size={12} strokeWidth={2} className="text-fg-subtle" />
                   <span className="flex-1">Agents</span>
@@ -345,7 +350,7 @@ export function TabBar() {
                     <button
                       role="menuitem"
                       onClick={() => launchWingmanMode('pilot')}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                       title="Prompt for a goal, then run Wingman pilot mode"
                     >
                       <Bot size={12} strokeWidth={2} className="text-fg-subtle" />
@@ -354,7 +359,7 @@ export function TabBar() {
                     <button
                       role="menuitem"
                       onClick={() => launchWingmanMode('headless')}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
                       title="Prompt for a message, then run a one-shot headless response"
                     >
                       <Bot size={12} strokeWidth={2} className="text-fg-subtle" />
@@ -586,6 +591,8 @@ function NewFileDialog({ open, initialDirectory, onClose, onCreated }: NewFileDi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const filenameRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, open);
 
   // Reset state whenever the dialog re-opens — we don't want a stale filename
   // from a previous attempt sitting in the field.
@@ -646,6 +653,10 @@ function NewFileDialog({ open, initialDirectory, onClose, onCreated }: NewFileDi
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-file-dialog-title"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();
@@ -654,42 +665,37 @@ function NewFileDialog({ open, initialDirectory, onClose, onCreated }: NewFileDi
       >
         <div className="flex items-center gap-2 border-b border-border-hairline px-4 py-3">
           <FileCode size={13} strokeWidth={2} className="text-fg-subtle" />
-          <span className="font-display text-sm font-medium tracking-tight text-fg-base">
+          <span id="new-file-dialog-title" className="font-display text-sm font-medium tracking-tight text-fg-base">
             New file
           </span>
         </div>
 
         <div className="flex flex-col gap-3 px-4 py-4">
           <label className="flex flex-col gap-1">
-            <span className="font-display text-2xs text-fg-subtle">
+            <span className="font-display text-2xs text-fg-muted">
               Directory
             </span>
             <div className="flex gap-1.5">
-              <input
+              <Input
+                mono
                 value={directory}
                 onChange={(e) => setDirectory(e.target.value)}
-                placeholder="C:\\path\\to\\folder"
-                spellCheck={false}
-                className="min-w-0 flex-1 rounded-md border border-edge-1 bg-scrim-1 px-2.5 py-1.5 font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/40 focus:bg-scrim-2 focus:shadow-focus focus:outline-none"
+                placeholder="C:\path\to\folder"
+                className="flex-1"
               />
-              <button
-                type="button"
-                onClick={pickDir}
-                className="flex shrink-0 items-center gap-1.5 rounded-md border border-edge-1 bg-surface-1 px-2.5 py-1.5 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-                title="Pick a folder"
-              >
-                <FolderOpen size={11} strokeWidth={2} />
+              <Button icon={FolderOpen} onClick={pickDir} title="Pick a folder">
                 Browse
-              </button>
+              </Button>
             </div>
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="font-display text-2xs text-fg-subtle">
+            <span className="font-display text-2xs text-fg-muted">
               Filename
             </span>
-            <input
+            <Input
               ref={filenameRef}
+              mono
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
               onKeyDown={(e) => {
@@ -699,35 +705,23 @@ function NewFileDialog({ open, initialDirectory, onClose, onCreated }: NewFileDi
                 }
               }}
               placeholder="notes.md"
-              spellCheck={false}
-              autoComplete="off"
-              className="rounded-md border border-edge-1 bg-scrim-1 px-2.5 py-1.5 font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/40 focus:bg-scrim-2 focus:shadow-focus focus:outline-none"
             />
           </label>
 
           {error && (
-            <div className="rounded-md border border-status-err/30 bg-status-err/[0.08] px-2.5 py-1.5 font-display text-xs text-status-err">
+            <div role="alert" className="rounded-md border border-status-err/30 bg-status-err/[0.08] px-2.5 py-1.5 font-display text-xs text-status-err">
               {error}
             </div>
           )}
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-border-hairline bg-scrim-1 px-4 py-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-3 py-1.5 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-          >
+          <Button variant="ghost" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void submit()}
-            disabled={busy}
-            className="rounded-md bg-accent/90 px-3 py-1.5 font-display text-xs font-medium text-bg-base transition-colors hover:bg-accent disabled:opacity-50"
-          >
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => void submit()} disabled={busy}>
             {busy ? 'Creating…' : 'Create & open'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

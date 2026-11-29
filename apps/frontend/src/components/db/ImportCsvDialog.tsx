@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileUp, Loader2, X } from 'lucide-react';
 import {
   dbCsvPreview,
@@ -8,8 +8,9 @@ import {
   type DbCsvPreview,
   type DbTableSchema,
 } from '../../lib/tauri';
-import { cn } from '../../lib/cn';
-import { ObjIcon, ToolButton, primaryBtn, textBtn } from './chrome';
+import { useFocusTrap } from '../../lib/focus';
+import { Button } from '../ui';
+import { ObjIcon, ToolButton } from './chrome';
 
 interface Props {
   connId: string;
@@ -38,6 +39,8 @@ export function ImportCsvDialog({ connId, table, schema, inTransaction, beforeIm
   const [mapping, setMapping] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<{ id: string; rows: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useFocusTrap(root);
 
   const header = preview?.rows[0] ?? [];
   const width = Math.max(0, ...(preview?.rows.map((r) => r.length) ?? [0]));
@@ -114,12 +117,21 @@ export function ImportCsvDialog({ connId, table, schema, inTransaction, beforeIm
       onMouseDown={(e) => e.target === e.currentTarget && !job && onClose()}
     >
       <div
-        className="material-sheet mt-[10vh] flex max-h-[80vh] w-[640px] max-w-[94vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
-        onKeyDown={(e) => e.key === 'Escape' && !job && onClose()}
+        ref={root}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="import-csv-title"
+        tabIndex={-1}
+        className="material-sheet mt-[10vh] flex max-h-[80vh] w-[640px] max-w-[94vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2 motion-reduce:animate-none"
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return;
+          e.stopPropagation();
+          if (!job) onClose();
+        }}
       >
         <div className="flex h-9 items-center gap-2 border-b border-edge-1 bg-surface-1 px-3">
-          <FileUp size={13} className="text-accent-bright" />
-          <span className="flex min-w-0 items-center gap-1.5 font-display text-xs font-semibold text-fg-base">
+          <FileUp size={13} className="text-accent-bright" aria-hidden />
+          <span id="import-csv-title" className="flex min-w-0 items-center gap-1.5 font-display text-xs font-semibold text-fg-base">
             Import CSV into <ObjIcon kind="table" /> <span className="truncate font-mono">{table}</span>
           </span>
           <span className="ml-auto">
@@ -129,15 +141,10 @@ export function ImportCsvDialog({ connId, table, schema, inTransaction, beforeIm
 
         <div className="min-h-0 flex-1 space-y-3 overflow-auto px-4 py-3">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void pick()}
-              disabled={!!job}
-              className={cn(textBtn, 'ring-1 ring-inset ring-edge-2')}
-            >
+            <Button size="sm" onClick={() => void pick()} disabled={!!job}>
               {path ? 'Choose another file…' : 'Choose CSV file…'}
-            </button>
-            <span className="truncate font-mono text-2xs text-fg-subtle" title={path ?? ''}>
+            </Button>
+            <span className="truncate font-mono text-2xs text-fg-muted" title={path ?? ''}>
               {path ?? 'No file chosen'}
             </span>
           </div>
@@ -154,7 +161,7 @@ export function ImportCsvDialog({ connId, table, schema, inTransaction, beforeIm
                   />
                   First row is a header
                 </label>
-                <span className="text-fg-subtle">
+                <span className="text-fg-muted">
                   {total.toLocaleString()} row{total === 1 ? '' : 's'} · empty unquoted fields load as NULL
                 </span>
               </div>
@@ -167,7 +174,7 @@ export function ImportCsvDialog({ connId, table, schema, inTransaction, beforeIm
                       <span className="flex items-center gap-1.5 truncate font-mono text-xs text-fg-base/85">
                         <ObjIcon kind={c.primary_key ? 'pk' : 'column'} size={11} />
                         {c.name}
-                        <span className="text-2xs text-fg-subtle/70">{c.data_type}</span>
+                        <span className="text-2xs text-fg-muted">{c.data_type}</span>
                       </span>
                       <select
                         value={mapping[c.name] ?? SKIP}
@@ -208,7 +215,7 @@ export function ImportCsvDialog({ connId, table, schema, inTransaction, beforeIm
                               const v = r[mapping[c.name]!] ?? null;
                               return (
                                 <td key={c.name} className="h-6 max-w-[12rem] truncate border-b border-r border-edge-1 px-2 font-mono text-2xs text-fg-base/85">
-                                  {v === null ? <span className="italic text-fg-subtle/60">&lt;null&gt;</span> : v}
+                                  {v === null ? <span className="italic text-fg-muted">&lt;null&gt;</span> : v}
                                 </td>
                               );
                             })}
@@ -226,37 +233,31 @@ export function ImportCsvDialog({ connId, table, schema, inTransaction, beforeIm
               A transaction is open: the rows join it and are only kept when you commit.
             </p>
           )}
-          {error && <p className="whitespace-pre-wrap break-words font-mono text-xs text-status-err">{error}</p>}
+          {error && <p role="alert" className="whitespace-pre-wrap break-words font-mono text-xs text-status-err">{error}</p>}
         </div>
 
+        <span role="status" aria-live="polite" className="sr-only">
+          {job ? `Importing ${total.toLocaleString()} rows into ${table}` : ''}
+        </span>
         <div className="flex items-center justify-end gap-1.5 border-t border-edge-1 bg-surface-1 px-3 py-2">
           {job ? (
             <>
-              <span className="mr-auto flex items-center gap-1.5 font-display text-xs tabular-nums text-fg-subtle">
-                <Loader2 size={11} className="animate-spin" />
+              <span className="mr-auto flex items-center gap-1.5 font-display text-xs tabular-nums text-fg-muted">
+                <Loader2 size={11} className="animate-spin motion-reduce:animate-none" aria-hidden />
                 Imported {job.rows.toLocaleString()} of {total.toLocaleString()}…
               </span>
-              <button
-                type="button"
-                onClick={() => void dbJobCancel(job.id)}
-                className={textBtn}
-              >
+              <Button variant="ghost" size="sm" onClick={() => void dbJobCancel(job.id)}>
                 Cancel import
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <button type="button" onClick={onClose} className={textBtn}>
+              <Button variant="ghost" size="sm" onClick={onClose}>
                 Close
-              </button>
-              <button
-                type="button"
-                onClick={() => void run()}
-                disabled={!path || mapped.length === 0}
-                className={primaryBtn}
-              >
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => void run()} disabled={!path || mapped.length === 0}>
                 Import {total > 0 ? `${total.toLocaleString()} rows` : ''}
-              </button>
+              </Button>
             </>
           )}
         </div>

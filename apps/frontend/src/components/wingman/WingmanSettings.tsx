@@ -150,5 +150,5 @@ function StatusLine({
       </p>
     );
   }
-  return <p className="font-display text-xs text-fg-subtle">Not connected</p>;
+  return <p className="font-display text-xs text-fg-muted">Not connected</p>;
 }

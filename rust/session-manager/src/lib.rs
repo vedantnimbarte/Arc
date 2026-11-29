@@ -240,6 +240,7 @@ mod tests {
             jump_host_id: jump,
             forwards,
             remote_workspace_forwards: false,
+            auth: "key".into(),
         };
         let bastion = ssh::host_upsert(store.pool(), input("bastion", None, vec![]))
             .await
@@ -261,10 +262,13 @@ mod tests {
         let mut opted = input("app", Some(bastion.id.clone()), vec![fwd.clone()]);
         opted.id = Some(app.id.clone());
         opted.remote_workspace_forwards = true;
+        opted.auth = "agent".into();
         ssh::host_upsert(store.pool(), opted).await.expect("opt in");
         let got = ssh::host_get(store.pool(), &app.id).await.unwrap().unwrap();
         assert_eq!(got.forwards, vec![fwd]);
         assert!(got.remote_workspace_forwards);
+        assert_eq!(got.auth, "agent");
+        assert_eq!(bastion.auth, "key");
 
         // Deleting the jump host leaves the dependent host connectable directly.
         ssh::host_delete(store.pool(), &bastion.id).await.unwrap();

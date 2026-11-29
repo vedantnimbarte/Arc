@@ -78,7 +78,7 @@ export function TestExplorer() {
       </div>
 
       {error && (
-        <p className="px-3 pb-2 font-sans text-xs text-status-err">{error}</p>
+        <p role="alert" className="px-3 pb-2 font-sans text-xs text-status-err">{error}</p>
       )}
 
       <div className="min-h-0 flex-1 overflow-auto pb-2">
@@ -107,10 +107,10 @@ export function TestExplorer() {
       {shownOutcome && (
         <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col border-t border-border-hairline">
           <div className="flex shrink-0 items-center gap-2 px-3 py-1.5">
-            <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-subtle">
+            <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-muted">
               {shownOutcome.command}
             </span>
-            <span className="shrink-0 font-sans text-2xs text-fg-subtle">
+            <span className="shrink-0 font-sans text-2xs text-fg-muted">
               {shownOutcome.durationMs} ms
             </span>
             {shownOutcome.status === 'fail' && (
@@ -143,7 +143,7 @@ export function TestExplorer() {
 
 function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-3 py-2 font-sans text-xs leading-relaxed text-fg-subtle">{children}</p>
+    <p className="px-3 py-2 font-sans text-xs leading-relaxed text-fg-muted">{children}</p>
   );
 }
 
@@ -196,7 +196,7 @@ function FrameworkNode({
           />
         ))}
       {open && files.length === 0 && (
-        <p className="px-3 py-1 pl-8 font-sans text-2xs text-fg-subtle/70">
+        <p className="px-3 py-1 pl-8 font-sans text-2xs text-fg-muted">
           No test files matched — the framework row still runs the whole suite.
         </p>
       )}
@@ -313,7 +313,9 @@ function Row({
         <button
           type="button"
           onClick={onToggle}
-          className="flex h-3 w-3 shrink-0 items-center justify-center text-fg-subtle hover:text-fg-base"
+          aria-label={open ? `Collapse ${label}` : `Expand ${label}`}
+          aria-expanded={open}
+          className="flex h-3 w-3 shrink-0 items-center justify-center text-fg-muted hover:text-fg-base"
         >
           {open ? <ChevronDown size={10} strokeWidth={2} /> : <ChevronRight size={10} strokeWidth={2} />}
         </button>
@@ -338,7 +340,7 @@ function Row({
         {label}
       </button>
       {hint && (
-        <span className="shrink-0 font-display text-2xs text-fg-subtle/60 group-hover:hidden">
+        <span className="shrink-0 font-display text-2xs text-fg-muted group-focus-within:hidden group-hover:hidden">
           {hint}
         </span>
       )}
@@ -346,8 +348,10 @@ function Row({
         type="button"
         onClick={onRun}
         title={runTitle}
+        aria-label={runTitle}
         disabled={status === 'running'}
-        className="hidden h-4 w-4 shrink-0 items-center justify-center rounded text-fg-muted transition hover:bg-surface-2 hover:text-fg-base disabled:opacity-40 group-hover:flex"
+        // Shown on hover, and on focus within the row so Tab can reach it.
+        className="hidden h-4 w-4 shrink-0 items-center justify-center rounded text-fg-muted transition hover:bg-surface-2 hover:text-fg-base disabled:opacity-40 group-focus-within:flex group-hover:flex"
       >
         <Play size={10} />
       </button>

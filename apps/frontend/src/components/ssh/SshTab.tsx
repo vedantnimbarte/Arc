@@ -16,7 +16,8 @@ import { CODE_FONT_STACK, XTERM_THEME } from '../../themes';
 import { askConfirm } from '../../state/confirm';
 import { cn } from '../../lib/cn';
 import { Button, EmptyState } from '../ui';
-import { statusDotClass } from './common';
+import { passwordNeeded, statusDotClass } from './common';
+import { PasswordPrompt } from './PasswordPrompt';
 import { SshConnectingOverlay } from './SshConnectingOverlay';
 import { SshErrorCard } from './SshErrorCard';
 import { LogDrawerToggle, SshSessionLogDrawer } from './SshSessionLogDrawer';
@@ -36,6 +37,7 @@ interface SshTabProps {
 export function SshTab({ sessionKey, hostId }: SshTabProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const host = useSsh((s) => s.hosts.find((h) => h.id === hostId) ?? null);
+  const hosts = useSsh((s) => s.hosts);
   const connect = useSsh((s) => s.connect);
   const disconnect = useSsh((s) => s.disconnect);
 
@@ -54,6 +56,8 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
   // The handshake runs inside `connect`, so auth, timeout and host-key
   // failures throw before a session exists — this is where they land.
   const [connectError, setConnectError] = useState<string | null>(null);
+  // Cancelling the password prompt leaves the error card to retry from.
+  const [promptDismissed, setPromptDismissed] = useState(false);
 
   // Stable host meta for the connecting overlay.
   const hostLine = useMemo(
@@ -207,6 +211,28 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
   }
 
   const failure = connectError ?? (status === 'error' ? session?.error ?? null : null);
+  const needsPassword = passwordNeeded(failure, host);
+  const passwordHost = needsPassword
+    ? hosts.find((h) => h.id === needsPassword.hostId) ?? null
+    : null;
+
+  const retry = () => {
+    if (sessionId) void disconnect(sessionId);
+    setConnectError(null);
+    setPromptDismissed(false);
+    setTabSshSessionId(sessionKey, undefined);
+    setRetryNonce((n) => n + 1);
+  };
+
+  const announcement = failure
+    ? `Couldn't connect to ${hostName}`
+    : status === 'connected'
+      ? `Connected to ${hostName}`
+      : status === 'closed'
+        ? `Disconnected from ${hostName}`
+        : isTauri
+          ? `Connecting to ${hostName}`
+          : '';
 
   const confirmDisconnect = async (id: string) => {
     const ok =
@@ -222,6 +248,9 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
 
   return (
     <div className="relative flex h-full w-full flex-col">
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
       <div className="flex items-center justify-between bg-bg-chrome px-3 py-1">
         <div className="flex items-center gap-2">
           <span
@@ -269,13 +298,16 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
           <SshErrorCard
             hostName={hostName}
             error={failure}
-            onRetry={() => {
-              if (sessionId) void disconnect(sessionId);
-              setConnectError(null);
-              setTabSshSessionId(sessionKey, undefined);
-              setRetryNonce((n) => n + 1);
-            }}
+            onRetry={retry}
             onClose={() => removeTab(sessionKey)}
+          />
+        )}
+        {needsPassword && passwordHost && !promptDismissed && (
+          <PasswordPrompt
+            host={passwordHost}
+            rejected={needsPassword.rejected}
+            onDone={retry}
+            onCancel={() => setPromptDismissed(true)}
           />
         )}
       </div>

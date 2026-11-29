@@ -10,6 +10,7 @@ import {
   Radio,
   SendHorizontal,
   FolderOpen,
+  FileInput,
   X,
 } from 'lucide-react';
 import { useSsh } from '../../state/ssh';
@@ -19,6 +20,7 @@ import { HostDetail } from './HostDetail';
 import { GenerateKeyDialog } from './GenerateKeyDialog';
 import { ImportKeyDialog } from './ImportKeyDialog';
 import { HostEditDialog } from './HostEditDialog';
+import { ImportConfigDialog } from './ImportConfigDialog';
 import type { SshHost, SshKey } from '../../lib/tauri';
 import { askConfirm } from '../../state/confirm';
 import { toastError } from '../../state/toast';
@@ -52,6 +54,7 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
   const [editingHost, setEditingHost] = useState<SshHost | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [importConfigOpen, setImportConfigOpen] = useState(false);
 
   const filteredHosts = useMemo(() => {
     if (!query) return hosts;
@@ -99,7 +102,7 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
         onTabChange={setTab}
         onClose={handleClose}
         onPrimary={() => (tab === 'hosts' ? addHost() : setGenerateOpen(true))}
-        onSecondary={tab === 'keys' ? () => setImportOpen(true) : undefined}
+        onSecondary={() => (tab === 'keys' ? setImportOpen(true) : setImportConfigOpen(true))}
       />
 
       {detail ? (
@@ -150,6 +153,7 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
                 filtered={!!query}
                 onOpen={(id) => openDetail(id)}
                 onAdd={addHost}
+                onImport={() => setImportConfigOpen(true)}
               />
             ) : (
               <KeyList
@@ -178,6 +182,7 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
       )}
       {generateOpen && <GenerateKeyDialog onClose={() => setGenerateOpen(false)} />}
       {importOpen && <ImportKeyDialog onClose={() => setImportOpen(false)} />}
+      {importConfigOpen && <ImportConfigDialog onClose={() => setImportConfigOpen(false)} />}
     </div>
   );
 }
@@ -189,7 +194,7 @@ interface SectionHeaderProps {
   onTabChange: (t: 'hosts' | 'keys') => void;
   onClose: () => void;
   onPrimary: () => void;
-  onSecondary?: () => void;
+  onSecondary: () => void;
 }
 
 function SectionHeader({
@@ -205,11 +210,12 @@ function SectionHeader({
       <div className="flex h-11 items-center justify-between px-4">
         <PanelTitle view="ssh" />
         <div className="flex items-center gap-0.5">
-          {onSecondary && (
-            <IconButton onClick={onSecondary} title="Import a key">
-              <ArrowDownToLine size={13} />
-            </IconButton>
-          )}
+          <IconButton
+            onClick={onSecondary}
+            title={tab === 'hosts' ? 'Import from SSH config' : 'Import a key'}
+          >
+            {tab === 'hosts' ? <FileInput size={13} /> : <ArrowDownToLine size={13} />}
+          </IconButton>
           <IconButton
             onClick={onPrimary}
             title={tab === 'hosts' ? 'Add a host' : 'Create a key'}
@@ -298,6 +304,7 @@ interface HostListProps {
   filtered: boolean;
   onOpen: (id: string) => void;
   onAdd: () => void;
+  onImport: () => void;
 }
 
 function HostList({
@@ -309,6 +316,7 @@ function HostList({
   filtered,
   onOpen,
   onAdd,
+  onImport,
 }: HostListProps) {
   if (!hydrated) return <Loading />;
   if (hosts.length === 0) {
@@ -322,6 +330,9 @@ function HostList({
       >
         <Button variant="primary" icon={Plus} onClick={onAdd}>
           Add a host
+        </Button>
+        <Button icon={FileInput} onClick={onImport}>
+          Import from SSH config
         </Button>
       </EmptyState>
     );
@@ -363,7 +374,7 @@ function HostList({
                   {h.username}@{h.host}:{h.port}
                 </div>
                 <div className="mt-0.5 font-display text-2xs text-fg-subtle">
-                  {identity ? (
+                  {identity || h.auth !== 'key' ? (
                     h.last_used_at ? `Used ${relTime(h.last_used_at)}` : 'Never used'
                   ) : (
                     <span className="text-status-warn">No key chosen</span>
@@ -372,7 +383,7 @@ function HostList({
               </div>
               <ChevronRight
                 size={13}
-                className="shrink-0 text-fg-subtle opacity-0 transition group-hover:opacity-100"
+                className="shrink-0 text-fg-subtle opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100"
               />
             </button>
             {/* Mount this host's filesystem as the workspace root. Distinct
@@ -385,7 +396,7 @@ function HostList({
               }}
               title="Open a folder on this host"
               aria-label={`Open ${h.name} as a remote workspace`}
-              className="absolute right-8 rounded p-1.5 text-fg-subtle opacity-0 transition hover:bg-surface-2 hover:text-fg-base group-hover:opacity-100"
+              className="absolute right-8 rounded p-1.5 text-fg-subtle opacity-0 transition hover:bg-surface-2 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100"
             >
               <FolderOpen size={13} strokeWidth={2} />
             </button>
@@ -522,9 +533,9 @@ function BroadcastBar() {
   };
 
   return (
-    <div className="animate-view-in bg-bg-chrome px-3 py-2.5">
+    <div className="animate-view-in motion-reduce:animate-none bg-bg-chrome px-3 py-2.5">
       <div className="mb-1.5 flex items-center gap-1.5">
-        <Radio size={11} className="animate-pulse-soft text-accent" />
+        <Radio size={11} aria-hidden className="animate-pulse-soft motion-reduce:animate-none text-accent" />
         <span className="font-display text-xs text-fg-muted">
           Run in all {liveCount} connected session{liveCount !== 1 ? 's' : ''}
         </span>
@@ -550,6 +561,7 @@ function BroadcastBar() {
           onClick={send}
           disabled={!cmd.trim()}
           title="Send to all connected sessions"
+          aria-label="Send to all connected sessions"
           className="flex h-6 items-center gap-1 rounded-md px-2 font-display text-xs font-medium text-fg-base transition-colors hover:bg-bg-hover disabled:opacity-40"
         >
           <SendHorizontal size={11} />

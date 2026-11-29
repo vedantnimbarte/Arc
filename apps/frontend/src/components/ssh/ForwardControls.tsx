@@ -239,6 +239,7 @@ export function LiveForwards({ sessionId, host }: { sessionId: SshId; host: SshH
         jump_host_id: host.jump_host_id,
         forwards,
         remote_workspace_forwards: host.remote_workspace_forwards,
+        auth: host.auth,
       });
       setErr(null);
     } catch (caught) {

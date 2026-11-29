@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { findLeaf, useWorkspace, type Tab, type TabGroup } from '../state/workspace';
 import { cn } from '../lib/cn';
+import { tablistKeyDown } from '../lib/focus';
 import { TabContextMenu, type GroupOption } from './TabContextMenu';
 import { MoveIcon, WorkspaceFlyout } from './MoveToWorkspace';
 import { TabGroupMenu } from './TabGroupMenu';
@@ -182,6 +183,10 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
           />
         ) : (
           <button
+            role="tab"
+            aria-selected={isActive}
+            // Roving: the active tab is the strip's one Tab stop; arrows walk the rest.
+            tabIndex={isActive ? 0 : -1}
             onClick={() => {
               setFocusedPane(paneId);
               setActive(tabId);
@@ -199,6 +204,8 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
             className={cn(
               'arc-tab flex h-[34px] min-w-[124px] max-w-[228px] items-center gap-2.5 rounded-lg px-3',
               'font-display text-[13px] font-medium tracking-tight transition-all duration-150 ease-apple',
+              // The group tint is an inline box-shadow, which would hide the ring.
+              groupActive && 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
               groupActive
                 ? 'text-fg-base'
                 : isActive
@@ -244,7 +251,7 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
               }}
               className={cn(
                 '-mr-1.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-fg-subtle',
-                'transition-all duration-150 hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60',
+                'transition-all duration-150 hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/85',
                 isActive || moveFor?.tabId === tabId ? 'opacity-100' : 'opacity-0 group-hover/tab:opacity-100',
               )}
             >
@@ -256,14 +263,20 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
             <span
               role="button"
               tabIndex={0}
-              aria-label={dirty ? 'Close tab (unsaved changes)' : 'Close tab'}
+              aria-label={dirty ? `Close ${tab.title} (unsaved changes)` : `Close ${tab.title}`}
               onClick={(e) => {
+                e.stopPropagation();
+                requestClose(tabId, tab.title);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
                 e.stopPropagation();
                 requestClose(tabId, tab.title);
               }}
               className={cn(
                 'relative -mr-1 ml-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full',
-                'transition-all duration-150 hover:bg-surface-3 hover:text-fg-base',
+                'transition-all duration-150 hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100',
                 dirty
                   ? 'text-accent hover:text-fg-base'
                   : 'text-fg-subtle opacity-0 group-hover/tab:opacity-100',
@@ -306,7 +319,12 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
     >
       {/* Tabs scroll; the pane controls below stay pinned to the right edge,
           so they don't slide out of reach once the strip overflows. */}
-      <div className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden">
+      <div
+        role="tablist"
+        aria-label="Tabs"
+        onKeyDown={(e) => tablistKeyDown(e)}
+        className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden"
+      >
       {segments.map((seg) => {
         if (seg.type === 'tab') return renderPill(seg.tab);
         const tokens = groupColorTokens(seg.group.color);
@@ -426,7 +444,6 @@ function PaneControl({
         className={cn(
           'flex h-[26px] w-[26px] items-center justify-center rounded-md',
           'text-fg-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-fg-base',
-          'focus:outline-none focus:shadow-focus',
         )}
       >
         <Icon size={14} strokeWidth={2} />
@@ -584,6 +601,7 @@ function RenameInput({
   return (
     <input
       ref={ref}
+      aria-label="Tab name"
       value={value}
       onChange={(e) => setValue(e.target.value)}
       onBlur={() => onCommit(value)}

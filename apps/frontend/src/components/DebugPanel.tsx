@@ -83,7 +83,7 @@ export function DebugPanel() {
         )}
       </div>
       {!d.fromLaunchJson && (
-        <p className="px-3 pb-2 font-sans text-2xs text-fg-subtle/70">
+        <p className="px-3 pb-2 font-sans text-2xs text-fg-muted">
           No .vscode/launch.json here — showing quick configs.
         </p>
       )}
@@ -111,7 +111,7 @@ export function DebugPanel() {
           <IconButton action="debug-step-out" label="Step out" disabled={!stopped} onClick={() => void d.step('stepOut')}>
             <ArrowUpFromLine size={12} />
           </IconButton>
-          <span className="flex-1 text-right font-sans text-2xs text-fg-subtle">{d.status}</span>
+          <span className="flex-1 text-right font-sans text-2xs text-fg-muted">{d.status}</span>
         </div>
       )}
 
@@ -122,7 +122,7 @@ export function DebugPanel() {
               {d.threads.length === 0 && <Empty>{stopped ? 'No threads.' : 'Running…'}</Empty>}
               {d.threads.map((t) => (
                 <div key={t.id}>
-                  <p className="px-3 py-[3px] font-sans text-2xs text-fg-subtle">
+                  <p className="px-3 py-[3px] font-sans text-2xs text-fg-muted">
                     {t.name}
                     {t.id === d.threadId && stopped ? ' · paused' : ''}
                   </p>
@@ -163,7 +163,7 @@ function Header({ children }: { children?: React.ReactNode }) {
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="px-3 py-2 font-sans text-xs leading-relaxed text-fg-subtle">{children}</p>;
+  return <p className="px-3 py-2 font-sans text-xs leading-relaxed text-fg-muted">{children}</p>;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -173,7 +173,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-1 px-2 py-1 font-sans text-2xs text-fg-subtle/70 hover:text-fg-base"
+        className="flex w-full items-center gap-1 px-2 py-1 font-sans text-2xs text-fg-muted hover:text-fg-base"
       >
         {open ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         {title}
@@ -226,7 +226,7 @@ function FrameRow({ frame, active, onClick }: { frame: DapStackFrame; active: bo
     >
       <span className="min-w-0 flex-1 truncate font-sans text-xs text-fg-base/90">{frame.name}</span>
       {file && (
-        <span className="shrink-0 font-mono text-2xs text-fg-subtle">
+        <span className="shrink-0 font-mono text-2xs text-fg-muted">
           {file}:{frame.line}
         </span>
       )}
@@ -258,7 +258,7 @@ function Watch({ root }: { root: string }) {
       onBlur={() => onDone(null)}
       placeholder={placeholder}
       aria-label="Watch expression"
-      className="w-full bg-surface-1 px-3 py-[3px] font-mono text-2xs text-fg-base outline-none placeholder:text-fg-subtle/60"
+      className="w-full bg-surface-1 px-3 py-[3px] font-mono text-2xs text-fg-base outline-none placeholder:text-fg-muted"
     />
   );
 
@@ -307,7 +307,7 @@ function Watch({ root }: { root: string }) {
         <button
           type="button"
           onClick={() => (setDraft(''), setEditing(-1))}
-          className="w-full px-3 py-[3px] text-left font-sans text-2xs text-fg-subtle/70 hover:text-fg-base"
+          className="w-full px-3 py-[3px] text-left font-sans text-2xs text-fg-muted hover:text-fg-base"
         >
           + Add expression
         </button>
@@ -355,7 +355,7 @@ function VariableNode({
         className="flex w-full items-center gap-1 py-[2px] pr-2 text-left hover:bg-surface-1"
         style={{ paddingLeft: 8 + depth * 12 }}
       >
-        <span className="flex h-3 w-3 shrink-0 items-center justify-center text-fg-subtle">
+        <span className="flex h-3 w-3 shrink-0 items-center justify-center text-fg-muted">
           {expandable && (open ? <ChevronDown size={10} /> : <ChevronRight size={10} />)}
         </span>
         <span className={cn('shrink-0 font-mono text-2xs', depth === 0 ? 'text-fg-base/90' : 'text-fg-muted')}>
@@ -363,7 +363,7 @@ function VariableNode({
         </span>
         {variable.value && (
           <span
-            className={cn('min-w-0 flex-1 truncate font-mono text-2xs', error ? 'text-status-err' : 'text-fg-subtle')}
+            className={cn('min-w-0 flex-1 truncate font-mono text-2xs', error ? 'text-status-err' : 'text-fg-muted')}
             title={error ? variable.value : undefined}
           >
             {error ? variable.value : `= ${variable.value}`}
@@ -396,7 +396,7 @@ function Console() {
           <span
             key={i}
             className={cn(
-              o.category === 'stderr' ? 'text-status-err' : o.category === 'input' ? 'text-fg-subtle' : 'text-fg-base/85',
+              o.category === 'stderr' ? 'text-status-err' : o.category === 'input' ? 'text-fg-muted' : 'text-fg-base/85',
             )}
           >
             {o.text}
@@ -418,7 +418,7 @@ function Console() {
           disabled={!live}
           placeholder={live ? 'Evaluate an expression' : 'Start a session to evaluate'}
           aria-label="Evaluate an expression"
-          className="w-full bg-transparent px-3 py-1.5 font-mono text-2xs text-fg-base outline-none placeholder:text-fg-subtle/60 disabled:opacity-50"
+          className="w-full bg-transparent px-3 py-1.5 font-mono text-2xs text-fg-base outline-none placeholder:text-fg-muted disabled:opacity-50"
         />
       </form>
     </div>

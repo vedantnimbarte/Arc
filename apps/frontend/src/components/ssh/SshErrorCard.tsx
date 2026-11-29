@@ -14,7 +14,7 @@ interface SshErrorCardProps {
  *  this stays mounted until the user retries or closes the tab. */
 export function SshErrorCard({ hostName, error, onRetry, onClose }: SshErrorCardProps) {
   return (
-    <div className="absolute inset-0 z-10 flex items-center justify-center bg-bg-base p-6 animate-fade-in">
+    <div className="absolute inset-0 z-10 flex items-center justify-center bg-bg-base p-6 animate-fade-in motion-reduce:animate-none">
       <div className="flex w-full max-w-[440px] flex-col gap-3 rounded-window bg-bg-panel p-5 shadow-sheet">
         <div className="font-display text-base font-semibold text-fg-base">
           Couldn't connect to {hostName}

@@ -19,7 +19,7 @@ import {
 
 /** Draft, pre-release or published — the three states a release can be in. */
 function releaseGlyph(r: GitHostRelease): Glyph {
-  if (r.draft) return { icon: PencilLine, className: 'text-fg-subtle', label: 'Draft' };
+  if (r.draft) return { icon: PencilLine, className: 'text-fg-muted', label: 'Draft' };
   if (r.prerelease) return { icon: FlaskConical, className: 'text-status-warn', label: 'Pre-release' };
   return { icon: Tag, className: 'text-status-ok', label: 'Published' };
 }
@@ -102,7 +102,7 @@ export function ReleasesView() {
       detail={
         !active ? (
           <div className="flex h-full items-center justify-center px-8">
-            <p className="max-w-xs text-center font-display text-xs text-fg-subtle">
+            <p className="max-w-xs text-center font-display text-xs text-fg-muted">
               Pick a release to read its notes.
             </p>
           </div>
@@ -127,7 +127,7 @@ export function ReleasesView() {
                   {active.body}
                 </p>
               ) : (
-                <p className="font-display text-xs italic text-fg-subtle">This release has no notes.</p>
+                <p className="font-display text-xs italic text-fg-muted">This release has no notes.</p>
               )}
             </div>
           </div>

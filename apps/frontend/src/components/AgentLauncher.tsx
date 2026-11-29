@@ -259,16 +259,16 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
           <button
             onClick={onBack}
             aria-label="Back"
-            className="-ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
+            className="-ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-bg-hover hover:text-fg-base"
           >
-            <ChevronLeft size={14} strokeWidth={2} />
+            <ChevronLeft size={14} strokeWidth={2} aria-hidden />
           </button>
         )}
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-sm font-semibold tracking-tight text-fg-base">
             Start an agent
           </h2>
-          <p className="font-display text-2xs text-fg-subtle">
+          <p className="font-display text-2xs text-fg-muted">
             Coding agents run in a terminal {unit} and work on your files. {installed.size} of{' '}
             {ids.length} installed.
           </p>
@@ -311,7 +311,7 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
         <SectionLabel>Not installed</SectionLabel>
         {available.length === 0 && (
           // The empty case is the one that needs direction, not a shrug.
-          <p className="-mt-1 pb-2 font-display text-2xs leading-relaxed text-fg-subtle">
+          <p className="-mt-1 pb-2 font-display text-2xs leading-relaxed text-fg-muted">
             Install one with the command under its name, then open this menu again.
           </p>
         )}
@@ -324,7 +324,6 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
               title={`${AGENT_INFO[id].about}. ${AGENT_INFO[id].install}`}
               hint={AGENT_INFO[id].install}
               mono={AGENT_INFO[id].command}
-              muted
               onPick={pick}
             />
           ))}
@@ -348,7 +347,7 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
                   'transition-colors duration-150',
                   on
                     ? 'bg-surface-3 text-fg-base'
-                    : 'bg-surface-1 text-fg-subtle hover:bg-bg-hover hover:text-fg-muted',
+                    : 'bg-surface-1 text-fg-muted hover:bg-bg-hover hover:text-fg-base',
                 )}
               >
                 <LayoutGlyph n={n} tabbed={tabbed} />
@@ -357,7 +356,7 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
             );
           })}
         </div>
-        <p className="pt-1 font-display text-2xs text-fg-subtle">
+        <p className="pt-1 font-display text-2xs text-fg-muted">
           {count === 1
             ? `One copy of ${label}, in a new ${unit}.`
             : `${count} copies of ${label}, each in its own ${unit}.`}
@@ -396,12 +395,12 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
               : 'bg-surface-1 text-fg-muted hover:bg-bg-hover hover:text-fg-base',
           )}
         >
-          <GitBranch size={12} strokeWidth={2} className="shrink-0" />
+          <GitBranch size={12} strokeWidth={2} className="shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block font-display text-xs tracking-tight">
               {count > 1 ? 'Give each its own checkout' : 'Work in its own checkout'}
             </span>
-            <span className="block truncate font-display text-2xs text-fg-subtle">
+            <span className="block truncate font-display text-2xs text-fg-muted">
               {root
                 ? isolate
                   ? 'A separate copy on a new branch, so edits never collide'
@@ -422,11 +421,11 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
             }}
             disabled={isDefault}
             className={cn(
-              'mb-1.5 flex items-center gap-1 font-display text-2xs text-fg-subtle transition-colors',
+              'mb-1.5 flex items-center gap-1 font-display text-2xs text-fg-muted transition-colors',
               isDefault ? 'cursor-default opacity-40' : 'hover:text-fg-base',
             )}
           >
-            <RotateCcw size={10} strokeWidth={2} />
+            <RotateCcw size={10} strokeWidth={2} aria-hidden />
             Reset
           </button>
         </div>
@@ -454,7 +453,7 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
         </Button>
         {!found && (
           // Direction, not an apology — say what to do about it.
-          <p className="pt-1.5 text-center font-display text-2xs leading-relaxed text-fg-subtle">
+          <p className="pt-1.5 text-center font-display text-2xs leading-relaxed text-fg-muted">
             {label} isn&rsquo;t installed yet, so this will fail.{' '}
             {info.command ? (
               <>
@@ -479,7 +478,6 @@ function AgentRow({
   hint,
   aside,
   mono,
-  muted,
   onPick,
 }: {
   id: AiCliId;
@@ -488,7 +486,6 @@ function AgentRow({
   hint: string;
   aside?: string;
   mono?: boolean;
-  muted?: boolean;
   onPick: (id: AiCliId) => void;
 }) {
   return (
@@ -500,24 +497,24 @@ function AgentRow({
         'flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-150',
         active
           ? 'bg-surface-3 text-fg-base'
-          : cn('hover:bg-bg-hover hover:text-fg-base', muted ? 'text-fg-subtle' : 'text-fg-muted'),
+          : 'text-fg-muted hover:bg-bg-hover hover:text-fg-base',
       )}
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate font-display text-xs tracking-tight">{AI_CLIS[id]}</span>
         <span
-          className={cn('block truncate text-2xs text-fg-subtle', mono ? 'font-mono' : 'font-display')}
+          className={cn('block truncate text-2xs text-fg-muted', mono ? 'font-mono' : 'font-display')}
         >
           {hint}
         </span>
       </span>
       {aside && (
-        <span className="max-w-[40%] shrink-0 truncate font-mono text-2xs text-fg-subtle">{aside}</span>
+        <span className="max-w-[40%] shrink-0 truncate font-mono text-2xs text-fg-muted">{aside}</span>
       )}
     </button>
   );
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <div className="mb-1.5 font-display text-2xs font-medium text-fg-subtle">{children}</div>;
+  return <div className="mb-1.5 font-display text-2xs font-medium text-fg-muted">{children}</div>;
 }

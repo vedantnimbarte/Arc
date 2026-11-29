@@ -4,6 +4,7 @@ import { useSsh, type SshSessionState } from '../../state/ssh';
 import { cn } from '../../lib/cn';
 import { friendlyError } from '../../lib/friendlyError';
 import {
+  authLabel,
   chunkFingerprint,
   formatForward,
   sshErrorMessage,
@@ -39,6 +40,8 @@ export function HostDetail({ host, identity, onBack, onEdit }: HostDetailProps) 
   );
 
   const liveId = liveByHost[host.id];
+  // Password and agent hosts need no key on file.
+  const canSignIn = host.auth !== 'key' || !!identity;
   const live: SshSessionState | undefined = liveId ? sessions[liveId] : undefined;
 
   const openSshTab = useWorkspace((s) => s.openSshTab);
@@ -53,7 +56,7 @@ export function HostDetail({ host, identity, onBack, onEdit }: HostDetailProps) 
   }, [live?.status]);
 
   const handleConnect = () => {
-    if (!identity) return;
+    if (!canSignIn) return;
     // Defer the actual sshConnect() to SshTab (so cols/rows match the
     // mounted xterm). openSshTab creates the tab + focuses it; the SshTab
     // component then drives the connect.
@@ -117,7 +120,10 @@ export function HostDetail({ host, identity, onBack, onEdit }: HostDetailProps) 
             aria-hidden
             className={cn('inline-block h-2 w-2 shrink-0 rounded-full', statusDotClass(live?.status))}
           />
-          <span className="font-display text-xs text-fg-base">{statusLabel(live?.status)}</span>
+          {/* Only the label is live: the uptime beside it ticks every second. */}
+          <span role="status" aria-live="polite" className="font-display text-xs text-fg-base">
+            {statusLabel(live?.status)}
+          </span>
           {live?.status === 'connected' && (
             <span className="ml-auto font-mono text-2xs text-fg-muted">
               {uptime(live.connectedAt)}
@@ -140,8 +146,10 @@ export function HostDetail({ host, identity, onBack, onEdit }: HostDetailProps) 
           </span>
         </Field>
 
-        <Field label="Key">
-          {identity ? (
+        <Field label={host.auth === 'key' ? 'Key' : 'Sign in with'}>
+          {host.auth !== 'key' ? (
+            <span className="font-display text-sm text-fg-base">{authLabel(host.auth)}</span>
+          ) : identity ? (
             <>
               <div className="break-all font-mono text-xs text-fg-base">{identity.path}</div>
               <div className="mt-px break-all font-mono text-2xs text-fg-muted">
@@ -215,8 +223,8 @@ export function HostDetail({ host, identity, onBack, onEdit }: HostDetailProps) 
             variant="primary"
             icon={SquareTerminal}
             onClick={handleConnect}
-            disabled={!identity}
-            title={identity ? 'Open a terminal on this host' : 'Choose a key first'}
+            disabled={!canSignIn}
+            title={canSignIn ? 'Open a terminal on this host' : 'Choose a key first'}
           >
             Open terminal
           </Button>
@@ -224,8 +232,8 @@ export function HostDetail({ host, identity, onBack, onEdit }: HostDetailProps) 
         <Button
           icon={FolderOpen}
           onClick={() => void useRemoteWorkspace.getState().open(host)}
-          disabled={!identity}
-          title={identity ? 'Open a folder on this host as your workspace' : 'Choose a key first'}
+          disabled={!canSignIn}
+          title={canSignIn ? 'Open a folder on this host as your workspace' : 'Choose a key first'}
         >
           Open folder
         </Button>

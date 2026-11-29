@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -22,6 +22,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { rovingKeyDown } from '../lib/focus';
 import { Select } from './Select';
 import { useWorkspace } from '../state/workspace';
 import {
@@ -468,7 +469,7 @@ function KvTable({
 
   return (
     <div className="overflow-hidden rounded-md border border-edge-1">
-      <div className={cn('grid items-center gap-2 border-b border-edge-1 bg-scrim-1 px-2 py-1.5 font-display text-2xs text-fg-subtle', cols)}>
+      <div className={cn('grid items-center gap-2 border-b border-edge-1 bg-scrim-1 px-2 py-1.5 font-display text-2xs text-fg-muted', cols)} aria-hidden>
         <span />
         <span>Key</span>
         <span>Value</span>
@@ -476,7 +477,7 @@ function KvTable({
         <span />
       </div>
       {rows.length === 0 && (
-        <div className="px-3 py-3 font-display text-xs text-fg-subtle/80">
+        <div className="px-3 py-3 font-display text-xs text-fg-muted">
           No rows yet.
         </div>
       )}
@@ -497,7 +498,8 @@ function KvTable({
             value={row.name}
             onChange={(e) => update(row.id, { name: e.target.value })}
             placeholder={placeholder?.name ?? 'key'}
-            className="min-w-0 bg-transparent font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle/50"
+            aria-label="Key"
+            className="min-w-0 bg-transparent font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle"
           />
           {nameSuggestions && (
             <datalist id={`kv-suggest-${row.id}`}>
@@ -512,17 +514,19 @@ function KvTable({
             readOnly={row.file}
             title={row.file ? row.value : undefined}
             placeholder={placeholder?.value ?? 'value'}
+            aria-label={row.name ? `Value for ${row.name}` : 'Value'}
             className={cn(
-              'min-w-0 bg-transparent font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle/50',
+              'min-w-0 bg-transparent font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle',
               row.file && 'text-accent',
             )}
           />
           {allowFiles && (
             <button
+              type="button"
               onClick={() => void toggleFile(row)}
               className={cn(
                 'flex h-5 w-5 items-center justify-center rounded transition-colors hover:bg-surface-2',
-                row.file ? 'text-accent' : 'text-fg-subtle/70 hover:text-fg-base',
+                row.file ? 'text-accent' : 'text-fg-subtle hover:text-fg-base',
               )}
               aria-label={row.file ? 'Use a text value' : 'Pick a file'}
               title={row.file ? 'File — click to use a text value instead' : 'Pick a file to upload'}
@@ -531,8 +535,9 @@ function KvTable({
             </button>
           )}
           <button
+            type="button"
             onClick={() => remove(row.id)}
-            className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle/70 transition-colors hover:bg-surface-2 hover:text-status-err"
+            className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-surface-2 hover:text-status-err"
             aria-label="Remove row"
             title="Remove row"
           >
@@ -541,8 +546,9 @@ function KvTable({
         </div>
       ))}
       <button
+        type="button"
         onClick={append}
-        className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left font-display text-xs text-fg-subtle transition-colors hover:bg-surface-1 hover:text-fg-base"
+        className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left font-display text-xs text-fg-muted transition-colors hover:bg-surface-1 hover:text-fg-base"
       >
         <Plus size={11} strokeWidth={2.2} />
         Add row
@@ -972,6 +978,15 @@ export function ApiClient({ tabId }: Props) {
         railVisible={railVisible}
         onToggleRail={toggleRail}
       />
+      <div role="status" aria-live="polite" className="sr-only">
+        {active.pending
+          ? 'Sending request'
+          : active.error
+            ? 'Request failed'
+            : active.response
+              ? `Response ${active.response.status} in ${active.response.time_ms} ms`
+              : ''}
+      </div>
 
       <div className="relative flex min-h-0 flex-1">
         {narrow && overlayOpen && (
@@ -1093,6 +1108,7 @@ function SubTabStrip({
   return (
     <div className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto bg-bg-chrome px-2">
       <button
+        type="button"
         onClick={onToggleRail}
         className={cn(
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface-2 hover:text-fg-base',
@@ -1104,49 +1120,66 @@ function SubTabStrip({
       >
         <PanelLeft size={13} strokeWidth={2} />
       </button>
-      {drafts.map((d) => {
-        const active = d.localId === activeId;
-        const label = d.name && d.name !== 'Untitled request' ? d.name : d.url || 'Untitled';
-        return (
-          <button
-            key={d.localId}
-            onClick={() => onSelect(d.localId)}
-            className={cn(
-              'group flex h-7 max-w-[220px] shrink-0 items-center gap-1.5 rounded-md px-2 font-display text-xs transition-colors',
-              active
-                ? 'bg-surface-2 text-fg-base'
-                : 'text-fg-subtle hover:bg-surface-1 hover:text-fg-muted',
-            )}
-            title={label}
-          >
-            <span
+      <div
+        role="tablist"
+        aria-label="Requests"
+        className="flex shrink-0 items-center gap-1"
+        onKeyDown={(e) => rovingKeyDown(e, '[role="tab"]', 'horizontal')}
+      >
+        {drafts.map((d) => {
+          const active = d.localId === activeId;
+          const label = d.name && d.name !== 'Untitled request' ? d.name : d.url || 'Untitled';
+          return (
+            <div
+              key={d.localId}
               className={cn(
-                'font-mono text-2xs font-semibold tracking-tight',
-                methodColour(d.method),
+                'group flex h-7 max-w-[220px] shrink-0 items-center gap-1.5 rounded-md px-2 font-display text-xs transition-colors',
+                active
+                  ? 'bg-surface-2 text-fg-base'
+                  : 'text-fg-muted hover:bg-surface-1 hover:text-fg-base',
               )}
             >
-              {d.method}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-            {d.dirty && (
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent/80" aria-label="Unsaved changes" />
-            )}
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => {
-                e.stopPropagation();
-                onClose(d.localId);
-              }}
-              className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-fg-subtle/60 opacity-0 transition-all hover:bg-surface-2 hover:text-fg-base group-hover:opacity-100"
-              aria-label="Close request"
-            >
-              <X size={10} strokeWidth={2.2} />
-            </span>
-          </button>
-        );
-      })}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                onClick={() => onSelect(d.localId)}
+                className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch rounded"
+                title={label}
+              >
+                <span
+                  className={cn(
+                    'font-mono text-2xs font-semibold tracking-tight',
+                    methodColour(d.method),
+                  )}
+                >
+                  {d.method}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+                {d.dirty && (
+                  <span
+                    role="img"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent/80"
+                    aria-label="Unsaved changes"
+                  />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => onClose(d.localId)}
+                className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-fg-subtle opacity-0 transition-all hover:bg-surface-2 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100"
+                aria-label={`Close ${label}`}
+                title="Close request"
+              >
+                <X size={10} strokeWidth={2.2} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
       <button
+        type="button"
         onClick={onNew}
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
         title="New request"
@@ -1194,6 +1227,31 @@ function RequestBuilder({
   const [methodOpen, setMethodOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const methodRef = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const methodMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const uid = useId();
+
+  // An opened menu takes focus so arrow keys reach its items.
+  useEffect(() => {
+    if (methodOpen) methodMenuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  }, [methodOpen]);
+  useEffect(() => {
+    if (moreOpen) moreMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
+  }, [moreOpen]);
+
+  const menuKeys =
+    (close: () => void, trigger: RefObject<HTMLButtonElement | null>) => (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close();
+        trigger.current?.focus();
+      } else if (e.key === 'Tab') {
+        close();
+      } else {
+        rovingKeyDown(e);
+      }
+    };
 
   return (
     <div className="flex shrink-0 flex-col border-b border-edge-1 bg-bg-base">
@@ -1202,26 +1260,38 @@ function RequestBuilder({
         <div className="relative shrink-0">
           <button
             ref={methodRef}
+            type="button"
             onClick={() => setMethodOpen((o) => !o)}
+            aria-label={`Method ${draft.method}`}
+            aria-haspopup="menu"
+            aria-expanded={methodOpen}
             className={cn(
               'flex h-8 items-center gap-1 rounded-md border border-edge-1 bg-scrim-1 px-2.5 font-mono text-xs font-semibold tracking-tight transition-colors hover:bg-scrim-1',
               methodColour(draft.method),
             )}
           >
             {draft.method}
-            <ChevronDown size={10} strokeWidth={2} className="text-fg-subtle" />
+            <ChevronDown size={10} strokeWidth={2} className="text-fg-subtle" aria-hidden />
           </button>
           {methodOpen && (
             <div
+              ref={methodMenuRef}
+              role="menu"
+              aria-label="Method"
               className="material-sheet absolute left-0 top-9 z-20 w-32 overflow-hidden rounded-md shadow-sheet ring-1 ring-edge-2"
               onMouseLeave={() => setMethodOpen(false)}
+              onKeyDown={menuKeys(() => setMethodOpen(false), methodRef)}
             >
               {METHODS.map((m) => (
                 <button
                   key={m}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={m === draft.method}
                   onClick={() => {
                     onChange({ method: m });
                     setMethodOpen(false);
+                    methodRef.current?.focus();
                   }}
                   className={cn(
                     'flex w-full items-center px-3 py-1.5 text-left font-mono text-xs font-semibold transition-colors hover:bg-surface-2',
@@ -1250,7 +1320,7 @@ function RequestBuilder({
           title={`Send (${MOD_ENTER})`}
         >
           {draft.pending ? (
-            <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-current border-r-transparent" />
+            <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-current border-r-transparent motion-reduce:animate-none" aria-hidden />
           ) : (
             <Send size={12} strokeWidth={2.2} />
           )}
@@ -1258,6 +1328,7 @@ function RequestBuilder({
         </Button>
 
         <button
+          type="button"
           onClick={onSave}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
           title="Save request"
@@ -1267,6 +1338,8 @@ function RequestBuilder({
         </button>
         <div className="relative shrink-0">
           <button
+            ref={moreRef}
+            type="button"
             onClick={() => setMoreOpen((o) => !o)}
             className={cn(
               'flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-surface-2 hover:text-fg-base',
@@ -1283,7 +1356,10 @@ function RequestBuilder({
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMoreOpen(false)} aria-hidden />
               <div
+                ref={moreMenuRef}
                 role="menu"
+                aria-label="More actions"
+                onKeyDown={menuKeys(() => setMoreOpen(false), moreRef)}
                 className="material-sheet absolute right-0 top-9 z-30 w-44 overflow-hidden rounded-md py-1 shadow-sheet ring-1 ring-edge-2"
               >
                 {[
@@ -1292,15 +1368,17 @@ function RequestBuilder({
                 ].map(({ label, Icon, run, disabled }) => (
                   <button
                     key={label}
+                    type="button"
                     role="menuitem"
                     disabled={disabled}
                     onClick={() => {
                       setMoreOpen(false);
+                      moreRef.current?.focus();
                       run();
                     }}
                     className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-display text-xs text-fg-base transition-colors hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-40"
                   >
-                    <Icon size={12} strokeWidth={2} className="text-fg-subtle" />
+                    <Icon size={12} strokeWidth={2} className="text-fg-subtle" aria-hidden />
                     {label}
                   </button>
                 ))}
@@ -1311,7 +1389,12 @@ function RequestBuilder({
       </div>
 
       {/* Builder sub-tab strip */}
-      <div className="flex items-center gap-0 overflow-x-auto border-t border-edge-1 px-3">
+      <div
+        role="tablist"
+        aria-label="Request details"
+        className="flex items-center gap-0 overflow-x-auto border-t border-edge-1 px-3"
+        onKeyDown={(e) => rovingKeyDown(e, '[role="tab"]', 'horizontal')}
+      >
         {(['params', 'headers', 'body', 'auth', 'post'] as BuilderTab[]).map((t) => {
           const active = builderTab === t;
           const count =
@@ -1331,10 +1414,16 @@ function RequestBuilder({
           return (
             <button
               key={t}
+              type="button"
+              role="tab"
+              id={`${uid}-tab-${t}`}
+              aria-selected={active}
+              aria-controls={`${uid}-panel`}
+              tabIndex={active ? 0 : -1}
               onClick={() => onBuilderTab(t)}
               className={cn(
                 'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2 font-display text-xs tracking-tight transition-colors',
-                active ? 'text-fg-base' : 'text-fg-subtle hover:text-fg-muted',
+                active ? 'text-fg-base' : 'text-fg-muted hover:text-fg-base',
               )}
             >
               {BUILDER_TAB_LABEL[t]}
@@ -1351,7 +1440,12 @@ function RequestBuilder({
         })}
       </div>
 
-      <div className="max-h-[42vh] overflow-y-auto p-3">
+      <div
+        role="tabpanel"
+        id={`${uid}-panel`}
+        aria-labelledby={`${uid}-tab-${builderTab}`}
+        className="max-h-[42vh] overflow-y-auto p-3"
+      >
         {builderTab === 'params' && (
           <KvTable
             rows={draft.params}
@@ -1420,8 +1514,9 @@ function UrlInput({
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-edge-1 bg-scrim-1 px-2.5 transition-colors focus-within:border-accent/40 focus-within:shadow-focus">
-      <Globe size={11} strokeWidth={2} className="shrink-0 text-fg-subtle" />
+      <Globe size={11} strokeWidth={2} className="shrink-0 text-fg-subtle" aria-hidden />
       <input
+        aria-label="Request URL"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onPaste={(e) => {
@@ -1438,14 +1533,14 @@ function UrlInput({
           }
         }}
         placeholder="https://api.example.com/v1/{{resource}}, or paste a cURL command"
-        className="min-w-0 flex-1 bg-transparent py-1.5 font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle/50"
+        className="min-w-0 flex-1 bg-transparent py-1.5 font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle"
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
       />
       {hasVars && (
         <span
-          className="shrink-0 rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-2xs text-fg-subtle"
+          className="shrink-0 rounded-sm bg-surface-2 px-1 py-0.5 font-mono text-2xs text-fg-muted"
           title={resolved}
         >
           {resolved.length > 28 ? `${resolved.slice(0, 26)}…` : resolved}
@@ -1490,6 +1585,7 @@ function BodyEditor({
     { id: 'graphql', label: 'GraphQL' },
   ];
   const isText = mode === 'json' || mode === 'xml' || mode === 'text';
+  const uid = useId();
 
   const prettifyJson = () => {
     const { ok, text: out } = tryPrettyJson(text);
@@ -1502,16 +1598,18 @@ function BodyEditor({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Body type">
         {radios.map((r) => (
           <button
             key={r.id}
+            type="button"
+            aria-pressed={mode === r.id}
             onClick={() => onMode(r.id)}
             className={cn(
               'rounded-sm px-2 py-1 font-display text-xs tracking-tight transition-colors',
               mode === r.id
                 ? 'bg-accent/20 text-fg-base'
-                : 'text-fg-subtle hover:bg-surface-1 hover:text-fg-muted',
+                : 'text-fg-muted hover:bg-surface-1 hover:text-fg-base',
             )}
           >
             {r.label}
@@ -1519,8 +1617,9 @@ function BodyEditor({
         ))}
         {(mode === 'json' || mode === 'graphql') && (
           <button
+            type="button"
             onClick={mode === 'json' ? prettifyJson : prettifyVariables}
-            className="ml-auto flex items-center gap-1 rounded-sm px-2 py-1 font-display text-xs text-fg-subtle transition-colors hover:bg-surface-1 hover:text-fg-base"
+            className="ml-auto flex items-center gap-1 rounded-sm px-2 py-1 font-display text-xs text-fg-muted transition-colors hover:bg-surface-1 hover:text-fg-base"
             title={mode === 'json' ? 'Format JSON' : 'Format variables JSON'}
           >
             <Sparkles size={10} strokeWidth={2} />
@@ -1529,7 +1628,7 @@ function BodyEditor({
         )}
       </div>
       {mode === 'none' && (
-        <div className="rounded-md border border-dashed border-edge-1 p-4 text-center font-display text-xs text-fg-subtle/80">
+        <div className="rounded-md border border-dashed border-edge-1 p-4 text-center font-display text-xs text-fg-muted">
           No body for this request.
         </div>
       )}
@@ -1537,6 +1636,7 @@ function BodyEditor({
         <textarea
           value={text}
           onChange={(e) => onText(e.target.value)}
+          aria-label="Request body"
           placeholder={mode === 'json' ? '{ "key": "value" }' : 'request body'}
           className="min-h-[180px] w-full resize-y rounded-md border border-edge-1 bg-scrim-1 p-2.5 font-mono text-sm leading-relaxed text-fg-base outline-none transition-colors focus:border-accent/40"
           spellCheck={false}
@@ -1545,10 +1645,11 @@ function BodyEditor({
       {mode === 'graphql' && (
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-[3fr_2fr]">
           <div className="flex flex-col gap-1">
-            <label className="font-display text-xs text-fg-subtle">
+            <label htmlFor={`${uid}-gql-query`} className="font-display text-xs text-fg-muted">
               Query
             </label>
             <textarea
+              id={`${uid}-gql-query`}
               value={text}
               onChange={(e) => onText(e.target.value)}
               placeholder={'query ($id: ID!) {\n  user(id: $id) { name }\n}'}
@@ -1557,10 +1658,11 @@ function BodyEditor({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="font-display text-xs text-fg-subtle">
+            <label htmlFor={`${uid}-gql-vars`} className="font-display text-xs text-fg-muted">
               Variables (JSON)
             </label>
             <textarea
+              id={`${uid}-gql-vars`}
               value={graphqlVariables}
               onChange={(e) => onGraphqlVariables(e.target.value)}
               placeholder={'{ "id": "1" }'}
@@ -1607,12 +1709,12 @@ function PostVarsEditor({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="font-display text-xs text-fg-subtle">
+      <div className="font-display text-xs text-fg-muted">
         After a 2xx response, set variables in the active environment.
       </div>
       <div className="overflow-hidden rounded-md border border-edge-1">
         {rules.length === 0 && (
-          <div className="px-3 py-3 font-display text-xs text-fg-subtle/80">No rules yet.</div>
+          <div className="px-3 py-3 font-display text-xs text-fg-muted">No rules yet.</div>
         )}
         {rules.map((r) => (
           <div
@@ -1630,9 +1732,10 @@ function PostVarsEditor({
               value={r.variable}
               onChange={(e) => update(r.id, { variable: e.target.value })}
               placeholder="variable"
-              className="min-w-0 bg-transparent font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle/50"
+              aria-label="Variable name"
+              className="min-w-0 bg-transparent font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle"
             />
-            <span className="text-center font-mono text-xs text-fg-subtle">←</span>
+            <span className="text-center font-mono text-xs text-fg-subtle" aria-hidden>←</span>
             <Select
               value={r.source}
               onChange={(source) => update(r.id, { source })}
@@ -1645,11 +1748,13 @@ function PostVarsEditor({
               disabled={r.source === 'status'}
               onChange={(e) => update(r.id, { path: e.target.value })}
               placeholder={r.source === 'header' ? 'Header-Name' : r.source === 'json' ? '$.data.token' : ''}
-              className="min-w-0 bg-transparent font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle/50 disabled:opacity-40"
+              aria-label={r.source === 'header' ? 'Header name' : 'JSON path'}
+              className="min-w-0 bg-transparent font-mono text-sm text-fg-base outline-none placeholder:text-fg-subtle disabled:opacity-40"
             />
             <button
+              type="button"
               onClick={() => onChange(rules.filter((x) => x.id !== r.id))}
-              className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle/70 transition-colors hover:bg-surface-2 hover:text-status-err"
+              className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-surface-2 hover:text-status-err"
               aria-label="Remove rule"
               title="Remove rule"
             >
@@ -1658,8 +1763,9 @@ function PostVarsEditor({
           </div>
         ))}
         <button
+          type="button"
           onClick={add}
-          className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left font-display text-xs text-fg-subtle transition-colors hover:bg-surface-1 hover:text-fg-base"
+          className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left font-display text-xs text-fg-muted transition-colors hover:bg-surface-1 hover:text-fg-base"
         >
           <Plus size={11} strokeWidth={2.2} />
           Add rule
@@ -1704,16 +1810,18 @@ function AuthEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Auth type">
         {modes.map((m) => (
           <button
             key={m.id}
+            type="button"
+            aria-pressed={auth.mode === m.id}
             onClick={() => onChange({ ...auth, mode: m.id })}
             className={cn(
               'rounded-sm px-2 py-1 font-display text-xs tracking-tight transition-colors',
               auth.mode === m.id
                 ? 'bg-accent/20 text-fg-base'
-                : 'text-fg-subtle hover:bg-surface-1 hover:text-fg-muted',
+                : 'text-fg-muted hover:bg-surface-1 hover:text-fg-base',
             )}
           >
             {m.label}
@@ -1763,9 +1871,9 @@ function AuthEditor({
             password
           />
           <div className="flex flex-col gap-1">
-            <label className="font-display text-xs text-fg-subtle">
+            <span className="font-display text-xs text-fg-muted" aria-hidden>
               Add to
-            </label>
+            </span>
             <Select
               value={auth.apiKeyIn}
               onChange={(v) => onChange({ ...auth, apiKeyIn: v })}
@@ -1782,7 +1890,7 @@ function AuthEditor({
 
       {computed && (
         <div className="flex min-w-0 items-baseline gap-2 rounded-md bg-scrim-1 px-3 py-2">
-          <span className="shrink-0 font-display text-xs text-fg-subtle">Sends</span>
+          <span className="shrink-0 font-display text-xs text-fg-muted">Sends</span>
           <span className="min-w-0 truncate font-mono text-xs text-fg-muted">{computed}</span>
         </div>
       )}
@@ -1807,7 +1915,7 @@ function FieldInput({
   const [shown, setShown] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <label className="font-display text-xs text-fg-subtle">{label}</label>
+      <span className="font-display text-xs text-fg-muted" aria-hidden>{label}</span>
       <div className="relative">
         <input
           type={password && !shown ? 'password' : 'text'}
@@ -1858,6 +1966,7 @@ function ResponseViewer({
   onSample: () => void;
 }) {
   const resp = draft.response;
+  const uid = useId();
   const tabs: { id: ResponseTab; label: string }[] = [
     { id: 'pretty', label: 'Pretty' },
     { id: 'raw', label: 'Raw' },
@@ -1908,8 +2017,8 @@ function ResponseViewer({
         >
           {resp.status} {resp.status_text}
         </span>
-        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-fg-subtle">{resp.time_ms} ms</span>
-        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-fg-subtle">
+        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-fg-muted">{resp.time_ms} ms</span>
+        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-fg-muted">
           {formatSize(resp.size_bytes)}
         </span>
         {resp.truncated && (
@@ -1932,16 +2041,27 @@ function ResponseViewer({
             {v.error ? `${v.variable} ✕` : `${v.variable} ← ${v.value}`}
           </span>
         ))}
-        <div className="ml-auto flex items-center gap-1">
+        <div
+          role="tablist"
+          aria-label="Response view"
+          className="ml-auto flex items-center gap-1"
+          onKeyDown={(e) => rovingKeyDown(e, '[role="tab"]', 'horizontal')}
+        >
           {tabs.map((t) => (
             <button
               key={t.id}
+              type="button"
+              role="tab"
+              id={`${uid}-tab-${t.id}`}
+              aria-selected={responseTab === t.id}
+              aria-controls={`${uid}-panel`}
+              tabIndex={responseTab === t.id ? 0 : -1}
               onClick={() => onResponseTab(t.id)}
               className={cn(
                 'shrink-0 rounded-sm px-2 py-1 font-display text-xs tracking-tight transition-colors',
                 responseTab === t.id
                   ? 'bg-surface-2 text-fg-base'
-                  : 'text-fg-subtle hover:bg-surface-1 hover:text-fg-muted',
+                  : 'text-fg-muted hover:bg-surface-1 hover:text-fg-base',
               )}
             >
               {t.label}
@@ -1950,7 +2070,13 @@ function ResponseViewer({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div
+        role="tabpanel"
+        id={`${uid}-panel`}
+        aria-labelledby={`${uid}-tab-${responseTab}`}
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-auto"
+      >
         {responseTab === 'pretty' && (
           <pre className="m-0 p-3 font-mono text-sm leading-relaxed text-fg-base">
             {pretty}
@@ -1966,7 +2092,7 @@ function ResponseViewer({
             <tbody>
               {resp.headers.map((h, i) => (
                 <tr key={`${h.name}-${i}`} className="border-b border-edge-1">
-                  <td className="px-3 py-1.5 align-top text-fg-subtle">{h.name}</td>
+                  <td className="px-3 py-1.5 align-top text-fg-muted">{h.name}</td>
                   <td className="break-all px-3 py-1.5 text-fg-base">{h.value}</td>
                 </tr>
               ))}
@@ -1991,7 +2117,7 @@ function ResponseViewer({
                 />
               </div>
             ) : (
-              <div className="flex h-full items-center justify-center font-display text-xs text-fg-subtle">
+              <div className="flex h-full items-center justify-center font-display text-xs text-fg-muted">
                 No preview available for {contentType || 'this content type'}.
               </div>
             )}
@@ -2158,6 +2284,7 @@ function LeftRail({
       <div className="flex h-9 items-center justify-between px-2.5">
         <span className="font-display text-xs font-medium text-fg-muted">Requests</span>
         <button
+          type="button"
           onClick={onCollapse}
           className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle hover:bg-surface-2 hover:text-fg-base"
           title="Hide requests"
@@ -2188,6 +2315,7 @@ function LeftRail({
                 }}
               />
               <button
+                type="button"
                 onClick={() => openApiInputRef.current?.click()}
                 className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle hover:bg-surface-2 hover:text-fg-base"
                 title="Import OpenAPI 3.x (JSON or YAML)"
@@ -2196,6 +2324,7 @@ function LeftRail({
                 <FileJson size={11} strokeWidth={2} />
               </button>
               <button
+                type="button"
                 onClick={createCollection}
                 className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle hover:bg-surface-2 hover:text-fg-base"
                 title="New collection"
@@ -2209,7 +2338,7 @@ function LeftRail({
           {collectionsOpen && (
             <div className="pb-1">
               {collections.length === 0 && (grouped.get(null) ?? []).length === 0 && (
-                <div className="px-3 py-2 font-display text-xs text-fg-subtle/80">
+                <div className="px-3 py-2 font-display text-xs text-fg-muted">
                   No saved requests yet.
                 </div>
               )}
@@ -2247,6 +2376,7 @@ function LeftRail({
           actions={
             history.length > 0 && (
               <button
+                type="button"
                 onClick={clearHistory}
                 className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle hover:bg-surface-2 hover:text-status-err"
                 title="Clear history"
@@ -2260,7 +2390,7 @@ function LeftRail({
           {historyOpen && (
             <div className="pb-1">
               {history.length === 0 && (
-                <div className="px-3 py-2 font-display text-xs text-fg-subtle/80">
+                <div className="px-3 py-2 font-display text-xs text-fg-muted">
                   No requests yet.
                 </div>
               )}
@@ -2279,6 +2409,7 @@ function LeftRail({
           onToggle={() => setEnvsOpen((o) => !o)}
           actions={
             <button
+              type="button"
               onClick={createEnv}
               className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle hover:bg-surface-2 hover:text-fg-base"
               title="New environment"
@@ -2291,7 +2422,7 @@ function LeftRail({
           {envsOpen && (
             <div className="pb-1">
               {envs.length === 0 && (
-                <div className="px-3 py-2 font-display text-xs text-fg-subtle/80">
+                <div className="px-3 py-2 font-display text-xs text-fg-muted">
                   No environments. Add one to reuse values like {'{{baseUrl}}'}.
                 </div>
               )}
@@ -2338,18 +2469,20 @@ function Section({
     <div>
       <div className="flex h-7 items-center gap-1 px-2">
         <button
+          type="button"
           onClick={onToggle}
           className="flex h-5 w-5 items-center justify-center rounded text-fg-subtle hover:text-fg-base"
-          aria-label={open ? 'Collapse' : 'Expand'}
+          aria-label={`${open ? 'Collapse' : 'Expand'} ${title}`}
+          aria-expanded={open}
         >
           <ChevronRight
             size={10}
             strokeWidth={2.4}
-            className={cn('transition-transform', open && 'rotate-90')}
+            className={cn('transition-transform motion-reduce:transition-none', open && 'rotate-90')}
           />
         </button>
-        <span className="text-fg-subtle">{icon}</span>
-        <span className="ml-0.5 flex-1 font-display text-xs text-fg-subtle">
+        <span className="text-fg-subtle" aria-hidden>{icon}</span>
+        <span className="ml-0.5 flex-1 font-display text-xs text-fg-muted">
           {title}
         </span>
         {actions}
@@ -2377,22 +2510,26 @@ function CollectionRow({
     <div>
       <div className="group flex items-center gap-1 px-2 py-1 hover:bg-surface-1">
         <button
+          type="button"
           onClick={() => setOpen((o) => !o)}
           className="flex h-4 w-4 items-center justify-center rounded text-fg-subtle hover:text-fg-base"
+          aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`}
+          aria-expanded={open}
         >
           <ChevronRight
             size={9}
             strokeWidth={2.4}
-            className={cn('transition-transform', open && 'rotate-90')}
+            className={cn('transition-transform motion-reduce:transition-none', open && 'rotate-90')}
           />
         </button>
-        <Folder size={10} strokeWidth={2} className="text-fg-subtle" />
+        <Folder size={10} strokeWidth={2} className="text-fg-subtle" aria-hidden />
         <span className="flex-1 truncate font-display text-xs text-fg-base/90">{name}</span>
         <button
+          type="button"
           onClick={onDelete}
-          className="flex h-4 w-4 items-center justify-center rounded text-fg-subtle opacity-0 hover:text-status-err group-hover:opacity-100"
+          className="flex h-4 w-4 items-center justify-center rounded text-fg-subtle opacity-0 hover:text-status-err focus-visible:opacity-100 group-hover:opacity-100"
           title="Delete collection"
-          aria-label="Delete collection"
+          aria-label={`Delete collection ${name}`}
         >
           <Trash2 size={10} strokeWidth={2} />
         </button>
@@ -2438,6 +2575,7 @@ function SavedRequestRow({
         {request.method}
       </span>
       <button
+        type="button"
         onClick={onOpen}
         className="flex-1 truncate text-left font-display text-xs text-fg-base/85 hover:text-fg-base"
         title={request.url}
@@ -2445,10 +2583,11 @@ function SavedRequestRow({
         {request.name || request.url}
       </button>
       <button
+        type="button"
         onClick={onDelete}
-        className="flex h-4 w-4 items-center justify-center rounded text-fg-subtle opacity-0 hover:text-status-err group-hover:opacity-100"
+        className="flex h-4 w-4 items-center justify-center rounded text-fg-subtle opacity-0 hover:text-status-err focus-visible:opacity-100 group-hover:opacity-100"
         title="Delete request"
-        aria-label="Delete request"
+        aria-label={`Delete request ${request.name || request.url}`}
       >
         <Trash2 size={9} strokeWidth={2} />
       </button>
@@ -2469,11 +2608,12 @@ function HistoryRow({
   }, [entry.executed_at]);
   return (
     <button
+      type="button"
       onClick={onClick}
       className="group flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-surface-1"
       title={entry.url}
     >
-      <span className="shrink-0 font-mono text-2xs text-fg-subtle/70">{time}</span>
+      <span className="shrink-0 font-mono text-2xs text-fg-muted">{time}</span>
       <span
         className={cn(
           'shrink-0 font-mono text-2xs font-semibold',
@@ -2528,27 +2668,32 @@ function EnvRow({
     return (
       <div className="group flex items-center gap-2 px-3 py-1 hover:bg-surface-1">
         <button
+          type="button"
           onClick={onActivate}
+          aria-pressed={env.is_active}
           className={cn(
             'h-2 w-2 shrink-0 rounded-full border transition-colors',
             env.is_active
               ? 'border-status-ok bg-status-ok'
               : 'border-fg-subtle/40 hover:border-fg-subtle',
           )}
-          aria-label={env.is_active ? 'Deactivate' : 'Activate'}
+          aria-label={`Use ${env.name}`}
           title={env.is_active ? 'Active (click to deactivate)' : 'Activate'}
         />
         <button
+          type="button"
           onClick={onEdit}
+          aria-label={`Edit ${env.name}`}
           className="flex-1 truncate text-left font-display text-xs text-fg-base/85 hover:text-fg-base"
         >
           {env.name}
         </button>
         <button
+          type="button"
           onClick={onDelete}
-          className="flex h-4 w-4 items-center justify-center rounded text-fg-subtle opacity-0 hover:text-status-err group-hover:opacity-100"
+          className="flex h-4 w-4 items-center justify-center rounded text-fg-subtle opacity-0 hover:text-status-err focus-visible:opacity-100 group-hover:opacity-100"
           title="Delete environment"
-          aria-label="Delete environment"
+          aria-label={`Delete environment ${env.name}`}
         >
           <Trash2 size={10} strokeWidth={2} />
         </button>
@@ -2576,11 +2721,13 @@ function EnvRow({
         onChange={(e) => setName(e.target.value)}
         className="h-7 rounded-md border border-edge-1 bg-scrim-1 px-2 font-display text-xs text-fg-base outline-none focus:border-accent/40"
         placeholder="Environment name"
+        aria-label="Environment name"
       />
       <textarea
         value={varsRaw}
         onChange={(e) => setVarsRaw(e.target.value)}
         rows={4}
+        aria-label="Variables, one name=value per line"
         placeholder={'base_url=https://api.example.com\ntoken=abc'}
         className="resize-y rounded-md border border-edge-1 bg-scrim-1 p-2 font-mono text-xs text-fg-base outline-none focus:border-accent/40"
         spellCheck={false}

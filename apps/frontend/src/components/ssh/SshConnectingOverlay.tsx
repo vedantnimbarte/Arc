@@ -49,7 +49,7 @@ export function SshConnectingOverlay({
   const step = HANDSHAKE_STEPS[Math.min(progress, HANDSHAKE_STEPS.length - 1)]!;
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 bg-bg-base animate-fade-in">
+    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 bg-bg-base animate-fade-in motion-reduce:animate-none">
       <div className="flex flex-col items-center gap-1">
         <div className="font-display text-lg text-fg-base">Connecting to {hostName}</div>
         <div className="font-mono text-xs text-fg-muted">{hostLine}</div>
@@ -62,7 +62,9 @@ export function SshConnectingOverlay({
               key={s}
               title={STEP_LABEL[s]}
               className={cn(
-                'inline-block h-2 w-2 rounded-full transition-opacity duration-300',
+                // Reduced motion: the active dot holds steady instead of blinking.
+                'inline-block h-2 w-2 rounded-full transition-opacity duration-300 motion-reduce:transition-none',
+                i === progress && 'motion-reduce:!opacity-70',
                 i < progress
                   ? 'bg-accent'
                   : i === progress

@@ -130,6 +130,7 @@ export const SqlEditor = forwardRef<SqlEditorHandle, Props>(function SqlEditor(
           // popups would be clipped by it.
           tooltips({ parent: document.body }),
           EditorView.lineWrapping,
+          EditorView.contentAttributes.of({ 'aria-label': 'SQL query' }),
           syntaxHighlighting(arcHighlight),
           theme,
           fontC.current.of(fontTheme(CODE_FONT_STACK, fontSize)),

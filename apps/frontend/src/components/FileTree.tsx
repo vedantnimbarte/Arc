@@ -31,6 +31,8 @@ import { useGit, normPathKey, isIgnoredPath, type GitDecoration } from '../state
 import { useWorkspace } from '../state/workspace';
 import { formatBinding } from '../state/shortcuts';
 import { cn } from '../lib/cn';
+import { useFocusTrap, useMenuFocus } from '../lib/focus';
+import { Button, Input } from './ui';
 import { copyText } from '../lib/clipboard';
 
 /** "⌥" on a Mac, "Alt+" elsewhere, for the paste-path click hint. */
@@ -617,6 +619,7 @@ function ContextMenu({
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
+  const menu = useMenuFocus(menuRef);
 
   // Shift menu so it stays within the viewport.
   useLayoutEffect(() => {
@@ -655,9 +658,10 @@ function ContextMenu({
   const item = (label: string, action: () => void, danger = false) => (
     <button
       key={label}
+      role="menuitem"
       onClick={() => { action(); onClose(); }}
       className={cn(
-        'flex w-full items-center rounded-md px-3 py-[5px] font-display text-sm tracking-tight transition-colors duration-100',
+        'flex w-full items-center rounded-md px-3 py-[5px] font-display text-sm tracking-tight transition-colors duration-100 focus-visible:bg-surface-2',
         danger
           ? 'text-status-err hover:bg-status-err/[0.12]'
           : 'text-fg-base/90 hover:bg-surface-2 hover:text-fg-base',
@@ -667,7 +671,7 @@ function ContextMenu({
     </button>
   );
 
-  const sep = <div className="my-[3px] border-t border-edge-1" />;
+  const sep = <div role="separator" className="my-[3px] border-t border-edge-1" />;
 
   void root; // root is available for future use (e.g. relative path display)
 
@@ -678,6 +682,7 @@ function ContextMenu({
       className="fixed z-[9999] min-w-[196px] rounded-xl border border-edge-2 bg-bg-panel p-1.5 shadow-2xl shadow-black/70"
       role="menu"
       aria-label="File actions"
+      {...menu}
     >
       {isDir ? (
         <>
@@ -734,6 +739,8 @@ function InputDialog({
 }) {
   const [value, setValue] = useState(initialValue);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -754,9 +761,15 @@ function InputDialog({
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
     >
-      <div className="w-80 rounded-xl border border-edge-2 bg-bg-panel p-4 shadow-2xl shadow-black/70">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-80 rounded-xl border border-edge-2 bg-bg-panel p-4 shadow-2xl shadow-black/70"
+      >
         <p className="mb-3 font-display text-base font-medium text-fg-base">{title}</p>
-        <input
+        <Input
           ref={inputRef}
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -765,22 +778,16 @@ function InputDialog({
             if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
           }}
           placeholder={placeholder}
-          className="selectable w-full rounded-lg border border-edge-2 bg-scrim-2 px-3 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/50 focus:outline-none"
+          aria-label={title}
+          className="selectable w-full"
         />
         <div className="mt-3 flex justify-end gap-2">
-          <button
-            onClick={onCancel}
-            className="rounded-md px-3 py-1.5 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-          >
+          <Button variant="ghost" size="sm" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            onClick={confirm}
-            disabled={!value.trim()}
-            className="rounded-md bg-accent/90 px-3 py-1.5 font-display text-xs text-bg-chrome transition-colors hover:bg-accent disabled:opacity-40"
-          >
+          </Button>
+          <Button variant="primary" size="sm" onClick={confirm} disabled={!value.trim()}>
             Confirm
-          </button>
+          </Button>
         </div>
       </div>
     </div>,
@@ -799,10 +806,17 @@ function DeleteDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  useFocusTrap(dialogRef);
+  // Start on Delete so Enter still confirms, as it did before focus moved in.
+  useEffect(() => deleteRef.current?.focus(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
-      if (e.key === 'Enter') onConfirm();
+      // A focused button handles its own Enter; firing here too would run
+      // Delete twice, or Delete on top of Cancel.
+      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) onConfirm();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -813,8 +827,14 @@ function DeleteDialog({
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
     >
-      <div className="w-80 rounded-xl border border-edge-2 bg-bg-panel p-4 shadow-2xl shadow-black/70">
-        <p className="mb-1.5 font-display text-base font-medium text-fg-base">
+      <div
+        ref={dialogRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="filetree-delete-title"
+        className="w-80 rounded-xl border border-edge-2 bg-bg-panel p-4 shadow-2xl shadow-black/70"
+      >
+        <p id="filetree-delete-title" className="mb-1.5 font-display text-base font-medium text-fg-base">
           Delete &ldquo;{entry.name}&rdquo;?
         </p>
         <p className="mb-4 font-display text-xs leading-relaxed text-fg-muted">
@@ -823,18 +843,12 @@ function DeleteDialog({
             : 'This file will be permanently deleted.'}
         </p>
         <div className="flex justify-end gap-2">
-          <button
-            onClick={onCancel}
-            className="rounded-md px-3 py-1.5 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-          >
+          <Button variant="ghost" size="sm" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            onClick={onConfirm}
-            className="rounded-md bg-status-err/80 px-3 py-1.5 font-display text-xs text-fg-base transition-colors hover:bg-status-err"
-          >
+          </Button>
+          <Button ref={deleteRef} variant="danger" size="sm" onClick={onConfirm}>
             Delete
-          </button>
+          </Button>
         </div>
       </div>
     </div>,

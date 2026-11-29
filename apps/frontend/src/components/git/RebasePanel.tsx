@@ -182,7 +182,7 @@ export function RebasePanel({ inline = false }: { inline?: boolean }) {
         <PanelHeading inline={inline} onCollapse={() => !running && onClose(false)}>
           <ListOrdered size={12} strokeWidth={2.1} className="text-fg-muted" />
           Interactive rebase
-          <span className="font-display text-2xs font-normal text-fg-subtle">
+          <span className="font-display text-2xs font-normal text-fg-muted">
             · last {order.length} {order.length === 1 ? 'commit' : 'commits'}
           </span>
         </PanelHeading>
@@ -202,7 +202,7 @@ export function RebasePanel({ inline = false }: { inline?: boolean }) {
             onClick={() => setExpanded(inline)}
             title={inline ? 'Expand to a window' : 'Show in the source control panel'}
             aria-label={inline ? 'Expand to a window' : 'Show in the source control panel'}
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
           >
             {inline ? (
               <Maximize2 size={11} strokeWidth={2.1} />
@@ -216,8 +216,8 @@ export function RebasePanel({ inline = false }: { inline?: boolean }) {
             <button
               onClick={() => !running && onClose(false)}
               disabled={running}
-              title="Close (esc)"
-              className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-50"
+              title="Close (esc)" aria-label="Close"
+              className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-50"
             >
               <X size={11} strokeWidth={2.2} />
             </button>
@@ -226,14 +226,14 @@ export function RebasePanel({ inline = false }: { inline?: boolean }) {
       </div>
 
       {!root && (
-        <div className="px-4 py-6 text-center font-display text-xs italic text-fg-subtle">
+        <div className="px-4 py-6 text-center font-display text-xs italic text-fg-muted">
           open a repository first
         </div>
       )}
 
       {root && (
         <>
-          <div className="border-b border-border-hairline bg-bg-base px-4 py-1.5 font-display text-2xs text-fg-subtle">
+          <div className="border-b border-border-hairline bg-bg-base px-4 py-1.5 font-display text-2xs text-fg-muted">
             Order is oldest-first (top), matching git&rsquo;s rebase TODO. Squash and fixup
             fold into the row above; reword takes a new message here; edit stops the rebase
             at that commit for you to continue from the panel.
@@ -241,7 +241,7 @@ export function RebasePanel({ inline = false }: { inline?: boolean }) {
 
           <div className={cn('overflow-y-auto', inline ? 'min-h-0 flex-1' : 'max-h-[55vh]')}>
             {loading && (
-              <div className="px-4 py-6 text-center font-display text-xs italic text-fg-subtle">
+              <div className="px-4 py-6 text-center font-display text-xs italic text-fg-muted">
                 loading commits…
               </div>
             )}
@@ -291,7 +291,7 @@ export function RebasePanel({ inline = false }: { inline?: boolean }) {
           )}
 
           <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base px-4 py-2">
-            <div className="font-display text-2xs text-fg-subtle">
+            <div className="font-display text-2xs text-fg-muted">
               {keepCount} commits kept · {dropCount} dropped
             </div>
             <div className="flex items-center gap-2">
@@ -351,16 +351,16 @@ function RebaseRow({
         <button
           onClick={onUp}
           disabled={isFirst}
-          title="Move up (newer in history)"
-          className="rounded p-0.5 text-fg-subtle transition-colors enabled:hover:bg-surface-2 enabled:hover:text-fg-base disabled:opacity-30"
+          title="Move up (newer in history)" aria-label="Move up (newer in history)"
+          className="rounded p-0.5 text-fg-muted transition-colors enabled:hover:bg-surface-2 enabled:hover:text-fg-base disabled:opacity-30"
         >
           <ArrowUp size={9} strokeWidth={2.4} />
         </button>
         <button
           onClick={onDown}
           disabled={isLast}
-          title="Move down (older in history)"
-          className="rounded p-0.5 text-fg-subtle transition-colors enabled:hover:bg-surface-2 enabled:hover:text-fg-base disabled:opacity-30"
+          title="Move down (older in history)" aria-label="Move down (older in history)"
+          className="rounded p-0.5 text-fg-muted transition-colors enabled:hover:bg-surface-2 enabled:hover:text-fg-base disabled:opacity-30"
         >
           <ArrowDown size={9} strokeWidth={2.4} />
         </button>
@@ -377,10 +377,10 @@ function RebaseRow({
           dropped ? 'text-fg-subtle line-through' : 'text-fg-base/90',
         )}
       >
-        {commit.subject || <span className="italic text-fg-subtle">(no subject)</span>}
+        {commit.subject || <span className="italic text-fg-muted">(no subject)</span>}
       </span>
       <span
-        className="shrink-0 truncate font-display text-2xs text-fg-subtle"
+        className="shrink-0 truncate font-display text-2xs text-fg-muted"
         style={{ maxWidth: 100 }}
       >
         {commit.author}
@@ -395,14 +395,14 @@ function RebaseRow({
           aria-label={`New message for ${commit.short}`}
           className={cn(
             'w-full rounded border border-border-subtle bg-bg-base px-2 py-1',
-            'font-display text-xs text-fg-base placeholder:text-fg-subtle',
+            'font-display text-xs text-fg-base placeholder:text-fg-muted',
             'focus:border-accent/45 focus:outline-none',
           )}
         />
       </div>
     )}
     {action === 'edit' && (
-      <div className="px-4 pb-1.5 pl-[52px] font-display text-2xs text-fg-subtle">
+      <div className="px-4 pb-1.5 pl-[52px] font-display text-2xs text-fg-muted">
         The rebase stops here — change what you like, then hit continue on the
         source control panel&rsquo;s rebase bar.
       </div>

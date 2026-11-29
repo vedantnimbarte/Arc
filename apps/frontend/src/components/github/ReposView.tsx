@@ -220,7 +220,7 @@ export function ReposView() {
             placeholder="Filter, or Enter to search GitHub"
             aria-label="Filter repositories"
             spellCheck={false}
-            className="h-7 w-full rounded-md bg-surface-1 pl-8 pr-7 font-display text-xs text-fg-base ring-1 ring-inset ring-edge-1 placeholder:text-fg-subtle/70 focus:outline-none focus:shadow-focus"
+            className="h-7 w-full rounded-md bg-surface-1 pl-8 pr-7 font-display text-xs text-fg-base ring-1 ring-inset ring-edge-1 placeholder:text-fg-muted focus:outline-none focus:shadow-focus"
           />
           {searched && (
             <button
@@ -230,7 +230,7 @@ export function ReposView() {
               }}
               aria-label="Clear search"
               title="Back to your repositories"
-              className="absolute right-1.5 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+              className="absolute right-1.5 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
             >
               <X size={10} strokeWidth={2.4} />
             </button>
@@ -346,7 +346,7 @@ function RepoCard({
           <div className="min-w-0 flex-1">
             {/* The owner only says something when it isn't you. */}
             {repo.owner !== viewerLogin && (
-              <p className="truncate font-display text-2xs text-fg-subtle">{repo.owner}</p>
+              <p className="truncate font-display text-2xs text-fg-muted">{repo.owner}</p>
             )}
             <h3 className="truncate pt-0.5 font-display text-sm font-semibold tracking-tight text-fg-base">
               {repo.name}
@@ -356,7 +356,7 @@ function RepoCard({
           <div className="pointer-events-auto relative">
             {cloning ? (
               <span className={cn(buttonGhost, 'pointer-events-none')}>
-                <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
+                <span className="h-1.5 w-1.5 animate-pulse-soft motion-reduce:animate-none rounded-full bg-accent" />
                 Cloning
               </span>
             ) : localPath ? (
@@ -380,7 +380,7 @@ function RepoCard({
         <p
           className={cn(
             'mt-1.5 line-clamp-2 font-display text-xs leading-relaxed',
-            repo.description ? 'text-fg-muted' : 'italic text-fg-subtle',
+            repo.description ? 'text-fg-muted' : 'italic text-fg-muted',
           )}
         >
           {repo.description || 'No description'}
@@ -427,7 +427,7 @@ function Visibility({ repo }: { repo: GitHostRepoSummary }) {
         : [null, null];
   if (!Icon) return null;
   return (
-    <span className="inline-flex shrink-0 text-fg-subtle" title={label} aria-label={label}>
+    <span className="inline-flex shrink-0 text-fg-muted" title={label} aria-label={label}>
       <Icon size={12} strokeWidth={2} />
     </span>
   );
@@ -448,7 +448,7 @@ function CloneBanner({ clone, onDismiss }: { clone: Clone; onDismiss: () => void
       )}
     >
       {clone.state === 'running' && (
-        <span className="h-1.5 w-1.5 shrink-0 animate-pulse-soft rounded-full bg-accent" />
+        <span className="h-1.5 w-1.5 shrink-0 animate-pulse-soft motion-reduce:animate-none rounded-full bg-accent" />
       )}
       {clone.state === 'done' && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-ok" />}
 
@@ -463,7 +463,7 @@ function CloneBanner({ clone, onDismiss }: { clone: Clone; onDismiss: () => void
           {clone.state === 'done' && `Cloned ${clone.repo}`}
           {clone.state === 'failed' && `Couldn't clone ${clone.repo}`}
         </p>
-        <p className="truncate font-mono text-2xs text-fg-subtle">
+        <p className="truncate font-mono text-2xs text-fg-muted">
           {clone.state === 'running' && clone.line}
           {clone.state === 'done' && clone.path}
           {clone.state === 'failed' && clone.message}
@@ -487,7 +487,7 @@ function CloneBanner({ clone, onDismiss }: { clone: Clone; onDismiss: () => void
         <button
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
         >
           <X size={12} strokeWidth={2.2} />
         </button>

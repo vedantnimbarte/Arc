@@ -107,7 +107,7 @@ export function ActionsView() {
       detail={
         selected === null ? (
           <div className="flex h-full items-center justify-center px-8">
-            <p className="max-w-xs text-center font-display text-xs text-fg-subtle">
+            <p className="max-w-xs text-center font-display text-xs text-fg-muted">
               Pick a run to see which job and step decided its outcome.
             </p>
           </div>
@@ -245,7 +245,7 @@ function JobCard({ job }: { job: GitHostJob }) {
           onClick={() => void shellOpenExternal(job.html_url)}
           aria-label={`Open the ${job.name} log on GitHub`}
           title="Open the log on GitHub"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
         >
           <ExternalLink size={12} strokeWidth={2} />
         </button>

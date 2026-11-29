@@ -4,6 +4,7 @@ import { useSsh } from '../../state/ssh';
 import { cn } from '../../lib/cn';
 import { toastError } from '../../state/toast';
 import { Button, ErrorNote, Input } from '../ui';
+import { useDialogFocus } from '../../lib/focus';
 
 interface GenerateKeyDialogProps {
   onClose: () => void;
@@ -15,6 +16,7 @@ interface GenerateKeyDialogProps {
  *  Stays inside the panel rather than spawning a new window — the
  *  generated key is short-lived state we don't want to dismount. */
 export function GenerateKeyDialog({ onClose }: GenerateKeyDialogProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
   const generate = useSsh((s) => s.keyGenerate);
 
   const [algorithm, setAlgorithm] = useState<'ed25519' | 'rsa'>('ed25519');
@@ -59,8 +61,14 @@ export function GenerateKeyDialog({ onClose }: GenerateKeyDialogProps) {
   };
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col bg-bg-panel animate-fade-in">
-      <div className="px-4 pb-1 pt-3 font-display text-sm font-semibold text-fg-base">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ssh-generate-title"
+      className="absolute inset-0 z-10 flex flex-col bg-bg-panel animate-fade-in motion-reduce:animate-none"
+    >
+      <div id="ssh-generate-title" className="px-4 pb-1 pt-3 font-display text-sm font-semibold text-fg-base">
         {done ? 'Key created' : 'Create a key'}
       </div>
 
@@ -121,7 +129,6 @@ export function GenerateKeyDialog({ onClose }: GenerateKeyDialogProps) {
             <div className="mb-1 font-display text-xs font-medium text-fg-muted">File name</div>
             <Input
               mono
-              autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full"

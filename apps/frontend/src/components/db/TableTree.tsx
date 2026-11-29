@@ -76,7 +76,7 @@ export function TableTree({
     <div className="pb-2">
       <div className="sticky top-0 z-20 flex items-center gap-1 border-b border-edge-1 bg-bg-panel px-2 py-1.5">
         <label className="flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded bg-surface-1 px-2 ring-1 ring-inset ring-edge-1 transition focus-within:ring-accent/50">
-          <Search size={11} className="shrink-0 text-fg-subtle" />
+          <Search size={11} className="shrink-0 text-fg-subtle" aria-hidden />
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
@@ -84,7 +84,7 @@ export function TableTree({
             placeholder={`Filter ${tables.length} table${tables.length === 1 ? '' : 's'}`}
             aria-label="Filter tables"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent font-mono text-xs text-fg-base placeholder:font-display placeholder:text-fg-subtle/70 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent font-mono text-xs text-fg-base placeholder:font-display placeholder:text-fg-subtle focus:outline-none"
           />
           {filter && (
             <button type="button" onClick={() => setFilter('')} aria-label="Clear filter" className="shrink-0 text-fg-subtle hover:text-fg-base">
@@ -97,7 +97,7 @@ export function TableTree({
       </div>
 
       {visible.length === 0 && (
-        <p className="px-3 py-3 font-display text-xs text-fg-subtle">No tables match “{filter.trim()}”.</p>
+        <p className="px-3 py-3 font-display text-xs text-fg-muted">No tables match “{filter.trim()}”.</p>
       )}
 
       {visible.map(([schema, list]) => {
@@ -112,11 +112,11 @@ export function TableTree({
             >
               <ChevronRight
                 size={11}
-                className={cn('shrink-0 text-fg-subtle transition-transform', expanded && 'rotate-90')}
+                className={cn('shrink-0 text-fg-subtle transition-transform motion-reduce:transition-none', expanded && 'rotate-90')}
               />
               <ObjIcon kind="schema" />
               <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium text-fg-muted">{schema}</span>
-              <span className="shrink-0 font-display text-2xs tabular-nums text-fg-subtle">{list.length}</span>
+              <span className="shrink-0 font-display text-2xs tabular-nums text-fg-muted">{list.length}</span>
             </button>
 
             {expanded &&
@@ -139,6 +139,7 @@ export function TableTree({
                       type="button"
                       onClick={() => onPreview(full)}
                       title={`Open ${full}`}
+                      aria-current={selected || undefined}
                       className="flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline-none"
                     >
                       <ObjIcon kind="table" />
@@ -151,15 +152,16 @@ export function TableTree({
                         type="button"
                         onClick={() => rc?.estimated && onExactCount(full)}
                         title={rc?.estimated ? 'Estimated row count. Click for the exact number' : 'Rows'}
+                        aria-label={rc?.estimated ? `About ${count} rows in ${full}. Get the exact count` : `${count} rows in ${full}`}
                         className={cn(
                           'shrink-0 font-display text-2xs tabular-nums group-hover:hidden',
-                          rc?.estimated ? 'text-fg-subtle/70 underline decoration-dotted underline-offset-2 hover:text-fg-base' : 'text-fg-subtle',
+                          rc?.estimated ? 'text-fg-muted underline decoration-dotted underline-offset-2 hover:text-fg-base' : 'text-fg-muted',
                         )}
                       >
                         {count}
                       </button>
                     )}
-                    <span className="hidden shrink-0 items-center group-hover:flex">
+                    <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
                       {onImport && (
                         <button
                           type="button"
