@@ -514,7 +514,7 @@ export function actionFor(e: KeyboardEvent): ActionId | null {
   return null;
 }
 
-const IS_MAC =
+export const IS_MAC =
   typeof navigator !== 'undefined' &&
   /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '');
 

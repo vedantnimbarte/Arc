@@ -459,7 +459,7 @@ function WindowControls() {
         onClick={() => void win.minimize()}
         className={cn(
           'group relative flex h-[28px] w-10 items-center justify-center rounded-md',
-          'text-fg-subtle/50',
+          'text-fg-subtle',
           'transition-all duration-200 ease-out',
           'hover:bg-status-warn/[0.13] hover:text-status-warn/90',
           'active:scale-95 active:bg-status-warn/[0.20]',
@@ -487,7 +487,7 @@ function WindowControls() {
         onClick={() => void win.toggleMaximize()}
         className={cn(
           'group relative flex h-[28px] w-10 items-center justify-center rounded-md',
-          'text-fg-subtle/50',
+          'text-fg-subtle',
           'transition-all duration-200 ease-out',
           'hover:bg-surface-2 hover:text-fg-base/80',
           'active:scale-95 active:bg-surface-3',
@@ -538,7 +538,7 @@ function WindowControls() {
         onClick={() => void win.close()}
         className={cn(
           'group relative flex h-[28px] w-10 items-center justify-center rounded-md overflow-hidden',
-          'text-fg-subtle/50',
+          'text-fg-subtle',
           'transition-all duration-200 ease-out',
           'hover:bg-status-err/75 hover:text-fg-base',
           'active:scale-95 active:bg-status-err/90',

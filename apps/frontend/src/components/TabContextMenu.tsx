@@ -96,7 +96,7 @@ function MenuItem({
       <Icon
         size={12}
         strokeWidth={2.1}
-        className={cn('shrink-0', disabled ? 'text-fg-subtle/50' : 'text-fg-muted')}
+        className={cn('shrink-0', disabled ? 'text-fg-subtle' : 'text-fg-muted')}
       />
       <span className="flex-1 truncate">{label}</span>
     </button>

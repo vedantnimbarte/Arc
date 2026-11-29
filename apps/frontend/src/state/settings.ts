@@ -313,7 +313,8 @@ const DEFAULTS = {
   searchIgnoreDirs: DEFAULT_SEARCH_IGNORE_DIRS,
   notifyMuted: [] as NotificationSource[],
   notifyOs: ['agent', 'command'] as NotificationSource[],
-  defaultLayoutMode: 'tiling' as LayoutMode,
+  // Tabs: one pane at a time is the calmer start. Saved settings keep theirs.
+  defaultLayoutMode: 'standard' as LayoutMode,
   tileGap: DEFAULT_TILE_GAP,
   agentCommands: {} as Partial<Record<AiCliId, string>>,
   usageAgents: DEFAULT_USAGE_AGENTS,

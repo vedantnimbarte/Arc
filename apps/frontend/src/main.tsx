@@ -10,6 +10,7 @@ import { useFiles } from './state/files';
 import { useWorkspace } from './state/workspace';
 import { acpSession, useAcpAgents } from './state/acpAgents';
 import { useChatSessions } from './state/agentSessions';
+import { TextContextMenu } from './components/TextContextMenu';
 import './index.css';
 
 installErrorLog();
@@ -150,6 +151,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <RootErrorBoundary>
       <Root />
+      <TextContextMenu />
     </RootErrorBoundary>
   </React.StrictMode>,
 );

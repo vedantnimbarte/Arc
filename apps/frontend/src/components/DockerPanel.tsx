@@ -159,14 +159,14 @@ export function DockerPanel() {
               <div
                 key={c.id || c.name}
                 className={cn(
-                  'group flex items-center gap-2 border-b border-border-hairline/60 px-3 py-1.5 last:border-b-0 hover:bg-surface-1',
+                  'group flex items-center gap-2 border-b border-edge-1 px-3 py-1.5 last:border-b-0 hover:bg-surface-1',
                   busy[c.id] && 'opacity-50',
                 )}
               >
                 <span
                   className={cn(
                     'h-1.5 w-1.5 shrink-0 rounded-full',
-                    c.running ? 'bg-status-ok' : 'bg-fg-subtle/40',
+                    c.running ? 'bg-status-ok' : 'bg-fg-subtle',
                   )}
                   aria-label={c.running ? 'running' : 'stopped'}
                 />

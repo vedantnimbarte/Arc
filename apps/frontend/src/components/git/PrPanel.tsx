@@ -427,7 +427,7 @@ function PrRow({ pr, onClick }: { pr: GitHostPrSummary; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-start gap-3 border-b border-border-hairline/60 px-4 py-2 text-left transition-colors last:border-b-0 hover:bg-surface-1"
+      className="flex w-full items-start gap-3 border-b border-edge-1 px-4 py-2 text-left transition-colors last:border-b-0 hover:bg-surface-1"
     >
       <StateIcon state={pr.state} draft={pr.draft} />
       <div className="min-w-0 flex-1">
@@ -530,7 +530,7 @@ function DetailView({ root, number }: { root: string; number: number }) {
             {pr.commits.map((c) => (
               <div
                 key={c.oid}
-                className="border-b border-border-hairline/60 px-3 py-1.5 last:border-b-0"
+                className="border-b border-edge-1 px-3 py-1.5 last:border-b-0"
               >
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono text-2xs text-fg-muted">{c.short}</span>
@@ -562,7 +562,7 @@ function DetailView({ root, number }: { root: string; number: number }) {
 function FileRow({ file }: { file: { path: string; status: string; additions: number; deletions: number; patch: string | null } }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-b border-border-hairline/60 last:border-b-0">
+    <div className="border-b border-edge-1 last:border-b-0">
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}

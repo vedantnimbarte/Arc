@@ -695,7 +695,17 @@ export default function App() {
         group: 'Workspace',
         keywords: ['launcher', 'new', 'start', 'tools', 'home', 'welcome', 'recent'],
         icon: LayoutGrid,
-        run: () => setLauncherOpen(true),
+        run: () => {
+          // An empty workspace already shows the launcher in place; a second
+          // copy on top of it would just double it. Put the cursor in its
+          // prompt instead.
+          const { layout } = useWorkspace.getState();
+          if (layout.kind === 'leaf' && layout.tabIds.length === 0) {
+            document.querySelector<HTMLElement>('[aria-label="Prompt for your agent"]')?.focus();
+            return;
+          }
+          setLauncherOpen(true);
+        },
       },
       {
         id: 'git.manage-worktrees',
@@ -967,7 +977,7 @@ export default function App() {
 
           {/* Panes sit straight on the ground, separated by the tile gap —
               tone does the framing, so there's no border around the stage. */}
-          <div className="relative flex min-h-0 min-w-0 flex-1 pb-2 pl-1 pr-2 pt-1">
+          <div className="relative flex min-h-0 min-w-0 flex-1 pb-2 pl-3 pr-2 pt-1">
             <div className="flex min-h-0 w-full overflow-hidden">
               <main className="relative min-w-0 flex-1 overflow-hidden">
                 {/* Split-pane tree — each leaf hosts a tab and can be split
@@ -1083,7 +1093,7 @@ function LauncherOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Launcher"
-      className="fixed inset-0 z-50 animate-view-in bg-scrim-2 motion-reduce:animate-none"
+      className="fixed inset-0 z-50 flex animate-view-in items-center justify-center bg-scrim-2 p-6 motion-reduce:animate-none"
       // Honour `data-launcher-stay` here too, not just in the capture handler
       // below: every click inside also bubbles up to this one, so without the
       // same guard an opted-out control still tore the launcher down — which
@@ -1097,10 +1107,17 @@ function LauncherOverlay({
           a click is a dismissal — let it through, then close on the next tick.
           `data-launcher-stay` opts a control out (the workspace-edit chip, whose
           popover would otherwise flash and vanish). */}
+      {/* A solid panel: the scrim alone let the workspace behind show through
+          and read as a doubled screen. */}
       <div
-        className="h-full w-full"
+        className="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-window bg-bg-base shadow-sheet"
+        onClick={(e) => e.stopPropagation()}
         onClickCapture={(e) => {
-          if ((e.target as HTMLElement | null)?.closest('[data-launcher-stay]')) return;
+          const t = e.target as HTMLElement | null;
+          if (t?.closest('[data-launcher-stay]')) return;
+          // Only picking something dismisses it: clicking into the prompt or
+          // on empty space inside the panel keeps the launcher open.
+          if (!t?.closest('button, a[href]')) return;
           setTimeout(onClose, 0);
         }}
       >

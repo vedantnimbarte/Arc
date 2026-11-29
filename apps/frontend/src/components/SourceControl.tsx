@@ -247,7 +247,7 @@ function sectionAccent(section: Section): {
     case 'changes':
       return { dot: 'bg-status-warn', pulse: false, label: 'text-fg-base/80' };
     case 'untracked':
-      return { dot: 'bg-fg-muted/60', pulse: false, label: 'text-fg-muted' };
+      return { dot: 'bg-fg-subtle', pulse: false, label: 'text-fg-muted' };
   }
 }
 
@@ -2779,7 +2779,7 @@ function DiffViewer({
 
   // Scope pill tone — visually echoes the section dot.
   const scopeTone = isUntracked
-    ? { bg: 'bg-fg-muted/15', text: 'text-fg-muted', ring: 'ring-fg-muted/20' }
+    ? { bg: 'bg-surface-2', text: 'text-fg-muted', ring: 'ring-edge-2' }
     : section === 'staged'
       ? {
           bg: 'bg-status-ok/12',
@@ -2842,7 +2842,7 @@ function DiffViewer({
                     <ChevronRight
                       size={10}
                       strokeWidth={2}
-                      className="shrink-0 text-fg-subtle/45"
+                      className="shrink-0 text-fg-subtle"
                     />
                   </span>
                 ))}
@@ -3095,7 +3095,7 @@ function DiscardDialog({
                   <ChevronRight
                     size={9}
                     strokeWidth={2}
-                    className="shrink-0 text-fg-subtle/50"
+                    className="shrink-0 text-fg-subtle"
                   />
                 )}
                 <span className="truncate font-semibold text-fg-base/95">{name}</span>

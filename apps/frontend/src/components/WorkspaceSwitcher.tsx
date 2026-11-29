@@ -1,17 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useWorkspace, type WorkspaceMeta } from '../state/workspace';
+import {
+  LAYOUT_MODES,
+  layoutModeOf,
+  useWorkspace,
+  type LayoutMode,
+  type WorkspaceMeta,
+} from '../state/workspace';
+import { LAYOUT_MODE_INFO, LayoutModeGlyph } from './LayoutModeGlyph';
 import { groupColorDef, rgba } from '../lib/tabGroups';
 import { cn } from '../lib/cn';
-import { useMenuFocus } from '../lib/focus';
+import { rovingKeyDown, useMenuFocus } from '../lib/focus';
 import { WorkspaceEditPanel, DEFAULT_WORKSPACE_COLOR as DEFAULT_COLOR } from './WorkspaceEditPanel';
 import { askConfirm } from '../state/confirm';
 
 /**
  * Workspace dropdown at the far left of the top bar. The trigger shows the
  * active workspace; the popover lists every workspace (click to switch, hover
- * for edit/delete) with a "New workspace" row at the foot.
+ * for edit/delete), then the active workspace's layout, with a
+ * "New workspace" row at the foot. Layout lives here because it belongs to the
+ * workspace: each one keeps its own.
  */
 
 /** Two-letter monogram from a workspace name: first letters of the first and
@@ -51,6 +60,8 @@ export function WorkspaceSwitcher() {
   const switchWorkspace = useWorkspace((s) => s.switchWorkspace);
   const createWorkspace = useWorkspace((s) => s.createWorkspace);
   const deleteWorkspace = useWorkspace((s) => s.deleteWorkspace);
+  const layoutMode = useWorkspace((s) => layoutModeOf(s.workspaces, s.activeWorkspaceId));
+  const setLayoutMode = useWorkspace((s) => s.setLayoutMode);
 
   const [open, setOpen] = useState(false);
   /** Workspace being edited — swaps the popover body from list to edit panel. */
@@ -112,7 +123,7 @@ export function WorkspaceSwitcher() {
     void askConfirm({
       title: `Delete "${name}"?`,
       body: count > 0 ? `Its ${count} open tab${count === 1 ? '' : 's'} close with it.` : undefined,
-      confirmLabel: 'delete',
+      confirmLabel: 'Delete workspace',
       destructive: true,
     }).then((ok) => ok && deleteWorkspace(id));
   };
@@ -236,6 +247,13 @@ export function WorkspaceSwitcher() {
                     );
                   })}
                 </div>
+                <LayoutPicker
+                  mode={layoutMode}
+                  onPick={(m) => {
+                    setLayoutMode(m);
+                    close();
+                  }}
+                />
                 <div className="border-t border-edge-1 p-1">
                   <button
                     onClick={() => {
@@ -256,5 +274,47 @@ export function WorkspaceSwitcher() {
           document.body,
         )}
     </>
+  );
+}
+
+/** How the active workspace arranges its tabs: three picture options, the
+ *  current one checked, with its one-line description underneath. */
+function LayoutPicker({ mode, onPick }: { mode: LayoutMode; onPick: (m: LayoutMode) => void }) {
+  return (
+    <div className="border-t border-edge-1 px-2 pb-2 pt-2">
+      <div id="workspace-layout-label" className="px-1 pb-1.5 font-display text-2xs text-fg-muted">
+        Layout
+      </div>
+      <div
+        role="radiogroup"
+        aria-labelledby="workspace-layout-label"
+        onKeyDown={(e) => rovingKeyDown(e, '[role="radio"]', 'horizontal')}
+        className="grid grid-cols-3 gap-1.5"
+      >
+        {LAYOUT_MODES.map((m) => {
+          const on = m === mode;
+          return (
+            <button
+              key={m}
+              role="radio"
+              aria-checked={on}
+              tabIndex={on ? 0 : -1}
+              title={LAYOUT_MODE_INFO[m].hint}
+              onClick={() => onPick(m)}
+              className={cn(
+                'flex flex-col items-center gap-1 rounded-md px-1 pb-1.5 pt-2 transition-colors',
+                on
+                  ? 'bg-accent/15 text-accent ring-1 ring-inset ring-accent/40'
+                  : 'text-fg-muted hover:bg-surface-2 hover:text-fg-base',
+              )}
+            >
+              <LayoutModeGlyph mode={m} className="h-[30px] w-[50px]" />
+              <span className="font-display text-xs font-medium">{LAYOUT_MODE_INFO[m].label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="px-1 pt-1.5 font-display text-xs text-fg-muted">{LAYOUT_MODE_INFO[mode].hint}</p>
+    </div>
   );
 }
