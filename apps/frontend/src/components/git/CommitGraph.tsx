@@ -116,7 +116,7 @@ export function CommitGraph({ commits, emptyHint }: Props) {
                   cy={y}
                   r={4.25}
                   fill={colorForAuthor(row.commit.author, row.commit.email)}
-                  stroke="rgba(17, 17, 27, 0.85)"
+                  className="stroke-bg-base"
                   strokeWidth={1.5}
                 />
               </g>
@@ -161,7 +161,7 @@ export function CommitGraph({ commits, emptyHint }: Props) {
               >
                 {row.commit.author}
               </span>
-              <span className="shrink-0 font-mono text-2xs tabular-nums text-fg-subtle">
+              <span className="shrink-0 font-display text-2xs tabular-nums text-fg-subtle">
                 {formatRelative(row.commit.time)}
               </span>
             </li>
@@ -188,12 +188,12 @@ function DiffStat({ additions, deletions }: { additions: number; deletions: numb
   return (
     <span className="flex shrink-0 items-center gap-1 font-mono text-2xs tabular-nums">
       {additions > 0 && (
-        <span className="rounded px-1 py-[1px] text-[#3ad28a] ring-1 ring-inset ring-[#3ad28a]/20 bg-[#3ad28a]/[0.07]">
+        <span className="rounded px-1 py-[1px] text-status-ok ring-1 ring-inset ring-status-ok/20 bg-status-ok/[0.07]">
           +{additions}
         </span>
       )}
       {deletions > 0 && (
-        <span className="rounded px-1 py-[1px] text-[#ff5252] ring-1 ring-inset ring-[#ff5252]/20 bg-[#ff5252]/[0.07]">
+        <span className="rounded px-1 py-[1px] text-status-err ring-1 ring-inset ring-status-err/20 bg-status-err/[0.07]">
           -{deletions}
         </span>
       )}

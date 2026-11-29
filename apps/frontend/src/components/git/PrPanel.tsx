@@ -140,7 +140,7 @@ export function PrPanel({ inline = false }: { inline?: boolean }) {
   }
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2"
       onClick={close}
     >
       <div
@@ -276,11 +276,11 @@ function TokenPane({ onSaved }: { onSaved: () => void }) {
         value={token}
         onChange={(e) => setToken(e.target.value)}
         placeholder="ghp_..."
-        className="w-[420px] max-w-full rounded border border-border-subtle bg-bg-base/60 px-3 py-1.5 font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+        className="w-[420px] max-w-full rounded border border-border-subtle bg-bg-base px-3 py-1.5 font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
         autoFocus
         spellCheck={false}
       />
-      {err && <div className="font-mono text-2xs text-red-300">{err}</div>}
+      {err && <div className="font-mono text-2xs text-status-err">{err}</div>}
       <button
         onClick={() => void save()}
         disabled={!token.trim() || busy}
@@ -334,7 +334,7 @@ function ListView({ slug, onPick }: { slug: GitHostRepoSlug; onPick: (n: number)
     <>
       <div className="flex items-center gap-2 border-b border-border-hairline px-4 py-2">
         <FilterToggle value={filter} onChange={setFilter} />
-        <div className="flex flex-1 items-center gap-1.5 rounded bg-bg-base/40 px-2 py-1 ring-1 ring-border-subtle">
+        <div className="flex flex-1 items-center gap-1.5 rounded bg-bg-base px-2 py-1 ring-1 ring-border-subtle">
           <Search size={10} strokeWidth={2.1} className="text-fg-subtle" />
           <input
             value={search}
@@ -355,7 +355,7 @@ function ListView({ slug, onPick }: { slug: GitHostRepoSlug; onPick: (n: number)
       </div>
 
       {err && (
-        <div className="border-b border-border-hairline bg-red-500/[0.06] px-4 py-2 font-mono text-xs text-red-300">
+        <div className="border-b border-border-hairline bg-status-err/[0.06] px-4 py-2 font-mono text-xs text-status-err">
           {err}
         </div>
       )}
@@ -392,7 +392,7 @@ function FilterToggle({
     { id: 'all', label: 'all' },
   ];
   return (
-    <div className="flex shrink-0 gap-0.5 rounded bg-bg-base/40 p-0.5 ring-1 ring-border-subtle">
+    <div className="flex shrink-0 gap-0.5 rounded bg-bg-base p-0.5 ring-1 ring-border-subtle">
       {options.map((o) => (
         <button
           key={o.id}
@@ -435,10 +435,10 @@ function PrRow({ pr, onClick }: { pr: GitHostPrSummary; onClick: () => void }) {
 
 function StateIcon({ state, draft }: { state: GitHostPrState; draft: boolean }) {
   if (state === 'merged') return <GitMerge size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-purple-400" />;
-  if (state === 'closed') return <XCircle size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-red-400" />;
+  if (state === 'closed') return <XCircle size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-status-err" />;
   if (draft)
     return <GitPullRequestDraft size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-fg-muted" />;
-  return <GitPullRequest size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-green-400" />;
+  return <GitPullRequest size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-status-ok" />;
 }
 
 function DetailView({ root, number }: { root: string; number: number }) {
@@ -471,7 +471,7 @@ function DetailView({ root, number }: { root: string; number: number }) {
   if (err) {
     return (
       <div className="flex flex-1 items-center justify-center px-6">
-        <div className="max-w-md font-mono text-xs text-red-300">{err}</div>
+        <div className="max-w-md font-mono text-xs text-status-err">{err}</div>
       </div>
     );
   }
@@ -561,10 +561,10 @@ function FileRow({ file }: { file: { path: string; status: string; additions: nu
         </span>
         <span className="shrink-0 font-display text-2xs text-fg-subtle">{file.status}</span>
         {file.additions > 0 && (
-          <span className="font-mono text-2xs text-green-400">+{file.additions}</span>
+          <span className="font-mono text-2xs text-status-ok">+{file.additions}</span>
         )}
         {file.deletions > 0 && (
-          <span className="font-mono text-2xs text-red-400">−{file.deletions}</span>
+          <span className="font-mono text-2xs text-status-err">−{file.deletions}</span>
         )}
       </button>
       {open && file.patch && (
@@ -573,8 +573,8 @@ function FileRow({ file }: { file: { path: string; status: string; additions: nu
             <div
               key={i}
               className={cn(
-                line.startsWith('+') && !line.startsWith('+++') && 'text-green-400',
-                line.startsWith('-') && !line.startsWith('---') && 'text-red-400',
+                line.startsWith('+') && !line.startsWith('+++') && 'text-status-ok',
+                line.startsWith('-') && !line.startsWith('---') && 'text-status-err',
                 line.startsWith('@@') && 'text-fg-muted',
                 !line.startsWith('+') && !line.startsWith('-') && !line.startsWith('@@') && 'text-fg-base/80',
               )}
@@ -678,7 +678,7 @@ function CreateView({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What does this PR do?"
-          className="rounded border border-border-subtle bg-bg-base/60 px-2.5 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+          className="rounded border border-border-subtle bg-bg-base px-2.5 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
           spellCheck={false}
         />
       </label>
@@ -692,7 +692,7 @@ function CreateView({
           onChange={(e) => setBody(e.target.value)}
           placeholder="Markdown body. Bullet the highlights, link issues with #123."
           rows={10}
-          className="min-h-[160px] flex-1 rounded border border-border-subtle bg-bg-base/60 px-2.5 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+          className="min-h-[160px] flex-1 rounded border border-border-subtle bg-bg-base px-2.5 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
           spellCheck
         />
       </label>
@@ -708,7 +708,7 @@ function CreateView({
       </label>
 
       {err && (
-        <div className="rounded bg-red-500/[0.08] px-3 py-2 font-mono text-xs text-red-300 ring-1 ring-red-500/20">
+        <div className="rounded bg-status-err/[0.08] px-3 py-2 font-mono text-xs text-status-err ring-1 ring-status-err/20">
           {err}
         </div>
       )}

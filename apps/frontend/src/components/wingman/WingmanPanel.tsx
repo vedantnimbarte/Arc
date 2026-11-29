@@ -4,7 +4,6 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
-  CircleAlert,
   // Aliased: lucide's `History` shadows the DOM `History` interface, and TS
   // then resolves the global instead of the component.
   History as HistoryIcon,
@@ -20,6 +19,9 @@ import { ChatMarkdown } from '../ChatMarkdown';
 import { Select } from '../Select';
 import { pendingReviewCount, useWingman, type ChatItem } from '../../state/wingman';
 import { useWorkspace } from '../../state/workspace';
+import { askConfirm } from '../../state/confirm';
+import { isTauri, settingsWindowOpen } from '../../lib/tauri';
+import { Button, EmptyState, ErrorNote } from '../ui';
 
 /**
  * Agent chat, backed by a `wingman serve` session.
@@ -76,14 +78,21 @@ export function WingmanPanel() {
 
   if (status !== 'connected') {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-        <Bot size={18} strokeWidth={1.6} className="text-fg-subtle" />
-        <p className="font-display text-xs text-fg-muted">Wingman isn&rsquo;t connected</p>
-        <p className="font-display text-2xs leading-relaxed text-fg-subtle">
-          Run <code className="font-mono">wingman serve</code>, then set the daemon address in
-          Settings → Wingman.
-        </p>
-      </div>
+      <EmptyState
+        icon={Bot}
+        title="Wingman isn’t connected"
+        body={
+          <>
+            Wingman is an optional coding agent that runs alongside Arc. Start it with{' '}
+            <code className="font-mono text-xs">wingman serve</code>, then add its address in
+            Settings &rarr; Wingman.
+          </>
+        }
+      >
+        {isTauri && (
+          <Button onClick={() => void settingsWindowOpen().catch(() => {})}>Open settings</Button>
+        )}
+      </EmptyState>
     );
   }
 
@@ -96,7 +105,7 @@ export function WingmanPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-border-hairline px-2 py-1.5">
+      <div className="flex shrink-0 items-center gap-1.5 px-2 py-1.5">
         <Select
           value={activeProject ?? ''}
           onChange={setActiveProject}
@@ -118,21 +127,21 @@ export function WingmanPanel() {
           onClick={() => useWorkspace.getState().openWingmanBoard()}
           title={
             pendingReview > 0
-              ? `Pilot board — ${pendingReview} awaiting review`
-              : 'Pilot board'
+              ? `Goals board: ${pendingReview} waiting for your review`
+              : 'Goals board: goals Wingman works through on its own'
           }
           aria-label={
             pendingReview > 0
               ? `Pilot board, ${pendingReview} awaiting review`
               : 'Pilot board'
           }
-          className="flex items-center gap-1 rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+          className="flex items-center gap-1 rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
           <LayoutGrid size={12} strokeWidth={2.2} />
           {pendingReview > 0 && (
             <span
               aria-hidden
-              className="rounded bg-status-warn/15 px-1 font-mono text-2xs tabular-nums text-status-warn"
+              className="rounded bg-status-warn/15 px-1 font-display text-2xs tabular-nums text-status-warn"
             >
               {pendingReview}
             </span>
@@ -148,8 +157,8 @@ export function WingmanPanel() {
           title="Past conversations"
           aria-label="Past conversations"
           className={cn(
-            'rounded p-1 transition-colors hover:bg-surface-2 hover:text-fg-base',
-            showHistory ? 'bg-surface-2 text-fg-base' : 'text-fg-subtle',
+            'rounded p-1 transition-colors hover:bg-bg-hover hover:text-fg-base',
+            showHistory ? 'bg-surface-3 text-fg-base' : 'text-fg-subtle',
           )}
         >
           <HistoryIcon size={12} strokeWidth={2.2} />
@@ -159,7 +168,7 @@ export function WingmanPanel() {
           onClick={newChat}
           title="New conversation"
           aria-label="New conversation"
-          className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+          className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
           <Plus size={12} strokeWidth={2.2} />
         </button>
@@ -169,9 +178,8 @@ export function WingmanPanel() {
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {chat.length === 0 ? (
-          <p className="px-1 py-6 text-center font-display text-2xs text-fg-subtle">
-            Ask about this repo. Wingman resolves symbols through the language server rather
-            than grepping.
+          <p className="px-1 py-6 text-center font-display text-xs text-fg-subtle">
+            Ask Wingman about this project, or ask it to make a change.
           </p>
         ) : (
           <div className="flex flex-col gap-2">
@@ -179,16 +187,16 @@ export function WingmanPanel() {
               <ChatRow key={i} item={item} />
             ))}
             {streaming && (
-              <div className="px-1 font-mono text-2xs text-fg-subtle">
-                <span className="animate-pulse-soft">working…</span>
+              <div className="px-1 font-display text-2xs text-fg-subtle">
+                <span className="animate-pulse-soft">Working…</span>
               </div>
             )}
           </div>
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border-hairline px-2 py-2">
-        <div className="flex items-end gap-1 rounded-md border border-edge-1 bg-surface-1 px-1.5 py-1 focus-within:border-accent/40">
+      <div className="shrink-0 px-2 py-2">
+        <div className="flex items-end gap-1 rounded-md bg-bg-base px-1.5 py-1 focus-within:ring-1 focus-within:ring-accent/50">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -214,23 +222,23 @@ export function WingmanPanel() {
             className={cn(
               'mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all active:scale-95',
               text.trim() && !streaming
-                ? 'bg-accent-soft text-fg-base ring-1 ring-accent/45'
+                ? 'bg-accent text-[#0d1a26]'
                 : 'bg-surface-1 text-fg-subtle',
             )}
           >
             <ArrowUp size={12} strokeWidth={2.3} />
           </button>
         </div>
-        <div className="mt-1 flex items-center justify-between gap-2 px-1 font-mono text-2xs tabular-nums text-fg-subtle">
+        <div className="mt-1 flex items-center justify-between gap-2 px-1 font-display text-2xs tabular-nums text-fg-subtle">
           {/* Project spend to date. Wingman's own pitch is that you can see
               what the work costs, so it belongs in view, not behind a menu. */}
-          <span title="Total spend on this project, per `wingman cost`">
-            {spend !== null ? `$${spend.toFixed(2)} total` : ''}
+          <span title="What Wingman has spent on this project so far">
+            {spend !== null ? `$${spend.toFixed(2)} spent` : ''}
           </span>
           {usage && (
             <span className="flex gap-2">
-              <span title="Input tokens">in {usage.input.toLocaleString()}</span>
-              <span title="Output tokens">out {usage.output.toLocaleString()}</span>
+              <span title="Tokens sent to the model">in {usage.input.toLocaleString()}</span>
+              <span title="Tokens the model wrote">out {usage.output.toLocaleString()}</span>
               {usage.cacheRead > 0 && (
                 <span title="Tokens served from cache">
                   cached {usage.cacheRead.toLocaleString()}
@@ -275,21 +283,19 @@ function SessionList({ onPick }: { onPick: () => void }) {
 
   if (loading && sessions.length === 0) {
     return (
-      <p className="border-b border-border-hairline px-2 py-2 font-mono text-2xs text-fg-subtle">
-        loading…
-      </p>
+      <p className="bg-bg-chrome px-2 py-2 font-display text-2xs text-fg-subtle">Loading…</p>
     );
   }
   if (sessions.length === 0) {
     return (
-      <p className="border-b border-border-hairline px-2 py-2 font-mono text-2xs text-fg-subtle">
-        no past conversations
+      <p className="bg-bg-chrome px-2 py-2 font-display text-2xs text-fg-subtle">
+        No past conversations yet.
       </p>
     );
   }
 
   return (
-    <ul className="max-h-48 shrink-0 overflow-y-auto border-b border-border-hairline">
+    <ul className="max-h-48 shrink-0 overflow-y-auto bg-bg-chrome">
       {sessions.map((s) => (
         <li key={s.session_id} className="group flex items-center gap-1 px-1.5 py-0.5">
           <button
@@ -300,14 +306,14 @@ function SessionList({ onPick }: { onPick: () => void }) {
             }}
             title={s.model ? `${s.model} · ${s.turns} turn(s)` : `${s.turns} turn(s)`}
             className={cn(
-              'min-w-0 flex-1 rounded px-1 py-1 text-left transition-colors hover:bg-surface-1',
-              s.session_id === activeId && 'bg-surface-2',
+              'min-w-0 flex-1 rounded px-1 py-1 text-left transition-colors hover:bg-bg-hover',
+              s.session_id === activeId && 'bg-surface-3',
             )}
           >
             <span className="block truncate font-display text-2xs text-fg-base">
-              {s.first_prompt || '(no prompt)'}
+              {s.first_prompt || 'Untitled conversation'}
             </span>
-            <span className="block truncate font-mono text-2xs text-fg-subtle">
+            <span className="block truncate font-display text-2xs text-fg-subtle">
               {[s.model, `${s.turns} turn${s.turns === 1 ? '' : 's'}`]
                 .filter(Boolean)
                 .join(' · ')}
@@ -315,10 +321,18 @@ function SessionList({ onPick }: { onPick: () => void }) {
           </button>
           <button
             type="button"
-            onClick={() => void forget(s.session_id)}
-            title="Forget this conversation"
+            onClick={async () => {
+              const ok = await askConfirm({
+                title: 'Delete this conversation?',
+                body: "Wingman removes its saved transcript. This can't be undone.",
+                confirmLabel: 'Delete',
+                destructive: true,
+              });
+              if (ok) void forget(s.session_id);
+            }}
+            title="Delete this conversation"
             aria-label="Forget this conversation"
-            className="shrink-0 rounded p-1 text-fg-subtle opacity-0 transition-opacity hover:bg-surface-2 hover:text-status-err group-hover:opacity-100 focus-visible:opacity-100"
+            className="shrink-0 rounded p-1 text-fg-subtle opacity-0 transition-opacity hover:bg-bg-hover hover:text-status-err group-hover:opacity-100 focus-visible:opacity-100"
           >
             <Trash2 size={10} strokeWidth={2} />
           </button>
@@ -345,7 +359,7 @@ function ChatRow({ item }: { item: ChatItem }) {
       );
 
     case 'thinking':
-      return <Foldable label="reasoning" body={item.text} markdown />;
+      return <Foldable label="Reasoning" body={item.text} markdown />;
 
     case 'tool':
       return (
@@ -364,7 +378,7 @@ function ChatRow({ item }: { item: ChatItem }) {
       return (
         <div
           className={cn(
-            'flex items-start gap-1.5 rounded-md px-2 py-1.5 font-mono text-2xs',
+            'flex items-start gap-1.5 rounded-md px-2 py-1.5 font-display text-2xs',
             item.passed ? 'text-status-ok' : 'text-status-err',
           )}
         >
@@ -373,16 +387,13 @@ function ChatRow({ item }: { item: ChatItem }) {
           ) : (
             <ShieldX size={11} strokeWidth={2} className="mt-px shrink-0" />
           )}
-          <span className="min-w-0 break-words">{item.summary || (item.passed ? 'verified' : 'verification failed')}</span>
+          <span className="min-w-0 break-words">{item.summary || (item.passed ? 'Checks passed' : 'Checks failed')}</span>
         </div>
       );
 
     case 'error':
       return (
-        <div className="flex items-start gap-1.5 rounded-md bg-status-err/10 px-2 py-1.5 font-mono text-2xs text-status-err">
-          <CircleAlert size={11} strokeWidth={2} className="mt-px shrink-0" />
-          <span className="min-w-0 break-words">{item.message}</span>
-        </div>
+        <ErrorNote error={item.message} />
       );
   }
 }
@@ -411,7 +422,7 @@ function Foldable({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className={cn(
-          'flex w-full items-center gap-1 rounded px-1 py-0.5 font-mono text-2xs transition-colors hover:bg-surface-1',
+          'flex w-full items-center gap-1 rounded px-1 py-0.5 font-display text-2xs transition-colors hover:bg-bg-hover',
           tone === 'error' ? 'text-status-err' : 'text-fg-subtle',
         )}
       >
@@ -424,12 +435,12 @@ function Foldable({
         <span className="truncate">{label}</span>
       </button>
       {open && markdown && (
-        <div className="mt-1 max-h-64 overflow-auto rounded border border-edge-1 bg-scrim-1 px-2 py-1.5 text-fg-muted">
+        <div className="mt-1 max-h-64 overflow-auto rounded bg-bg-base px-2 py-1.5 text-fg-muted">
           <ChatMarkdown text={body} />
         </div>
       )}
       {open && !markdown && (
-        <pre className="mt-1 max-h-64 overflow-auto rounded border border-edge-1 bg-scrim-1 px-2 py-1.5 font-mono text-2xs leading-relaxed text-fg-muted">
+        <pre className="mt-1 max-h-64 overflow-auto rounded bg-bg-base px-2 py-1.5 font-mono text-2xs leading-relaxed text-fg-muted">
           {body}
         </pre>
       )}

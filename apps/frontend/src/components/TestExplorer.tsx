@@ -84,7 +84,7 @@ export function TestExplorer() {
       <div className="min-h-0 flex-1 overflow-auto pb-2">
         {!scanning && frameworks.length === 0 && (
           <Empty>
-            No test runner found here. ARC looks for vitest or jest in
+            No test runner found here. Arc looks for vitest or jest in
             package.json, plus Cargo.toml, go.mod and the pytest configs.
           </Empty>
         )}
@@ -338,7 +338,7 @@ function Row({
         {label}
       </button>
       {hint && (
-        <span className="shrink-0 font-mono text-2xs text-fg-subtle/60 group-hover:hidden">
+        <span className="shrink-0 font-display text-2xs text-fg-subtle/60 group-hover:hidden">
           {hint}
         </span>
       )}

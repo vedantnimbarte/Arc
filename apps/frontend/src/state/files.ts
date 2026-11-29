@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AiCliId } from '../lib/tauri';
+import { isRemotePath } from '../lib/remote';
 
 export const SIDEBAR_MIN = 180;
 export const SIDEBAR_MAX = 480;
@@ -57,13 +58,20 @@ interface FilesState {
   /** Absolute paths of recently-opened editor files, most-recent first.
    *  Surfaced on the new-tab splash. Capped + persisted. */
   recentFiles: string[];
+  /** Workspace roots opened before, most-recent first. Updated by `setRoot`;
+   *  surfaced on the no-folder screen. Capped + persisted. */
+  recentRoots: string[];
   /** Show view names next to the activity-rail icons. On by default: eight
    *  unlabelled glyphs is the single biggest thing new users can't decode.
    *  Turned off from the rail's context menu once you know them. Persisted. */
   railLabels: boolean;
-  setRoot: (root: string) => void;
+  /** `remember: false` for roots the user didn't choose — a terminal `cd`,
+   *  the first-launch default — so they stay out of `recentRoots`. */
+  setRoot: (root: string, opts?: { remember?: boolean }) => void;
   /** Record a file as recently opened (deduped, moved to front, capped). */
   pushRecentFile: (path: string) => void;
+  /** Drop a folder from the recent-folders list. */
+  removeRecentRoot: (root: string) => void;
   toggleHidden: () => void;
   toggleCollapsed: () => void;
   setSidebarWidth: (w: number) => void;
@@ -111,6 +119,13 @@ function rememberView(
 
 const STORAGE_KEY = 'arc-files';
 const RECENT_FILES_CAP = 12;
+export const RECENT_ROOTS_CAP = 8;
+
+/** Move `item` to the front of `list`, dropping any earlier copy, capped at
+ *  `cap`. Backs recent files, recent folders and the palette's recents. */
+export function pushRecent(list: readonly string[], item: string, cap: number): string[] {
+  return [item, ...list.filter((x) => x !== item)].slice(0, cap);
+}
 
 export const useFiles = create<FilesState>()(
   persist(
@@ -124,22 +139,30 @@ export const useFiles = create<FilesState>()(
       agentPanelTab: 'claude',
       viewByRoot: {},
       recentFiles: [],
+      recentRoots: [],
       railLabels: false,
       // Switching workspace root restores that root's last view (falling back
       // to the current view for roots we haven't seen before) and that view's
       // remembered width.
-      setRoot: (root) =>
+      setRoot: (root, opts) =>
         set((s) => {
           const view = s.viewByRoot[root] ?? s.sidebarView;
-          return { root, sidebarView: view, sidebarWidth: widthForView(s.widthByView, view) };
+          return {
+            root,
+            sidebarView: view,
+            sidebarWidth: widthForView(s.widthByView, view),
+            // A remote root needs its SSH session to reopen, so it isn't one
+            // click away; leave it out of the list.
+            recentRoots:
+              isRemotePath(root) || opts?.remember === false
+                ? s.recentRoots
+              : pushRecent(s.recentRoots, root, RECENT_ROOTS_CAP),
+          };
         }),
       pushRecentFile: (path) =>
-        set((s) => ({
-          recentFiles: [path, ...s.recentFiles.filter((p) => p !== path)].slice(
-            0,
-            RECENT_FILES_CAP,
-          ),
-        })),
+        set((s) => ({ recentFiles: pushRecent(s.recentFiles, path, RECENT_FILES_CAP) })),
+      removeRecentRoot: (root) =>
+        set((s) => ({ recentRoots: s.recentRoots.filter((r) => r !== root) })),
       toggleHidden: () => set((s) => ({ showHidden: !s.showHidden })),
       toggleRailLabels: () => set((s) => ({ railLabels: !s.railLabels })),
       toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),

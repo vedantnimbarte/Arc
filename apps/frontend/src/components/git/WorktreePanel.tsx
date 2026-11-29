@@ -85,7 +85,7 @@ export function WorktreePanel({ inline = false }: { inline?: boolean }) {
           <FolderTree size={12} strokeWidth={2.1} className="text-fg-muted" />
           Worktrees
           {entries.length > 0 && (
-            <span className="font-mono text-2xs font-normal text-fg-subtle">
+            <span className="font-display text-2xs font-normal text-fg-subtle">
               · {entries.length}
             </span>
           )}
@@ -134,7 +134,7 @@ export function WorktreePanel({ inline = false }: { inline?: boolean }) {
       {root && (
         <>
           {err && (
-            <div className="border-b border-border-hairline bg-red-500/[0.06] px-4 py-2 font-mono text-xs text-red-300">
+            <div className="border-b border-border-hairline bg-status-err/[0.06] px-4 py-2 font-mono text-xs text-status-err">
               {err}
             </div>
           )}
@@ -168,7 +168,7 @@ export function WorktreePanel({ inline = false }: { inline?: boolean }) {
           ) : (
             <button
               onClick={() => setCreating(true)}
-              className="flex items-center justify-center gap-1.5 border-t border-border-hairline bg-bg-base/30 py-2 font-display text-xs font-medium text-fg-muted transition-colors hover:bg-accent-soft hover:text-fg-base"
+              className="flex items-center justify-center gap-1.5 border-t border-border-hairline bg-bg-base py-2 font-display text-xs font-medium text-fg-muted transition-colors hover:bg-accent-soft hover:text-fg-base"
             >
               <Plus size={11} strokeWidth={2.2} />
               Add worktree
@@ -239,24 +239,24 @@ function WorktreeRow({
               <span className="font-mono text-2xs text-fg-subtle">{worktree.head_short}</span>
             )}
             {worktree.is_main && (
-              <span className="rounded bg-bg-hover px-1 font-mono text-2xs text-fg-muted">
-                main
+              <span className="rounded bg-bg-hover px-1 font-display text-2xs text-fg-muted">
+                Main
               </span>
             )}
-            {worktree.locked && <Lock size={9} strokeWidth={2.4} className="text-amber-300" />}
+            {worktree.locked && <Lock size={9} strokeWidth={2.4} className="text-status-warn" />}
             {worktree.prunable && (
-              <span className="rounded bg-amber-500/[0.18] px-1 font-mono text-2xs text-amber-300">
-                prunable
+              <span className="rounded bg-status-warn/[0.18] px-1 font-display text-2xs text-status-warn">
+                Prunable
               </span>
             )}
             {isCurrent && (
-              <span className="rounded bg-accent-soft px-1 font-mono text-2xs text-accent">
-                active
+              <span className="rounded bg-accent-soft px-1 font-display text-2xs text-accent">
+                Active
               </span>
             )}
           </div>
           <div className="mt-0.5 truncate font-mono text-2xs text-fg-subtle">{worktree.path}</div>
-          {err && <div className="mt-1 font-mono text-2xs text-red-300">{err}</div>}
+          {err && <div className="mt-1 font-mono text-2xs text-status-err">{err}</div>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {!isCurrent && (
@@ -270,18 +270,18 @@ function WorktreeRow({
           {!worktree.is_main && (
             <>
               {confirming ? (
-                <div className="flex items-center gap-1 rounded bg-red-500/[0.12] px-1.5 py-0.5">
+                <div className="flex items-center gap-1 rounded bg-status-err/[0.12] px-1.5 py-0.5">
                   <button
                     onClick={() => void remove(false)}
                     disabled={removing}
-                    className="font-display text-2xs text-red-300 hover:text-red-200 disabled:opacity-50"
+                    className="font-display text-2xs text-status-err hover:text-status-err disabled:opacity-50"
                   >
                     remove
                   </button>
                   <button
                     onClick={() => void remove(true)}
                     disabled={removing}
-                    className="font-display text-2xs text-red-300/80 hover:text-red-200 disabled:opacity-50"
+                    className="font-display text-2xs text-status-err/80 hover:text-status-err disabled:opacity-50"
                     title="Remove even if dirty"
                   >
                     force
@@ -298,7 +298,7 @@ function WorktreeRow({
                 <button
                   onClick={() => setConfirming(true)}
                   title="Remove worktree"
-                  className="rounded p-1 text-fg-subtle transition-colors hover:bg-red-500/[0.12] hover:text-red-300"
+                  className="rounded p-1 text-fg-subtle transition-colors hover:bg-status-err/[0.12] hover:text-status-err"
                 >
                   <Trash2 size={11} strokeWidth={2.1} />
                 </button>
@@ -360,7 +360,7 @@ function AddWorktreeForm({
   };
 
   return (
-    <div className="space-y-2 border-t border-border-hairline bg-bg-base/30 p-3">
+    <div className="space-y-2 border-t border-border-hairline bg-bg-base p-3">
       <div className="flex items-center gap-2 font-display text-xs font-semibold tracking-tight text-fg-base">
         <Plus size={11} strokeWidth={2.2} className="text-fg-muted" />
         Add worktree
@@ -371,7 +371,7 @@ function AddWorktreeForm({
           value={newPath}
           onChange={(e) => setNewPath(e.target.value)}
           placeholder="/path/to/new/worktree"
-          className="flex-1 rounded border border-border-subtle bg-bg-base/60 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+          className="flex-1 rounded border border-border-subtle bg-bg-base px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
           spellCheck={false}
         />
         <button
@@ -387,7 +387,7 @@ function AddWorktreeForm({
           value={branch}
           onChange={(e) => setBranch(e.target.value)}
           placeholder={createBranch ? 'new-branch-name' : 'existing-branch-or-ref'}
-          className="flex-1 rounded border border-border-subtle bg-bg-base/60 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+          className="flex-1 rounded border border-border-subtle bg-bg-base px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
           spellCheck={false}
         />
       </FieldRow>
@@ -408,13 +408,13 @@ function AddWorktreeForm({
             value={startPoint}
             onChange={(e) => setStartPoint(e.target.value)}
             placeholder="HEAD (default)"
-            className="flex-1 rounded border border-border-subtle bg-bg-base/60 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+            className="flex-1 rounded border border-border-subtle bg-bg-base px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
             spellCheck={false}
           />
         </FieldRow>
       )}
 
-      {err && <div className="ml-[88px] font-mono text-2xs text-red-300">{err}</div>}
+      {err && <div className="ml-[88px] font-mono text-2xs text-status-err">{err}</div>}
 
       <div className="flex justify-end gap-2 pt-1">
         <button

@@ -17,6 +17,8 @@ import {
   FlaskConical,
   BarChart3,
   BookOpen,
+  Folder,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { sendToAgent } from '../lib/sendToAgent';
@@ -66,6 +68,7 @@ export function EmptyWorkspace({ onOpenCommandPalette }: Props) {
   const openFile = useWorkspace((s) => s.openFile);
   const root = useFiles((s) => s.root);
   const recentFiles = useFiles((s) => s.recentFiles).slice(0, 5);
+  const recentRoots = useFiles((s) => s.recentRoots);
 
   const [aiClis, setAiClis] = useState<AiCliInfo[]>([]);
   useEffect(() => {
@@ -216,6 +219,40 @@ export function EmptyWorkspace({ onOpenCommandPalette }: Props) {
                 Open over SSH
               </button>
             </div>
+            {recentRoots.length > 0 && (
+              <section className="mt-8">
+                <h2 className="mb-1.5 font-display text-sm font-medium text-fg-muted">
+                  Recent folders
+                </h2>
+                <ul className="-mx-2 flex flex-col">
+                  {recentRoots.map((path) => (
+                    <li key={path} className="group relative">
+                      <button
+                        onClick={() => useFiles.getState().setRoot(path)}
+                        title={path}
+                        className="flex h-8 w-full items-center gap-2.5 rounded-md pl-2 pr-9 text-left transition-colors hover:bg-surface-2"
+                      >
+                        <Folder size={14} strokeWidth={1.8} className="shrink-0 text-fg-muted" />
+                        <span className="shrink-0 font-display text-sm text-fg-base">
+                          {basename(path)}
+                        </span>
+                        <span className="truncate font-mono text-2xs text-fg-subtle">
+                          {shortPath(path)}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() => useFiles.getState().removeRecentRoot(path)}
+                        aria-label={`Remove ${basename(path)} from recent folders`}
+                        title="Remove from list"
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded text-fg-subtle opacity-0 transition-opacity hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100"
+                      >
+                        <X size={12} strokeWidth={2} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <p className="mt-10 max-w-md font-display text-sm leading-relaxed text-fg-subtle">
               Arc has two modes, switched at the top right.{' '}
               <span className="text-fg-muted">Agent</span>: describe a change and review what the
@@ -429,6 +466,13 @@ function Start({
       {kbd && <kbd className="text-2xs font-normal text-fg-subtle">{kbd}</kbd>}
     </button>
   );
+}
+
+/** Parent directory with the home folder folded to `~`, for the recent-folders
+ *  rows: the name is already shown beside it. */
+function shortPath(p: string): string {
+  const parent = p.replace(/[\\/]+$/, '').replace(/[\\/][^\\/]*$/, '') || p;
+  return parent.replace(/^(?:[A-Za-z]:[\\/]Users|\/Users|\/home)[\\/][^\\/]+/i, '~');
 }
 
 /** Last path segment, forward or back slashes. */

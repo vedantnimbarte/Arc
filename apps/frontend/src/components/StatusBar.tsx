@@ -27,7 +27,7 @@ const UsagePopover = lazy(() =>
  * Thin strip along the bottom of the window: which folder you're in, what
  * branch you're on, and what wants your attention.
  *
- * ARC used to carry a much heavier status bar (breadcrumbs, shell picker,
+ * Arc used to carry a much heavier status bar (breadcrumbs, shell picker,
  * branch switcher — see commit a9e77ed) and it was removed for good reason.
  * This is deliberately not that: it is the app's only always-visible surface
  * that answers "where am I", and every item is a shortcut to the sidebar view

@@ -365,14 +365,14 @@ function CommitRow({
               <GitMerge size={10} strokeWidth={2.2} className="shrink-0 text-fg-subtle" />
             )}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 font-mono text-2xs text-fg-subtle">
+          <span className="mt-0.5 flex items-center gap-1.5 font-display text-2xs text-fg-subtle">
             <span className="min-w-0 truncate" title={commit.email}>
               {commit.author}
             </span>
             <span aria-hidden>·</span>
             <span className="shrink-0 tabular-nums">{formatRelative(commit.time)}</span>
             <span aria-hidden>·</span>
-            <span className="shrink-0">{commit.short}</span>
+            <span className="shrink-0 font-mono">{commit.short}</span>
             <Stat additions={commit.additions} deletions={commit.deletions} />
           </span>
         </span>
@@ -456,7 +456,7 @@ function CommitFiles({ commit, root }: { commit: GitLogEntry; root: string }) {
               {basename(f.path)}
             </span>
             {f.binary ? (
-              <span className="shrink-0 font-mono text-2xs text-fg-subtle">bin</span>
+              <span className="shrink-0 font-display text-2xs text-fg-subtle">bin</span>
             ) : (
               <Stat additions={f.additions} deletions={f.deletions} />
             )}
@@ -471,8 +471,8 @@ function Stat({ additions, deletions }: { additions: number; deletions: number }
   if (additions === 0 && deletions === 0) return null;
   return (
     <span className="ml-auto flex shrink-0 items-center gap-1 font-mono text-2xs tabular-nums">
-      {additions > 0 && <span className="text-[#3ad28a]">+{additions}</span>}
-      {deletions > 0 && <span className="text-[#ff5252]">−{deletions}</span>}
+      {additions > 0 && <span className="text-status-ok">+{additions}</span>}
+      {deletions > 0 && <span className="text-status-err">−{deletions}</span>}
     </span>
   );
 }
@@ -588,7 +588,7 @@ function CommitMenu({
       style={{ left: pos.x, top: pos.y }}
       className={cn(
         'fixed z-[9999] min-w-[228px] rounded-xl p-1.5',
-        'border border-border-strong bg-bg-panel backdrop-blur-thick backdrop-saturate-180',
+        'border border-border-strong bg-bg-panel',
         'shadow-sheet animate-fade-in',
       )}
       role="menu"
@@ -597,14 +597,14 @@ function CommitMenu({
       <div className="mx-1 mb-1 mt-0.5 truncate font-mono text-2xs tracking-wide text-fg-subtle/80">
         {commit.short} · {commit.subject || 'no subject'}
       </div>
-      {item(<GitBranch size={12} strokeWidth={2} />, 'Check Out Commit', onCheckout)}
-      {item(<GitBranch size={12} strokeWidth={2} />, 'New Branch from Commit…', onBranchFrom)}
+      {item(<GitBranch size={12} strokeWidth={2} />, 'Check out commit', onCheckout)}
+      {item(<GitBranch size={12} strokeWidth={2} />, 'New branch from commit…', onBranchFrom)}
       {sep}
       {item(<Scissors size={12} strokeWidth={2} />, 'Cherry-pick onto HEAD', onCherryPick)}
-      {item(<Scissors size={12} strokeWidth={2} />, 'Cherry-pick to Branch…', onCherryPickTo)}
-      {item(<Undo2 size={12} strokeWidth={2} />, 'Revert Commit', onRevert)}
+      {item(<Scissors size={12} strokeWidth={2} />, 'Cherry-pick to branch…', onCherryPickTo)}
+      {item(<Undo2 size={12} strokeWidth={2} />, 'Revert commit', onRevert)}
       {/* Amend rewrites the commit in place, so it only exists for HEAD. */}
-      {isHead && item(<Pencil size={12} strokeWidth={2} />, 'Amend Last Commit', onAmend)}
+      {isHead && item(<Pencil size={12} strokeWidth={2} />, 'Amend last commit', onAmend)}
       {sep}
       {item(<RotateCcw size={12} strokeWidth={2} />, 'Reset — keep staged (soft)', () =>
         onReset('soft'),
@@ -619,10 +619,10 @@ function CommitMenu({
         true,
       )}
       {sep}
-      {item(<Tag size={12} strokeWidth={2} />, 'Tag Commit…', onTag)}
+      {item(<Tag size={12} strokeWidth={2} />, 'Tag commit…', onTag)}
       {item(<Copy size={12} strokeWidth={2} />, 'Copy SHA', onCopySha)}
-      {item(<Copy size={12} strokeWidth={2} />, 'Copy Message', onCopyMessage)}
-      {item(<ExternalLink size={12} strokeWidth={2} />, 'Open on Remote', onOpenOnHost)}
+      {item(<Copy size={12} strokeWidth={2} />, 'Copy message', onCopyMessage)}
+      {item(<ExternalLink size={12} strokeWidth={2} />, 'Open on remote', onOpenOnHost)}
     </div>,
     document.body,
   );
@@ -645,9 +645,9 @@ function joinPath(root: string, rel: string): string {
 function statusColor(status: string): string {
   switch (status) {
     case 'A':
-      return 'text-[#3ad28a]';
+      return 'text-status-ok';
     case 'D':
-      return 'text-[#ff5252]';
+      return 'text-status-err';
     case 'R':
     case 'C':
       return 'text-accent';

@@ -48,11 +48,11 @@ export function ProblemsPanel() {
   /**
    * Hand the current diagnostics to an agent.
    *
-   * Prefers the Claude Code panel, which ARC drives directly, so the prompt
+   * Prefers the Claude Code panel, which Arc drives directly, so the prompt
    * lands in a conversation rather than on a command line. When that CLI is
    * not available the prompt goes to the clipboard instead of the action
    * silently doing nothing — every other supported agent runs in a terminal
-   * ARC cannot type a multi-line prompt into safely.
+   * Arc cannot type a multi-line prompt into safely.
    */
   const sendToAgent = () => sendPrompt(problemsPrompt(problems));
   const anyRunning = Object.keys(running).length > 0;
@@ -87,12 +87,12 @@ export function ProblemsPanel() {
       <div className="flex shrink-0 items-center gap-1.5 px-3 py-2">
         <PanelTitle view="problems" />
         {ranAnything && (
-          <span className="flex items-center gap-2 font-mono text-2xs text-fg-subtle">
+          <span className="flex items-center gap-2 font-display text-2xs text-fg-subtle">
             {counts.errors > 0 && (
-              <span className="text-red-300">{counts.errors} err</span>
+              <span className="text-status-err">{counts.errors} err</span>
             )}
             {counts.warnings > 0 && (
-              <span className="text-amber-300/90">{counts.warnings} warn</span>
+              <span className="text-status-warn/90">{counts.warnings} warn</span>
             )}
           </span>
         )}
@@ -147,7 +147,7 @@ export function ProblemsPanel() {
                 className={cn(
                   'flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-2xs transition',
                   result?.error
-                    ? 'border-red-500/30 bg-red-500/[0.07] text-red-300'
+                    ? 'border-status-err/30 bg-status-err/[0.07] text-status-err'
                     : result
                       ? 'border-border-hairline bg-surface-1 text-fg-muted hover:text-fg-base'
                       : 'border-border-hairline text-fg-subtle hover:bg-surface-1 hover:text-fg-base',
@@ -166,7 +166,7 @@ export function ProblemsPanel() {
       )}
 
       {scanError && (
-        <div className="mx-3 mb-2 rounded border border-red-500/25 bg-red-500/[0.06] px-2 py-1.5 font-mono text-2xs text-red-300">
+        <div className="mx-3 mb-2 rounded border border-status-err/25 bg-status-err/[0.06] px-2 py-1.5 font-mono text-2xs text-status-err">
           {scanError}
         </div>
       )}
@@ -178,7 +178,7 @@ export function ProblemsPanel() {
         .map(([id, r]) => (
           <div
             key={id}
-            className="mx-3 mb-2 rounded border border-red-500/25 bg-red-500/[0.06] px-2 py-1.5 font-mono text-2xs text-red-300"
+            className="mx-3 mb-2 rounded border border-status-err/25 bg-status-err/[0.06] px-2 py-1.5 font-mono text-2xs text-status-err"
           >
             <span className="font-semibold">{id}</span> · {r.error}
           </div>
@@ -188,7 +188,7 @@ export function ProblemsPanel() {
         {!root && <Empty>Open a folder to check it.</Empty>}
         {root && checkers.length === 0 && !scanning && (
           <Empty>
-            No checkers found. ARC looks for tsconfig.json, Cargo.toml, an ESLint config,
+            No checkers found. Arc looks for tsconfig.json, Cargo.toml, an ESLint config,
             pyproject.toml or go.mod at the workspace root.
           </Empty>
         )}
@@ -220,7 +220,7 @@ export function ProblemsPanel() {
                 <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-base/90" title={file}>
                   {file || 'project'}
                 </span>
-                <span className="shrink-0 font-mono text-2xs text-fg-subtle">{list.length}</span>
+                <span className="shrink-0 font-display text-2xs text-fg-subtle">{list.length}</span>
               </button>
               {!isCollapsed &&
                 list.map((p, i) => (
@@ -264,11 +264,11 @@ export function ProblemsPanel() {
 
 function SeverityIcon({ severity }: { severity: Severity }) {
   if (severity === 'error') {
-    return <CircleAlert size={11} className="mt-[3px] shrink-0 text-red-400" aria-label="error" />;
+    return <CircleAlert size={11} className="mt-[3px] shrink-0 text-status-err" aria-label="error" />;
   }
   if (severity === 'warning') {
     return (
-      <AlertTriangle size={11} className="mt-[3px] shrink-0 text-amber-400" aria-label="warning" />
+      <AlertTriangle size={11} className="mt-[3px] shrink-0 text-status-warn" aria-label="warning" />
     );
   }
   return <Info size={11} className="mt-[3px] shrink-0 text-fg-subtle" aria-label="info" />;

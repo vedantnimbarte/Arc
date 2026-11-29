@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { useTrust } from '../state/trust';
+import { MOD_ENTER } from '../state/shortcuts';
 
 /**
  * Workspace-trust gate. When an opened folder's `.arc/config.toml` wants to
@@ -41,7 +42,7 @@ export function TrustPrompt() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2"
       onClick={() => respond(false)}
     >
       <div
@@ -50,7 +51,7 @@ export function TrustPrompt() {
       >
         <div className="flex items-center justify-between border-b border-border-hairline px-4 py-2.5">
           <div className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-fg-base">
-            <ShieldAlert size={12} strokeWidth={2.1} className="text-amber-400" />
+            <ShieldAlert size={12} strokeWidth={2.1} className="text-status-warn" />
             Trust this folder?
           </div>
           <button
@@ -64,17 +65,17 @@ export function TrustPrompt() {
 
         <div className="border-b border-border-hairline px-4 py-3">
           <p className="font-display text-xs leading-relaxed text-fg-muted">
-            This folder ships an <code className="rounded bg-scrim-1 px-1 font-mono text-2xs text-amber-200/90">.arc/config.toml</code> that
+            This folder ships an <code className="rounded bg-scrim-1 px-1 font-mono text-2xs text-status-warn/90">.arc/config.toml</code> that
             would run code on your machine. Only trust folders you got from a source you trust.
           </p>
-          <code className="mt-2 block truncate rounded bg-bg-base/50 px-2 py-1 font-mono text-2xs text-fg-subtle" title={root}>
+          <code className="mt-2 block truncate rounded bg-bg-base px-2 py-1 font-mono text-2xs text-fg-subtle" title={root}>
             {root}
           </code>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {items.map((it, i) => (
               <span
                 key={i}
-                className="inline-flex items-center rounded-md bg-amber-400/[0.12] px-2 py-1 font-display text-2xs font-medium text-amber-300 ring-1 ring-amber-400/25"
+                className="inline-flex items-center rounded-md bg-status-warn/[0.12] px-2 py-1 font-display text-2xs font-medium text-status-warn ring-1 ring-status-warn/25"
               >
                 {it}
               </span>
@@ -82,7 +83,7 @@ export function TrustPrompt() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between bg-bg-base/30 px-4 py-2">
+        <div className="flex items-center justify-between bg-bg-base px-4 py-2">
           <div className="font-display text-2xs text-fg-subtle">
             declining leaves the config inert — the terminal still works
           </div>
@@ -95,8 +96,8 @@ export function TrustPrompt() {
             </button>
             <button
               onClick={onTrust}
-              className="flex items-center gap-1.5 rounded bg-amber-400/15 px-3 py-1 font-display text-xs font-medium text-amber-200 ring-1 ring-amber-400/40 transition-colors hover:bg-amber-400/25"
-              title="Trust folder (⌘↵)"
+              className="flex items-center gap-1.5 rounded bg-status-warn/15 px-3 py-1 font-display text-xs font-medium text-status-warn ring-1 ring-status-warn/40 transition-colors hover:bg-status-warn/25"
+              title={`Trust folder (${MOD_ENTER})`}
             >
               <ShieldCheck size={10} strokeWidth={2.2} />
               trust folder

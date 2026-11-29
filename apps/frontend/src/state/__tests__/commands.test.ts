@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scoreAction, type CommandAction } from '../commands';
+import { browseList, scoreAction, type CommandAction } from '../commands';
 
 const action = (overrides: Partial<CommandAction>): CommandAction => ({
   id: 'test.action',
@@ -43,5 +43,39 @@ describe('scoreAction', () => {
 
   it('returns -1 for no match at all', () => {
     expect(scoreAction(action({}), 'xyz')).toBe(-1);
+  });
+});
+
+describe('browseList', () => {
+  const a = (id: string, title: string, group: CommandAction['group'] = 'Workspace') =>
+    action({ id, title, group });
+  const all = [
+    a('git.reflog', 'Git: Reflog', 'Git'),
+    a('shortcut.new-terminal', 'New Terminal', 'Terminal'),
+    a('workspace.open-folder', 'Open Folder…'),
+    a('shortcut.new-scratch', 'New Scratch Buffer'),
+    a('workspace.scratch-md', 'New Scratch Buffer (Markdown)'),
+    a('view.usage-dashboard', 'Open Usage Dashboard', 'View'),
+  ];
+
+  it('lists recent, then suggested, then the rest by group', () => {
+    const { visible, sections } = browseList(all, ['view.usage-dashboard', 'gone.id']);
+    expect(visible.map((x) => x.id)).toEqual([
+      'view.usage-dashboard',
+      'workspace.open-folder',
+      'shortcut.new-terminal',
+      'shortcut.new-scratch',
+      'git.reflog',
+    ]);
+    expect(sections).toEqual(['Recent', 'Suggested', 'Suggested', 'Workspace', 'Git']);
+  });
+
+  it('does not repeat a recent command under Suggested', () => {
+    const { visible } = browseList(all, ['workspace.open-folder']);
+    expect(visible.filter((x) => x.id === 'workspace.open-folder')).toHaveLength(1);
+  });
+
+  it('hides per-language scratch variants while browsing', () => {
+    expect(browseList(all, []).visible.some((x) => x.id === 'workspace.scratch-md')).toBe(false);
   });
 });

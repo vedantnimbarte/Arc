@@ -12,7 +12,7 @@ function Section({ kind, label, count, children }: { kind: ObjKind; label: strin
       <h3 className="flex h-7 items-center gap-1.5 border-b border-edge-1 px-3 font-display text-xs font-medium text-fg-muted">
         <ObjIcon kind={kind} />
         {label}
-        <span className="font-mono text-2xs tabular-nums text-fg-subtle">{count}</span>
+        <span className="font-display text-2xs tabular-nums text-fg-subtle">{count}</span>
       </h3>
       <table className="w-max min-w-full border-separate border-spacing-0 text-left">
         <tbody>{children}</tbody>

@@ -43,7 +43,7 @@ export function WorkspaceEditPanel({
 
   return (
     <>
-      <label className="mb-1 block font-display text-2xs uppercase tracking-wider text-fg-subtle/80">
+      <label className="mb-1 block font-display text-2xs text-fg-subtle/80">
         Name
       </label>
       <input
@@ -60,10 +60,10 @@ export function WorkspaceEditPanel({
           }
         }}
         placeholder="Workspace name"
-        className="mb-3 w-full rounded border border-accent/45 bg-bg-base/80 px-2 py-1 font-display text-sm tracking-tight text-fg-base focus:shadow-focus focus:outline-none"
+        className="mb-3 w-full rounded border border-accent/45 bg-bg-base px-2 py-1 font-display text-sm tracking-tight text-fg-base focus:shadow-focus focus:outline-none"
       />
 
-      <label className="mb-1 block font-display text-2xs uppercase tracking-wider text-fg-subtle/80">
+      <label className="mb-1 block font-display text-2xs text-fg-subtle/80">
         Icon
       </label>
       <div className="grid grid-cols-7 gap-1">
@@ -91,7 +91,7 @@ export function WorkspaceEditPanel({
         ))}
       </div>
 
-      <label className="mb-1 mt-3 block font-display text-2xs uppercase tracking-wider text-fg-subtle/80">
+      <label className="mb-1 mt-3 block font-display text-2xs text-fg-subtle/80">
         Colour
       </label>
       <div className="flex items-center justify-between px-0.5">

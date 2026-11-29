@@ -116,7 +116,7 @@ export function CommandHistoryPalette({ open, onClose }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="search command history…"
+            placeholder="Search command history…"
             className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-subtle focus:outline-none"
             autoComplete="off"
             spellCheck={false}
@@ -126,14 +126,14 @@ export function CommandHistoryPalette({ open, onClose }: Props) {
 
         <div className="max-h-[420px] overflow-y-auto py-1">
           {visible.length === 0 && (
-            <div className="flex items-center justify-center gap-1.5 px-4 py-6 font-display text-xs italic text-fg-subtle">
+            <div className="flex items-center justify-center gap-1.5 px-4 py-6 font-display text-xs text-fg-subtle">
               {isTauri ? (
                 <>
                   <Search size={11} strokeWidth={2} />
-                  no commands {query ? `match “${query}”` : 'yet'}
+                  {query ? `No commands match “${query}”` : 'No commands run yet'}
                 </>
               ) : (
-                'history is empty in web preview'
+                'Command history is only available in the desktop app'
               )}
             </div>
           )}

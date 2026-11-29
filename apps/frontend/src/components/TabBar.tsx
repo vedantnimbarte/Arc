@@ -327,7 +327,7 @@ export function TabBar() {
                 </button>
                 <div className="my-1 border-t border-edge-1" />
                 {/* One row into the launch panel, rather than a flat list of every
-              detected CLI — the panel offers all thirteen ARC supports plus
+              detected CLI — the panel offers all thirteen Arc supports plus
               the instance count, which a menu row cannot carry. */}
                 <button
                   role="menuitem"
@@ -456,8 +456,8 @@ function WindowControls() {
           'group relative flex h-[28px] w-10 items-center justify-center rounded-md',
           'text-fg-subtle/50',
           'transition-all duration-200 ease-out',
-          'hover:bg-amber-400/[0.13] hover:text-amber-300/90',
-          'active:scale-95 active:bg-amber-400/[0.20]',
+          'hover:bg-status-warn/[0.13] hover:text-status-warn/90',
+          'active:scale-95 active:bg-status-warn/[0.20]',
         )}
         aria-label="Minimize window"
         title="Minimize"
@@ -535,19 +535,15 @@ function WindowControls() {
           'group relative flex h-[28px] w-10 items-center justify-center rounded-md overflow-hidden',
           'text-fg-subtle/50',
           'transition-all duration-200 ease-out',
-          'hover:bg-rose-500/75 hover:text-white',
-          'active:scale-95 active:bg-rose-600/90',
+          'hover:bg-status-err/75 hover:text-fg-base',
+          'active:scale-95 active:bg-status-err/90',
         )}
         aria-label="Close window"
         title="Close"
       >
         {/* Radial glow that blooms from the centre on hover */}
         <span
-          className="pointer-events-none absolute inset-0 rounded-md opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-          style={{
-            background:
-              'radial-gradient(ellipse 80% 60% at 50% 120%, rgba(244,63,94,0.35) 0%, transparent 70%)',
-          }}
+          className="pointer-events-none absolute inset-0 rounded-md bg-[radial-gradient(ellipse_80%_60%_at_50%_120%,theme(colors.status.err/35%)_0%,transparent_70%)] opacity-0 transition-opacity duration-200 group-hover:opacity-100"
           aria-hidden
         />
         <span className="pointer-events-none relative transition-transform duration-300 ease-out group-hover:rotate-90">
@@ -646,7 +642,7 @@ function NewFileDialog({ open, initialDirectory, onClose, onCreated }: NewFileDi
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2"
       onClick={onClose}
     >
       <div
@@ -665,7 +661,7 @@ function NewFileDialog({ open, initialDirectory, onClose, onCreated }: NewFileDi
 
         <div className="flex flex-col gap-3 px-4 py-4">
           <label className="flex flex-col gap-1">
-            <span className="font-display text-2xs uppercase tracking-wider text-fg-subtle">
+            <span className="font-display text-2xs text-fg-subtle">
               Directory
             </span>
             <div className="flex gap-1.5">
@@ -689,7 +685,7 @@ function NewFileDialog({ open, initialDirectory, onClose, onCreated }: NewFileDi
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="font-display text-2xs uppercase tracking-wider text-fg-subtle">
+            <span className="font-display text-2xs text-fg-subtle">
               Filename
             </span>
             <input
@@ -710,7 +706,7 @@ function NewFileDialog({ open, initialDirectory, onClose, onCreated }: NewFileDi
           </label>
 
           {error && (
-            <div className="rounded-md border border-red-500/30 bg-red-500/[0.08] px-2.5 py-1.5 font-display text-xs text-red-300">
+            <div className="rounded-md border border-status-err/30 bg-status-err/[0.08] px-2.5 py-1.5 font-display text-xs text-status-err">
               {error}
             </div>
           )}

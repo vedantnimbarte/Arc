@@ -56,7 +56,7 @@ export function statusDotClass(status: SshStatus | undefined): string {
     case 'error':
       return 'bg-status-err';
     case 'closed':
-      return 'border border-border-strong bg-transparent';
+      return 'bg-surface-3';
     case 'idle':
     default:
       return 'bg-fg-subtle';
@@ -66,16 +66,65 @@ export function statusDotClass(status: SshStatus | undefined): string {
 export function statusLabel(status: SshStatus | undefined): string {
   switch (status) {
     case 'connecting':
-      return 'CONNECTING';
+      return 'Connecting';
     case 'connected':
-      return 'CONNECTED';
+      return 'Connected';
     case 'error':
-      return 'ERROR';
+      return "Couldn't connect";
     case 'closed':
-      return 'CLOSED';
+      return 'Disconnected';
     default:
-      return 'IDLE';
+      return 'Not connected';
   }
+}
+
+/** SSH failures in plain words, with the next step. Order matters: a changed
+ *  host key also says "Refusing to connect", which must not read as a closed
+ *  port. Anything not matched falls through to `friendlyError`. */
+const SSH_ERRORS: [RegExp, string][] = [
+  [
+    /host key changed/i,
+    "This server's identity has changed since you last connected. That can mean someone is intercepting the connection. Don't continue unless the server's admin confirms it was rebuilt; then remove its old line from ~/.ssh/known_hosts and try again.",
+  ],
+  [
+    /unknown server key|host key rejected/i,
+    "Arc didn't connect because the server's fingerprint wasn't trusted. Try again and check the fingerprint with the server's admin.",
+  ],
+  [
+    /no identity configured/i,
+    'This host has no key. Edit the host and choose one, or add one under Keys.',
+  ],
+  [
+    /wrong passphrase|decrypt private key|no passphrase was provided/i,
+    "Couldn't unlock the key. Its passphrase is missing or wrong: remove the key under Keys and import it again with the right one.",
+  ],
+  [
+    /load private key|load identity|no such file/i,
+    "Couldn't read the key file. It may have been moved or deleted: import it again under Keys.",
+  ],
+  [
+    /authentication failed|publickey rejected|permission denied/i,
+    "The server didn't accept this key. Check the user name, and that the key's public half is in ~/.ssh/authorized_keys on the server.",
+  ],
+  [
+    /timed? ?out|timeout/i,
+    "The server didn't answer in time. Check the address and port, and that you're on the right network or VPN.",
+  ],
+  [
+    /refused|os error (?:111|61|10061)/i,
+    'The server refused the connection. Check the port (usually 22) and that SSH is running on the server.',
+  ],
+  [
+    /failed to lookup|could not resolve|no such host|getaddrinfo|name or service not known|os error 11001/i,
+    "That host address couldn't be found. Check it for typos.",
+  ],
+];
+
+/** One sentence for an SSH failure, or `undefined` to let `friendlyError`
+ *  decide. Pass to `ErrorNote`'s `message`. */
+export function sshErrorMessage(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  return SSH_ERRORS.find(([re]) => re.test(raw))?.[1];
 }
 
 export function liveSessionFor(
@@ -102,19 +151,19 @@ export function parseForward(
   const okPort = (p: number) => Number.isInteger(p) && p >= 1 && p <= 65535;
   if (kind === 'dynamic') {
     const d = /^\s*(?:-D\s*)?(\d+)\s*$/.exec(text);
-    if (!d) return 'use a listen port, e.g. 1080';
+    if (!d) return 'Use a listen port, like 1080.';
     const bind = Number(d[1]);
-    if (!okPort(bind)) return 'listen port must be 1-65535';
+    if (!okPort(bind)) return 'The listen port must be between 1 and 65535.';
     return { kind, bind_port: bind, dest_host: '', dest_port: 0 };
   }
   const m = /^\s*(\d+):(.+):(\d+)\s*$/.exec(text);
-  if (!m) return 'use listenPort:host:port, e.g. 8080:localhost:80';
+  if (!m) return 'Use listen port:host:port, like 8080:localhost:80.';
   const bind = Number(m[1]);
   const host = (m[2] ?? '').trim().replace(/^\[(.*)\]$/, '$1');
   const dest = Number(m[3]);
-  if (!okPort(bind)) return 'listen port must be 1-65535';
-  if (!okPort(dest)) return 'destination port must be 1-65535';
-  if (!host || /\s/.test(host)) return 'destination host is required, without spaces';
+  if (!okPort(bind)) return 'The listen port must be between 1 and 65535.';
+  if (!okPort(dest)) return 'The destination port must be between 1 and 65535.';
+  if (!host || /\s/.test(host)) return 'Add a destination host, without spaces.';
   return { kind, bind_port: bind, dest_host: host, dest_port: dest };
 }
 

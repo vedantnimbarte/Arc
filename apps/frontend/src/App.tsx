@@ -332,7 +332,7 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // The launcher (EmptyWorkspace) otherwise only appears when a workspace has
   // zero tabs — i.e. once, before you ever open anything. It's the app's best
-  // map of what ARC can do, so it stays reachable as an overlay.
+  // map of what Arc can do, so it stays reachable as an overlay.
   const [launcherOpen, setLauncherOpen] = useState(false);
   const vibe = useVibe((s) => s.vibe);
   const floatingAgentOpen = useVibe((s) => s.floatingAgentOpen);
@@ -366,7 +366,7 @@ export default function App() {
   }, []);
 
   // Connect to the configured Wingman daemon once settings have hydrated.
-  // Deliberately fire-and-forget: ARC works fully without Wingman, so a
+  // Deliberately fire-and-forget: Arc works fully without Wingman, so a
   // missing or unreachable daemon must never block or error the shell.
   const wingmanUrl = useSettings((s) => s.wingmanUrl);
   const settingsHydrated = useSettings((s) => s.settingsHydrated);
@@ -1068,7 +1068,7 @@ function LauncherOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 animate-view-in bg-scrim-2 backdrop-blur-sm motion-reduce:animate-none"
+      className="fixed inset-0 z-50 animate-view-in bg-scrim-2 motion-reduce:animate-none"
       // Honour `data-launcher-stay` here too, not just in the capture handler
       // below: every click inside also bubbles up to this one, so without the
       // same guard an opted-out control still tore the launcher down — which

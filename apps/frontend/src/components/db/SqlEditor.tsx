@@ -5,8 +5,7 @@ import { syntaxHighlighting } from '@codemirror/language';
 import { basicSetup } from 'codemirror';
 import { MySQL, PostgreSQL, SQLite, sql, type SQLNamespace } from '@codemirror/lang-sql';
 import type { DbBackend } from '../../lib/tauri';
-import { catppuccinHighlight } from '../../lib/codeLanguages';
-import { MOCHA } from '../../lib/fileIcons';
+import { arcHighlight, editorChromeTheme, SYNTAX } from '../../lib/codeLanguages';
 import { CODE_FONT_STACK } from '../../themes';
 import { useSettings } from '../../state/settings';
 
@@ -55,31 +54,16 @@ function language(backend: DbBackend | null, tables: Record<string, string[]>): 
 }
 
 const theme = EditorView.theme({
-  '&': { backgroundColor: 'transparent', color: MOCHA.text },
+  ...editorChromeTheme,
+  '&': { backgroundColor: 'transparent', color: SYNTAX.text },
   // Scoped to .cm-editor: the tooltip container appended to <body> also gets
   // these theme classes, and a 100% height there doubles the page height.
   '&.cm-editor': { height: '100%' },
   '.cm-scroller': { fontFamily: 'inherit', overflow: 'auto' },
-  '.cm-content': { caretColor: 'rgb(var(--fg-base))', padding: '8px 0' },
+  '.cm-content': { caretColor: 'rgb(var(--accent))', padding: '8px 0' },
   '.cm-gutters': {
-    backgroundColor: 'transparent',
-    color: MOCHA.overlay0,
-    border: 'none',
-    borderRight: '1px solid var(--edge-1, rgba(255, 255, 255, 0.05))',
-  },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'rgba(255,255,255,0.025)' },
-  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'rgb(var(--fg-base))', borderLeftWidth: '2px' },
-  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
-    { backgroundColor: 'rgba(200, 210, 225, 0.30)' },
-  '&.cm-focused': { outline: 'none' },
-  '.cm-placeholder': { color: MOCHA.overlay0 },
-  '.cm-tooltip': {
-    backgroundColor: 'rgb(var(--bg-panel, 40 40 42))',
-    border: '1px solid var(--border-strong, rgba(220, 224, 232, 0.14))',
-  },
-  '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
-    backgroundColor: 'var(--surface-3, rgba(255, 255, 255, 0.11))',
-    color: MOCHA.text,
+    ...editorChromeTheme['.cm-gutters'],
+    borderRight: '1px solid var(--edge-1)',
   },
 });
 
@@ -146,7 +130,7 @@ export const SqlEditor = forwardRef<SqlEditorHandle, Props>(function SqlEditor(
           // popups would be clipped by it.
           tooltips({ parent: document.body }),
           EditorView.lineWrapping,
-          syntaxHighlighting(catppuccinHighlight),
+          syntaxHighlighting(arcHighlight),
           theme,
           fontC.current.of(fontTheme(CODE_FONT_STACK, fontSize)),
           langC.current.of(language(backend, completion)),

@@ -116,7 +116,7 @@ export function TableTree({
               />
               <ObjIcon kind="schema" />
               <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium text-fg-muted">{schema}</span>
-              <span className="shrink-0 font-mono text-2xs tabular-nums text-fg-subtle">{list.length}</span>
+              <span className="shrink-0 font-display text-2xs tabular-nums text-fg-subtle">{list.length}</span>
             </button>
 
             {expanded &&
@@ -152,7 +152,7 @@ export function TableTree({
                         onClick={() => rc?.estimated && onExactCount(full)}
                         title={rc?.estimated ? 'Estimated row count. Click for the exact number' : 'Rows'}
                         className={cn(
-                          'shrink-0 font-mono text-2xs tabular-nums group-hover:hidden',
+                          'shrink-0 font-display text-2xs tabular-nums group-hover:hidden',
                           rc?.estimated ? 'text-fg-subtle/70 underline decoration-dotted underline-offset-2 hover:text-fg-base' : 'text-fg-subtle',
                         )}
                       >

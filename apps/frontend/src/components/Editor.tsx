@@ -18,7 +18,7 @@ import {
   Eye,
   Columns2,
 } from 'lucide-react';
-import { fileIcon, MOCHA } from '../lib/fileIcons';
+import { fileIcon } from '../lib/fileIcons';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import {
   fsAllowAssetDir,
@@ -46,7 +46,7 @@ import { useWorkspace } from '../state/workspace';
 import { useReveal } from '../state/reveal';
 import { CODE_FONT_STACK } from '../themes';
 import { cn } from '../lib/cn';
-import { catppuccinHighlight, loadLanguage } from '../lib/codeLanguages';
+import { arcHighlight, editorChromeTheme, loadLanguage, SYNTAX } from '../lib/codeLanguages';
 
 interface Props {
   filePath: string;
@@ -308,8 +308,8 @@ export function Editor({ filePath, tabId }: Props) {
               // higher-precedence default (light-theme #708/#a11 colors) would
               // win, rendering dim, unreadable text on our dark background.
               // A non-fallback highlighter makes CodeMirror ignore every
-              // fallback, so the Mocha palette below is what actually paints.
-              syntaxHighlighting(catppuccinHighlight),
+              // fallback, so the Arc palette below is what actually paints.
+              syntaxHighlighting(arcHighlight),
               macTheme,
               // In CodeMirror the EARLIER extension wins, so this cannot sit
               // after `macTheme` and still override it — that is why the
@@ -831,49 +831,22 @@ function fontTheme(stack: string, size: number): Extension {
 
 const macTheme: Extension = EditorView.theme(
   {
+    ...editorChromeTheme,
     '&': {
       backgroundColor: 'transparent',
       height: '100%',
-      color: MOCHA.text,
+      color: SYNTAX.text,
       // No fontFamily / fontSize here: `macTheme` outranks the font
       // compartment (earlier = higher precedence), so anything it declared
       // would pin the editor to it and mute the Settings picker.
     },
     '.cm-scroller': { fontFamily: 'inherit', overflow: 'auto' },
-    '.cm-content': { caretColor: '#d4d6dc', padding: '14px 0' },
+    '.cm-content': { caretColor: 'rgb(var(--accent))', padding: '14px 0' },
     '.cm-line': { padding: '0 14px' },
-    '.cm-gutters': {
-      backgroundColor: 'transparent',
-      color: MOCHA.overlay0,
-      border: 'none',
-      paddingRight: '4px',
-    },
+    '.cm-gutters': { ...editorChromeTheme['.cm-gutters'], paddingRight: '4px' },
     '.cm-lineNumbers .cm-gutterElement': {
       padding: '0 8px 0 10px',
       minWidth: '28px',
-    },
-    '.cm-activeLine': { backgroundColor: 'rgba(255,255,255,0.025)' },
-    '.cm-activeLineGutter': {
-      backgroundColor: 'rgba(255,255,255,0.025)',
-      color: MOCHA.subtext1,
-    },
-    '.cm-cursor, .cm-dropCursor': {
-      borderLeftColor: '#d4d6dc',
-      borderLeftWidth: '2px',
-    },
-    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
-      { backgroundColor: 'rgba(200, 210, 225, 0.30)' },
-    '.cm-focused': { outline: 'none' },
-    '.cm-matchingBracket': {
-      backgroundColor: 'rgba(200, 210, 225, 0.18)',
-      outline: '1px solid rgba(200, 210, 225, 0.42)',
-    },
-    '.cm-tooltip': {
-      backgroundColor: 'rgba(38,38,40,0.92)',
-      border: '1px solid rgba(255,255,255,0.08)',
-      borderRadius: '8px',
-      backdropFilter: 'blur(20px)',
-      color: MOCHA.text,
     },
   },
   { dark: true },

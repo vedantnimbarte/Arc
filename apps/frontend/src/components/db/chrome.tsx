@@ -183,7 +183,7 @@ export function ToolTab({
     >
       {Icon && <Icon size={12} strokeWidth={2} className={active ? 'text-accent-bright' : undefined} />}
       {children}
-      {count != null && <span className="font-mono text-2xs tabular-nums text-fg-subtle">{count}</span>}
+      {count != null && <span className="font-display text-2xs tabular-nums text-fg-subtle">{count}</span>}
       <span
         aria-hidden
         className={cn('absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-accent', active ? 'opacity-100' : 'opacity-0')}

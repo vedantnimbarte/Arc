@@ -130,7 +130,7 @@ function CommitRow({
       >
         {commit.author}
       </span>
-      <span className="shrink-0 font-mono text-2xs tabular-nums text-fg-subtle">
+      <span className="shrink-0 font-display text-2xs tabular-nums text-fg-subtle">
         {formatRelative(commit.time)}
       </span>
     </li>

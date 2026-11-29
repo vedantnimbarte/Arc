@@ -39,7 +39,7 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
       <div className="flex items-center gap-1.5 px-4 pb-2 pt-3 font-display text-2xs text-fg-subtle">
         <Users size={11} strokeWidth={2.1} />
         <span>Authors</span>
-        <span className="ml-auto rounded-full bg-surface-1 px-1.5 py-[1px] font-mono text-2xs tabular-nums text-fg-muted">
+        <span className="ml-auto rounded-full bg-surface-1 px-1.5 py-[1px] font-display text-2xs tabular-nums text-fg-muted">
           {authors.length}
         </span>
       </div>
@@ -78,7 +78,7 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
             )}
           >
             <span>Clear filter</span>
-            <span className="font-mono tabular-nums text-fg-subtle">{selected.size}</span>
+            <span className="font-display tabular-nums text-fg-subtle">{selected.size}</span>
           </button>
         </div>
       )}
@@ -111,7 +111,7 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
               <span className="min-w-0 flex-1 truncate font-display text-sm">{a.name || a.email}</span>
               <span
                 className={cn(
-                  'shrink-0 rounded-full px-1.5 py-[1px] font-mono text-2xs tabular-nums transition-colors',
+                  'shrink-0 rounded-full px-1.5 py-[1px] font-display text-2xs tabular-nums transition-colors',
                   isSel ? 'bg-surface-2 text-fg-base' : 'text-fg-subtle group-hover:bg-surface-1',
                 )}
               >
@@ -131,7 +131,8 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
 }
 
 // Stable colour per author derived from name+email. Same logic used by
-// the commit list dots so the two views stay visually linked.
+// the commit list dots so the two views stay visually linked. Literal hex:
+// these are identity colours fed to SVG fill attributes, not theme tokens.
 const AVATAR_PALETTE = [
   '#f38ba8', '#fab387', '#f9e2af', '#a6e3a1', '#94e2d5',
   '#89dceb', '#74c7ec', '#89b4fa', '#cba6f7', '#f5c2e7',

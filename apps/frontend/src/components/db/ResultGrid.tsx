@@ -22,6 +22,10 @@ import type { Browse } from '../../lib/dbBrowse';
 import { toCsv, toInsertSql, toJson, toMarkdown } from '../../lib/dbExport';
 import { toast, toastError } from '../../state/toast';
 import { cn } from '../../lib/cn';
+import { formatBinding } from '../../state/shortcuts';
+
+/** "⌘" on a Mac, "Ctrl" elsewhere. */
+const MOD_KEY = formatBinding({ code: 'KeyX', ctrl: true, shift: false, alt: false, meta: false }).replace(/\+?X$/, '');
 
 type Sort = { col: number; dir: 1 | -1 } | null;
 
@@ -246,7 +250,7 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
           <>
             <ToolButton icon={ChevronsLeft} label="First page" onClick={() => go(0)} disabled={page === 0} />
             <ToolButton icon={ChevronLeft} label="Previous page" onClick={() => go(page - 1)} disabled={page === 0} />
-            <span className="px-1 font-mono text-2xs tabular-nums text-fg-muted" title="Rows on this page">
+            <span className="px-1 font-display text-2xs tabular-nums text-fg-muted" title="Rows on this page">
               {result.rows.length === 0 ? '0' : `${pageOffset + 1}–${pageOffset + result.rows.length}`}
             </span>
             <ToolButton icon={ChevronRight} label="Next page" onClick={() => go(page + 1)} disabled={!browsing.hasNext} />
@@ -306,7 +310,7 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
               </label>
             )}
             {!browsing && (filter || sort) && (
-              <span className="px-1.5 font-mono text-2xs tabular-nums text-fg-subtle">
+              <span className="px-1.5 font-display text-2xs tabular-nums text-fg-subtle">
                 {order.length} of {result.rows.length}
               </span>
             )}
@@ -406,7 +410,7 @@ export function ResultGrid({ result, editing, readOnlyReason, browsing, links, c
                       'h-6 w-10 cursor-pointer select-none px-1.5 text-right font-mono text-2xs tabular-nums',
                       isSel ? 'text-fg-base' : 'text-fg-subtle hover:text-fg-base',
                     )}
-                    title="Select row (shift: range, ⌘/Ctrl: add)"
+                    title={`Select row (Shift: range, ${MOD_KEY}: add)`}
                   >
                     {isSel && <span aria-hidden className="absolute inset-y-0 left-0 w-[2px] bg-accent" />}
                     {pageOffset + ri + 1}

@@ -88,7 +88,7 @@ export function ReflogPanel({ inline = false }: { inline?: boolean }) {
           <History size={12} strokeWidth={2.1} className="text-fg-muted" />
           Reflog
           {entries.length > 0 && (
-            <span className="font-mono text-2xs font-normal text-fg-subtle">
+            <span className="font-display text-2xs font-normal text-fg-subtle">
               · {entries.length}
             </span>
           )}
@@ -133,7 +133,7 @@ export function ReflogPanel({ inline = false }: { inline?: boolean }) {
       {root && (
         <>
           {err && (
-            <div className="border-b border-border-hairline bg-red-500/[0.06] px-4 py-2 font-mono text-xs text-red-300">
+            <div className="border-b border-border-hairline bg-status-err/[0.06] px-4 py-2 font-mono text-xs text-status-err">
               {err}
             </div>
           )}
@@ -165,7 +165,7 @@ export function ReflogPanel({ inline = false }: { inline?: boolean }) {
                   onClick={() => void restore(e)}
                   title={`Reset --hard to ${e.selector}`}
                   aria-label={`Reset to ${e.selector}`}
-                  className="hidden shrink-0 rounded p-1 text-fg-muted hover:bg-surface-2 hover:text-red-300 group-hover:block"
+                  className="hidden shrink-0 rounded p-1 text-fg-muted hover:bg-surface-2 hover:text-status-err group-hover:block"
                 >
                   <RotateCcw size={11} strokeWidth={2} />
                 </button>

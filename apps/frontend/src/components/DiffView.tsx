@@ -263,9 +263,9 @@ export function DiffView({ filePath, diffRoot, diffScope, diffCommit }: Props) {
 
       {/* ── Error banner ── */}
       {error && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-border-hairline bg-red-900/20 px-3 py-1.5 font-sans text-xs text-red-400">
+        <div className="flex shrink-0 items-center gap-2 border-b border-border-hairline bg-status-err/10 px-3 py-1.5 font-sans text-xs text-status-err">
           <span className="flex-1 truncate">{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 hover:text-red-300">
+          <button onClick={() => setError(null)} className="shrink-0 hover:text-status-err">
             <X size={12} />
           </button>
         </div>
@@ -289,10 +289,10 @@ export function DiffView({ filePath, diffRoot, diffScope, diffCommit }: Props) {
           <>
             {/* Column headers */}
             <div className="flex border-b border-border-hairline bg-surface-1">
-              <div className="w-1/2 border-r border-border-hairline px-3 py-1 font-sans text-2xs uppercase tracking-widest text-fg-subtle/60">
+              <div className="w-1/2 border-r border-border-hairline px-3 py-1 font-sans text-2xs text-fg-subtle/60">
                 {colHeaders[0]}
               </div>
-              <div className="w-1/2 px-3 py-1 font-sans text-2xs uppercase tracking-widest text-fg-subtle/60">
+              <div className="w-1/2 px-3 py-1 font-sans text-2xs text-fg-subtle/60">
                 {colHeaders[1]}
               </div>
             </div>
@@ -333,7 +333,7 @@ export function HunkBlock({ hunk, file, scope, busy, onApply }: HunkBlockProps) 
   return (
     <div className="border-b border-border-hairline last:border-0">
       {/* Hunk separator / action bar */}
-      <div className="flex items-center gap-1.5 bg-[#1e1e2a] px-2 py-1">
+      <div className="flex items-center gap-1.5 bg-bg-panel px-2 py-1">
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
@@ -414,25 +414,25 @@ export function HunkBlock({ hunk, file, scope, busy, onApply }: HunkBlockProps) 
 function LineCell({ cell }: { cell: SideCell }) {
   const rowBg =
     cell.type === 'removed'
-      ? 'bg-red-500/[0.12]'
+      ? 'bg-status-err/[0.12]'
       : cell.type === 'added'
-        ? 'bg-green-500/[0.12]'
+        ? 'bg-status-ok/[0.12]'
         : cell.type === 'empty'
           ? 'bg-surface-1'
           : '';
 
   const numColor =
     cell.type === 'removed'
-      ? 'text-red-400/60'
+      ? 'text-status-err/60'
       : cell.type === 'added'
-        ? 'text-green-400/60'
+        ? 'text-status-ok/60'
         : 'text-fg-subtle/40';
 
   const textColor =
     cell.type === 'removed'
-      ? 'text-red-200/90'
+      ? 'text-fg-base/90'
       : cell.type === 'added'
-        ? 'text-green-200/90'
+        ? 'text-fg-base/90'
         : 'text-fg-base/85';
 
   const marker =
@@ -454,9 +454,9 @@ function LineCell({ cell }: { cell: SideCell }) {
         className={cn(
           'w-3 shrink-0 select-none text-center font-mono text-xs leading-[19px]',
           cell.type === 'removed'
-            ? 'text-red-400/80'
+            ? 'text-status-err/80'
             : cell.type === 'added'
-              ? 'text-green-400/80'
+              ? 'text-status-ok/80'
               : 'text-transparent',
         )}
       >

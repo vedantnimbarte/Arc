@@ -5,6 +5,7 @@ import { useFiles } from '../state/files';
 import { useSettings } from '../state/settings';
 import { useWorkspace } from '../state/workspace';
 import { cn } from '../lib/cn';
+import { pathBasename } from '../lib/remote';
 
 interface Props {
   open: boolean;
@@ -158,7 +159,7 @@ export function SearchPalette({ open, onClose }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="search files by name…"
+            placeholder="Search files by name…"
             className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-subtle focus:outline-none"
             autoComplete="off"
             spellCheck={false}
@@ -171,13 +172,13 @@ export function SearchPalette({ open, onClose }: Props) {
 
         <div className="max-h-[480px] overflow-y-auto py-1">
           {!query.trim() && (
-            <div className="px-4 py-6 text-center font-display text-xs italic text-fg-subtle">
-              type to search files in {root ?? 'the workspace'}
+            <div className="px-4 py-6 text-center font-display text-xs text-fg-subtle">
+              Type a file name to search {root ? pathBasename(root) : 'the workspace'}
             </div>
           )}
           {query.trim() && !loading && visible.length === 0 && !creatable && (
-            <div className="px-4 py-6 text-center font-display text-xs italic text-fg-subtle">
-              no matches for “{query}”
+            <div className="px-4 py-6 text-center font-display text-xs text-fg-subtle">
+              No files match “{query}”
             </div>
           )}
           {visible.map((hit, idx) => (

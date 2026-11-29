@@ -46,13 +46,13 @@ export function AgentQueueButton({
           (e.currentTarget as HTMLElement).click();
         }}
         className={cn(
-          'flex h-[18px] shrink-0 items-center justify-center gap-0.5 rounded-full px-1 transition-colors hover:bg-white/15 hover:text-fg-base',
+          'flex h-[18px] shrink-0 items-center justify-center gap-0.5 rounded-full px-1 transition-colors hover:bg-bg-hover hover:text-fg-base',
           count > 0 ? (paused ? 'text-status-warn' : 'text-accent-bright') : 'text-fg-subtle',
           className,
         )}
       >
         <ListOrdered size={size} strokeWidth={2.2} />
-        {count > 0 && <span className="font-mono text-2xs tabular-nums">{count}</span>}
+        {count > 0 && <span className="font-display text-2xs tabular-nums">{count}</span>}
       </span>
       {anchor && <QueuePopover tab={tab} anchor={anchor} onClose={() => setAnchor(null)} />}
     </>
@@ -107,12 +107,12 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
       // Keys typed here belong to the popover, not the terminal behind it.
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center gap-1 border-b border-border-hairline px-2.5 py-1.5">
+      <div className="flex items-center gap-1 px-2.5 pt-2">
         <span className="min-w-0 flex-1 truncate font-display text-xs font-medium tracking-tight text-fg-base">
           Queue for {tab.title}
         </span>
         <PopButton
-          label={paused ? 'Resume — send when the agent next waits' : 'Pause'}
+          label={paused ? 'Resume: send when the agent next waits' : 'Pause'}
           onClick={() => setPaused(tab.id, !paused)}
           className={paused ? 'text-status-warn' : undefined}
         >
@@ -133,8 +133,8 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
         <ol className="max-h-56 overflow-y-auto py-1">
           {items.map((item, i) => (
             <li key={item.id} className="group/q flex items-start gap-1.5 px-2.5 py-1">
-              <span className="w-3 shrink-0 pt-px font-mono text-2xs tabular-nums text-fg-subtle">{i + 1}</span>
-              <span className="line-clamp-3 min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-2xs text-fg-base/90">
+              <span className="w-3 shrink-0 pt-px font-display text-2xs tabular-nums text-fg-subtle">{i + 1}</span>
+              <span className="line-clamp-3 min-w-0 flex-1 whitespace-pre-wrap break-words font-display text-xs text-fg-base">
                 {item.text}
               </span>
               <span className="flex shrink-0 items-center opacity-50 group-hover/q:opacity-100">
@@ -165,12 +165,12 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
             }
           }}
           rows={2}
-          placeholder="Follow-up prompt — Enter to queue, Shift+Enter for a new line"
+          placeholder="Next prompt. Enter to add, Shift+Enter for a new line"
           aria-label="Prompt to queue"
           className={cn(
-            'w-full resize-none rounded-md border border-border-hairline bg-bg-base/50 px-2 py-1.5',
-            'font-mono text-xs text-fg-base placeholder:text-fg-subtle/60',
-            'focus:border-accent/45 focus:outline-none focus:shadow-focus',
+            'w-full resize-none rounded-md bg-bg-base px-2 py-1.5',
+            'font-display text-xs text-fg-base placeholder:text-fg-subtle',
+            'focus:outline-none focus:ring-1 focus:ring-accent/50',
           )}
         />
       </div>
@@ -200,7 +200,7 @@ function PopButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'flex h-5 w-5 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:pointer-events-none disabled:opacity-30',
+        'flex h-5 w-5 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base disabled:pointer-events-none disabled:opacity-30',
         className,
       )}
     >

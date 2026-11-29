@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Copy, Eye, EyeOff } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff } from 'lucide-react';
 import { useSsh } from '../../state/ssh';
 import { cn } from '../../lib/cn';
+import { toastError } from '../../state/toast';
+import { Button, ErrorNote, Input } from '../ui';
 
 interface GenerateKeyDialogProps {
   onClose: () => void;
@@ -20,14 +22,15 @@ export function GenerateKeyDialog({ onClose }: GenerateKeyDialogProps) {
   const [passphrase, setPassphrase] = useState('');
   const [showPp, setShowPp] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
   const [done, setDone] = useState<{ public: string; fingerprint: string; name: string } | null>(
     null,
   );
   const [copied, setCopied] = useState(false);
 
-  const submit = async () => {
-    if (!name.trim()) return;
+  const submit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!name.trim() || busy) return;
     setBusy(true);
     setErr(null);
     try {
@@ -38,7 +41,7 @@ export function GenerateKeyDialog({ onClose }: GenerateKeyDialogProps) {
       });
       setDone({ public: k.public_openssh, fingerprint: k.fingerprint, name: k.name });
     } catch (caught) {
-      setErr(String(caught));
+      setErr(caught);
     } finally {
       setBusy(false);
     }
@@ -51,57 +54,43 @@ export function GenerateKeyDialog({ onClose }: GenerateKeyDialogProps) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      /* clipboard unavailable */
+      toastError("Couldn't copy. Select the key text and copy it by hand.");
     }
   };
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col bg-bg-panel backdrop-blur-md animate-fade-in">
-      <div className="border-b border-border-subtle px-4 py-2.5">
-        <div className="font-display text-sm text-fg-base">
-          {done ? 'Key generated' : 'Generate keypair'}
-        </div>
+    <div className="absolute inset-0 z-10 flex flex-col bg-bg-panel animate-fade-in">
+      <div className="px-4 pb-1 pt-3 font-display text-sm font-semibold text-fg-base">
+        {done ? 'Key created' : 'Create a key'}
       </div>
 
       {done ? (
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          <div className="rounded-squircle border border-status-ok/40 bg-status-ok/10 px-3 py-2">
-            <div className="font-mono text-2xs uppercase tracking-widest2 text-status-ok">
-              saved
-            </div>
-            <div className="mt-1 font-mono text-xs text-fg-base">~/.ssh/{done.name}</div>
-            <div className="mt-1 font-mono text-2xs text-fg-muted">{done.fingerprint}</div>
+          <div className="font-display text-sm text-fg-muted">
+            Saved as <span className="font-mono text-xs text-fg-base">~/.ssh/{done.name}</span>
           </div>
+          <div className="mt-1 break-all font-mono text-2xs text-fg-subtle">{done.fingerprint}</div>
 
-          <div className="mt-4">
-            <div className="mb-1 font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
-              Public key — paste this into the remote host's authorized_keys
-            </div>
-            <pre className="max-h-[160px] overflow-auto rounded-squircle border border-border-subtle bg-bg-subtle/60 px-3 py-2 font-mono text-2xs leading-snug text-fg-base">
-              {done.public}
-            </pre>
-            <button
-              type="button"
-              onClick={copyPub}
-              className={cn(
-                'mt-2 flex items-center gap-1.5 rounded-squircle border px-3 py-1 font-display text-xs transition',
-                copied
-                  ? 'border-status-ok/40 bg-status-ok/10 text-status-ok'
-                  : 'border-border-subtle text-fg-base hover:bg-bg-hover',
-              )}
-            >
-              <Copy className="h-3.5 w-3.5" />
-              {copied ? 'Copied' : 'Copy'}
-            </button>
+          <div className="mt-5 font-display text-sm font-medium text-fg-base">
+            Next, add it to the server
           </div>
+          <div className="mt-1 font-display text-xs leading-relaxed text-fg-muted">
+            Paste this public key as a new line in{' '}
+            <span className="font-mono">~/.ssh/authorized_keys</span> on the server. It's safe to
+            share; the private half never leaves this machine.
+          </div>
+          <pre className="mt-2 max-h-[160px] select-all overflow-auto whitespace-pre-wrap break-all rounded-md bg-bg-base px-3 py-2 font-mono text-2xs leading-snug text-fg-base">
+            {done.public}
+          </pre>
+          <Button size="sm" icon={copied ? Check : Copy} onClick={copyPub} className="mt-2">
+            {copied ? 'Copied' : 'Copy public key'}
+          </Button>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto px-4 py-3">
+        <form id="ssh-generate-form" onSubmit={submit} className="flex-1 overflow-y-auto px-4 py-3">
           <div className="mb-3">
-            <div className="mb-1 font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
-              Type
-            </div>
-            <div className="inline-flex items-center gap-px rounded-squircle border border-border-subtle bg-bg-subtle/60 p-px">
+            <div className="mb-1 font-display text-xs font-medium text-fg-muted">Type</div>
+            <div className="inline-flex items-center gap-px rounded-md bg-bg-base p-0.5">
               <TypeChip
                 active={algorithm === 'ed25519'}
                 onClick={() => {
@@ -109,7 +98,7 @@ export function GenerateKeyDialog({ onClose }: GenerateKeyDialogProps) {
                   setName(`id_ed25519_arc-${stamp()}`);
                 }}
               >
-                ed25519
+                Ed25519 (recommended)
               </TypeChip>
               <TypeChip
                 active={algorithm === 'rsa'}
@@ -118,92 +107,81 @@ export function GenerateKeyDialog({ onClose }: GenerateKeyDialogProps) {
                   setName(`id_rsa_arc-${stamp()}`);
                 }}
               >
-                rsa
+                RSA
               </TypeChip>
             </div>
+            {algorithm === 'rsa' && (
+              <div className="mt-1 font-display text-xs text-fg-subtle">
+                Only for older servers that don't accept Ed25519.
+              </div>
+            )}
           </div>
 
           <div className="mb-3">
-            <div className="mb-1 font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
-              Name
-            </div>
-            <input
+            <div className="mb-1 font-display text-xs font-medium text-fg-muted">File name</div>
+            <Input
+              mono
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-squircle border border-border-subtle bg-bg-subtle px-2 py-1.5 font-mono text-sm text-fg-base focus:border-accent focus:outline-none"
+              className="w-full"
             />
-            <div className="mt-1 font-mono text-2xs text-fg-subtle">
-              writes ~/.ssh/{name} and {name}.pub
+            <div className="mt-1 font-display text-xs text-fg-subtle">
+              Saved as <span className="font-mono">~/.ssh/{name}</span> and{' '}
+              <span className="font-mono">{name}.pub</span>
             </div>
           </div>
 
           <div className="mb-3">
-            <div className="mb-1 flex items-center justify-between font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
-              <span>Passphrase</span>
-              <span className="text-fg-subtle">optional</span>
+            <div className="mb-1 font-display text-xs font-medium text-fg-muted">
+              Passphrase (optional)
             </div>
-            <div className="flex items-center gap-1 rounded-squircle border border-border-subtle bg-bg-subtle px-2 py-1.5 focus-within:border-accent">
-              <input
+            <div className="relative">
+              <Input
                 type={showPp ? 'text' : 'password'}
                 value={passphrase}
                 onChange={(e) => setPassphrase(e.target.value)}
-                placeholder="leave blank for no passphrase"
-                className="flex-1 bg-transparent font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
+                placeholder="Leave blank for none"
+                autoComplete="new-password"
+                className="w-full pr-8"
               />
               <button
                 type="button"
                 onClick={() => setShowPp((v) => !v)}
-                className="text-fg-muted hover:text-fg-base"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg-base"
                 aria-label={showPp ? 'Hide passphrase' : 'Show passphrase'}
+                title={showPp ? 'Hide passphrase' : 'Show passphrase'}
               >
                 {showPp ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               </button>
             </div>
-            <div className="mt-1 font-mono text-2xs text-fg-subtle">
-              stored in the OS keyring (dev.arc.terminal.ssh)
+            <div className="mt-1 font-display text-xs text-fg-subtle">
+              Arc keeps it in your system keychain, so you won't be asked for it again.
             </div>
           </div>
 
-          {err && (
-            <div className="rounded border border-status-err/40 bg-status-err/10 px-2 py-1.5 font-mono text-xs text-status-err">
-              {err}
-            </div>
-          )}
-        </div>
+          {err != null && <ErrorNote error={err} />}
+        </form>
       )}
 
-      <div className="flex items-center justify-end gap-2 border-t border-border-subtle bg-bg-chrome/30 px-3 py-2.5">
+      <div className="flex items-center justify-end gap-2 px-3 py-2.5">
         {done ? (
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-squircle bg-accent/90 px-3 py-1.5 font-display text-xs text-bg-base transition hover:bg-accent"
-          >
+          <Button variant="primary" onClick={onClose}>
             Done
-          </button>
+          </Button>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-squircle px-3 py-1.5 font-display text-xs text-fg-muted transition hover:bg-bg-hover hover:text-fg-base"
-            >
+            <Button variant="ghost" onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="button"
-              onClick={submit}
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="ssh-generate-form"
               disabled={busy || !name.trim()}
-              className={cn(
-                'rounded-squircle px-3 py-1.5 font-display text-xs transition',
-                !busy && name.trim()
-                  ? 'bg-accent/90 text-bg-base hover:bg-accent'
-                  : 'cursor-not-allowed border border-border-subtle text-fg-subtle',
-              )}
             >
-              {busy ? 'Generating…' : 'Generate'}
-            </button>
+              {busy ? 'Creating…' : 'Create key'}
+            </Button>
           </>
         )}
       </div>
@@ -224,9 +202,10 @@ function TypeChip({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        'rounded-[8px] px-2.5 py-1 font-mono text-xs uppercase tracking-widest2 transition',
-        active ? 'bg-accent/90 text-bg-base' : 'text-fg-muted hover:text-fg-base',
+        'rounded-[5px] px-2.5 py-1 font-display text-xs transition',
+        active ? 'bg-bg-hover text-fg-base' : 'text-fg-muted hover:text-fg-base',
       )}
     >
       {children}

@@ -32,7 +32,7 @@ import { useWingman } from '../state/wingman';
 import { useWorkspace } from '../state/workspace';
 import { PanelTitle } from './PanelTitle';
 
-/** "This app session" for history: rows that finished before ARC started are
+/** "This app session" for history: rows that finished before Arc started are
  *  left to each agent's own history list. */
 const APP_STARTED = Date.now();
 
@@ -95,19 +95,18 @@ export function SessionsPanel() {
         <button
           type="button"
           onClick={() => void loadRaces()}
-          title="Refresh worktree runs"
-          aria-label="Refresh worktree runs"
-          className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+          title="Check for new agent runs"
+          aria-label="Refresh sessions"
+          className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
           <RefreshCw size={12} strokeWidth={2} />
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
-        <ScheduledSection />
         {empty ? (
-          <p className="px-3 py-6 text-center font-display text-2xs leading-relaxed text-fg-subtle">
-            No agents yet. Start one from the Agents view or the agent launcher; it shows up here
-            wherever it runs.
+          <p className="px-3 py-6 text-center font-display text-xs leading-relaxed text-fg-subtle">
+            No agents running. Start one from the Agents view, or choose New &rarr; Agents in the
+            title bar. Whatever you start shows up here.
           </p>
         ) : (
           GROUPS.map((g) =>
@@ -127,6 +126,9 @@ export function SessionsPanel() {
             ),
           )
         )}
+        {/* Rarely needed, so it sits below the live list and stays a single
+            line until there is something scheduled. */}
+        <ScheduledSection />
       </div>
     </div>
   );
@@ -232,14 +234,14 @@ function SessionItem({ row }: { row: SessionRow }) {
         type="button"
         onClick={a.open}
         title={row.detail ?? row.title}
-        className="flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 pr-20 text-left transition-colors hover:bg-surface-2"
+        className="flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 pr-20 text-left transition-colors hover:bg-bg-hover"
       >
         <span className="flex min-w-0 items-baseline gap-1.5 font-display text-xs">
           <span className="shrink-0 text-fg-muted">{row.agent}</span>
           <span className="min-w-0 truncate text-fg-base">{row.title}</span>
         </span>
-        <span className="flex min-w-0 items-baseline gap-1.5 font-mono text-2xs text-fg-subtle">
-          {row.where && <span className="min-w-0 truncate">{row.where}</span>}
+        <span className="flex min-w-0 items-baseline gap-1.5 font-display text-2xs text-fg-subtle">
+          {row.where && <span className="min-w-0 truncate font-mono">{row.where}</span>}
           {row.at > 0 && <span className="shrink-0">{ago(row.at)}</span>}
           {row.costUsd !== undefined && (
             <span className="shrink-0 tabular-nums">${row.costUsd.toFixed(2)}</span>
@@ -256,7 +258,7 @@ function SessionItem({ row }: { row: SessionRow }) {
           </span>
         )}
         {row.detail && row.status !== 'done' && (
-          <span className="truncate font-display text-2xs text-status-warn/90">{row.detail}</span>
+          <span className="truncate font-display text-2xs text-status-warn">{row.detail}</span>
         )}
       </button>
 
@@ -273,7 +275,7 @@ function SessionItem({ row }: { row: SessionRow }) {
       </div>
 
       {asking && a.followUp && (
-        <div className="mx-2 mb-1.5 flex items-end gap-1 rounded-md bg-surface-1 px-1.5 py-1 ring-1 ring-edge-1 focus-within:ring-accent/40">
+        <div className="mx-2 mb-1.5 flex items-end gap-1 rounded-md bg-bg-base px-1.5 py-1 focus-within:ring-1 focus-within:ring-accent/50">
           <textarea
             autoFocus
             rows={1}
@@ -296,7 +298,7 @@ function SessionItem({ row }: { row: SessionRow }) {
             onClick={send}
             disabled={!text.trim()}
             aria-label="Send follow-up"
-            className="mb-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-accent-soft text-fg-base ring-1 ring-accent/45 disabled:opacity-40"
+            className="mb-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-accent text-[#0d1a26] disabled:opacity-40"
           >
             <ArrowUp size={11} strokeWidth={2.3} />
           </button>
@@ -324,7 +326,7 @@ function RowAction({
       title={label}
       aria-label={label}
       className={cn(
-        'flex h-6 w-6 items-center justify-center rounded bg-bg-panel text-fg-subtle ring-1 ring-edge-1 transition-colors hover:text-fg-base',
+        'flex h-6 w-6 items-center justify-center rounded bg-bg-panel text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base',
         danger && 'hover:text-status-err',
       )}
     >

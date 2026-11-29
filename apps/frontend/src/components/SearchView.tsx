@@ -171,13 +171,13 @@ export function SearchView() {
   const applyReplace = async () => {
     const q = query.trim();
     if (!root || !q || targetFiles.length === 0) return;
-    // Bulk rewrite with no undo inside ARC — the confirm names the exact
+    // Bulk rewrite with no undo inside Arc — the confirm names the exact
     // blast radius, and the toast points at the only real undo there is.
     const ok = await askConfirm({
       title: `Replace ${rows.length} occurrence${rows.length === 1 ? '' : 's'}?`,
       body: `“${q}” becomes “${replacement}” across ${targetFiles.length} file${
         targetFiles.length === 1 ? '' : 's'
-      }. This writes to disk and cannot be undone from ARC — review it with git afterwards.`,
+      }. This writes to disk and cannot be undone from Arc — review it with git afterwards.`,
       confirmLabel: 'replace all',
       destructive: true,
     });
@@ -321,11 +321,11 @@ export function SearchView() {
 
       {/* Result count */}
       {q && (
-        <div className="shrink-0 border-b border-border-hairline px-3 py-1.5 font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
+        <div className="shrink-0 border-b border-border-hairline px-3 py-1.5 font-display text-2xs text-fg-subtle">
           {loading
-            ? 'searching…'
+            ? 'Searching…'
             : rows.length === 0
-              ? 'no results'
+              ? 'No results'
               : `${rows.length} result${rows.length === 1 ? '' : 's'} · ${groups.length} file${groups.length === 1 ? '' : 's'}`}
         </div>
       )}
@@ -379,7 +379,7 @@ export function SearchView() {
                   {dir && (
                     <span className="truncate font-display text-2xs text-fg-subtle/85">{dir}</span>
                   )}
-                  <span className="ml-auto shrink-0 rounded-full bg-surface-1 px-1.5 font-mono text-2xs tabular-nums text-fg-muted">
+                  <span className="ml-auto shrink-0 rounded-full bg-surface-1 px-1.5 font-display text-2xs tabular-nums text-fg-muted">
                     {hits.length}
                   </span>
                 </button>

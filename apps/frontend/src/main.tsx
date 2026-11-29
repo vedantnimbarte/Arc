@@ -113,13 +113,13 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
             justifyContent: 'center',
             textAlign: 'center',
             padding: 24,
-            fontFamily: 'system-ui, sans-serif',
-            color: '#e5e7eb',
-            background: '#101014',
+            fontFamily: "'Inter Variable', Inter, system-ui, sans-serif",
+            color: 'rgb(var(--fg-base, 232 234 237))',
+            background: 'rgb(var(--bg-chrome, 19 21 24))',
           }}
         >
           <div style={{ maxWidth: 420 }}>
-            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>ARC hit an error</div>
+            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>Arc hit an error</div>
             <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 16, wordBreak: 'break-word' }}>
               {this.state.error.message || 'unknown error'}
             </div>
@@ -127,16 +127,16 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
               type="button"
               onClick={() => window.location.reload()}
               style={{
-                border: '1px solid #3a3a44',
+                border: '1px solid var(--border-strong, rgba(255, 255, 255, 0.12))',
                 borderRadius: 6,
                 padding: '6px 14px',
                 fontSize: 12,
-                color: '#e5e7eb',
+                color: 'rgb(var(--fg-base, 232 234 237))',
                 background: 'transparent',
                 cursor: 'pointer',
               }}
             >
-              reload
+              Reload
             </button>
           </div>
         </div>

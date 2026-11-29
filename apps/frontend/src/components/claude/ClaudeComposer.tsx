@@ -17,7 +17,8 @@ import { askText } from '../../state/confirm';
 import { useSettings } from '../../state/settings';
 import { Select, type SelectOption } from '../Select';
 import { MODE_OPTIONS, RISKY_MODES } from './ClaudeSettings';
-import { relativeTo } from './ClaudePanel';
+import { Button } from '../ui';
+import { modelLabel, relativeTo } from './toolRows';
 import { SlashHints, completeSlash } from './SlashHints';
 
 type WindowStore = UseBoundStore<StoreApi<ClaudeWindowSession>>;
@@ -26,7 +27,7 @@ const CUSTOM = '__custom';
 
 /** Aliases resolve to the newest model of each family, so they never go stale. */
 const MODEL_OPTIONS: SelectOption<string>[] = [
-  { value: '', label: 'Default', hint: 'Whatever the CLI is configured to use' },
+  { value: '', label: 'Default', hint: 'Whatever Claude Code is set to use' },
   { value: 'fable', label: 'Fable' },
   { value: 'opus', label: 'Opus' },
   { value: 'sonnet', label: 'Sonnet' },
@@ -84,9 +85,13 @@ export function ClaudeComposer({
   store,
   agent,
   pickers,
+  seed,
 }: {
   store: WindowStore;
   agent?: string;
+  /** Text to put in the composer, e.g. an example prompt the user picked. A
+   *  new object each time, so picking the same one twice still fills it. */
+  seed?: { text: string };
   /** An ACP agent's own settings, shown where Claude's pickers sit. */
   pickers?: ReactNode;
 }) {
@@ -113,6 +118,14 @@ export function ClaudeComposer({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const risky = !agent && RISKY_MODES.includes(mode);
+
+  useEffect(() => {
+    if (!seed) return;
+    setText(seed.text);
+    const el = inputRef.current;
+    el?.focus();
+    el?.setSelectionRange(seed.text.length, seed.text.length);
+  }, [seed]);
   const canSend = !streaming && (text.trim().length > 0 || atts.length > 0);
 
   // File typeahead for `@`, debounced like the file search palette.
@@ -186,7 +199,7 @@ export function ClaudeComposer({
     }
     const id = await askText(
       'Use a specific model',
-      { label: 'Full model id', value: model, placeholder: 'claude-opus-5-5' },
+      { label: 'Model name, as Claude Code knows it', value: model, placeholder: 'claude-opus-5-5' },
       'Use',
     );
     if (id !== null) store.setState({ model: id.trim() });
@@ -195,8 +208,10 @@ export function ClaudeComposer({
   const modelOptions: SelectOption<string>[] = [
     ...MODEL_OPTIONS,
     // A stored id that isn't an alias shows as itself, so the chip never lies.
-    ...(model && !MODEL_OPTIONS.some((o) => o.value === model) ? [{ value: model, label: model }] : []),
-    { value: CUSTOM, label: 'Custom…', hint: 'Type a full model id' },
+    ...(model && !MODEL_OPTIONS.some((o) => o.value === model)
+      ? [{ value: model, label: modelLabel(model), hint: model }]
+      : []),
+    { value: CUSTOM, label: 'Other…', hint: 'Pick an exact model version' },
   ];
 
   if (pending) {
@@ -222,7 +237,7 @@ export function ClaudeComposer({
               <p className="mt-0.5 font-display text-sm text-fg-muted">{pending.description}</p>
             )}
             {pending.summary && (
-              <pre className="selectable mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md bg-scrim-1 px-3 py-2 font-mono text-xs leading-relaxed text-fg-base ring-1 ring-edge-1">
+              <pre className="selectable mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md bg-bg-base px-3 py-2 font-mono text-xs leading-relaxed text-fg-base">
                 {pending.summary}
               </pre>
             )}
@@ -230,24 +245,18 @@ export function ClaudeComposer({
         </div>
         <div className="mt-3 flex items-center justify-end gap-2">
           <span className="mr-auto font-display text-2xs text-fg-subtle">Esc to deny</span>
-          <button
-            type="button"
-            onClick={() => void store.getState().respond(false)}
-            className="flex h-8 items-center gap-1.5 rounded-md px-3 font-display text-sm text-fg-muted ring-1 ring-edge-2 transition-colors hover:text-status-err hover:ring-status-err/50"
-          >
-            <X size={13} strokeWidth={2.2} />
+          <Button variant="ghost" icon={X} onClick={() => void store.getState().respond(false)}>
             Deny
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
+            icon={Check}
             // Enter answers: nothing else on screen can take a key right now.
             autoFocus
             onClick={() => void store.getState().respond(true)}
-            className="flex h-8 items-center gap-1.5 rounded-md bg-accent-soft px-3 font-display text-sm text-fg-base ring-1 ring-accent/45 transition-transform active:scale-95"
           >
-            <Check size={13} strokeWidth={2.2} />
             Allow
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -276,7 +285,7 @@ export function ClaudeComposer({
       }}
       className={cn(
         'relative rounded-window bg-bg-panel shadow-panel ring-1 transition-shadow',
-        dragging ? 'ring-accent/60' : risky ? 'ring-status-warn/40' : 'ring-edge-2',
+        dragging ? 'ring-accent/60' : risky ? 'ring-status-warn/40' : 'ring-transparent focus-within:ring-accent/40',
       )}
     >
       {!mention && <SlashHints text={text} onPick={setText} className="left-3 right-3" />}
@@ -449,7 +458,7 @@ export function ClaudeComposer({
             title="Send (Enter)"
             className={cn(
               'flex h-8 w-8 items-center justify-center rounded-lg transition-all active:scale-95',
-              canSend ? 'bg-accent-soft text-fg-base ring-1 ring-accent/45' : 'bg-surface-1 text-fg-subtle',
+              canSend ? 'surface-silver' : 'bg-surface-1 text-fg-subtle',
             )}
           >
             <ArrowUp size={15} strokeWidth={2.3} />

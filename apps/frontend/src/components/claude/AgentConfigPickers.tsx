@@ -7,7 +7,7 @@ import type { ClaudeSession } from '../../state/claudeCode';
 /**
  * One picker per setting an ACP agent offers (model, mode, effort, …), built
  * from what the agent itself reports, so any agent's options work without
- * ARC knowing them.
+ * Arc knowing them.
  *
  * Before a conversation exists, shows the options the agent offered last time,
  * set to the user's remembered choices — which the next conversation starts
