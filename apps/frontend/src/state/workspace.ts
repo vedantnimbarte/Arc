@@ -485,7 +485,9 @@ const DEBOUNCE_MS = 250;
 
 /** A single default tab — used when neither SQLite nor localStorage has any. */
 const DEFAULT_WORKSPACE_ID = 'ws-1';
-const DEFAULT_WORKSPACE: WorkspaceMeta = { id: DEFAULT_WORKSPACE_ID, name: 'Workspace 1' };
+// A fresh install starts in Tabs. Saved workspaces with no mode still read as
+// tiling (see `layoutModeOf`), so existing users keep the layout they had.
+const DEFAULT_WORKSPACE: WorkspaceMeta = { id: DEFAULT_WORKSPACE_ID, name: 'Workspace 1', mode: 'standard' };
 const DEFAULT_TAB: Tab = {
   id: 'term-1',
   title: 'shell',

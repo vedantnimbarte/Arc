@@ -75,7 +75,7 @@ export function FilterBar({
       <div className="flex flex-wrap items-center gap-1.5">
         {selectedAuthors.length === 0 ? (
           <span className="inline-flex items-center gap-1.5 font-display text-2xs text-fg-muted">
-            <span className="h-1 w-1 rounded-full bg-fg-subtle/50" />
+            <span className="h-1 w-1 rounded-full bg-fg-subtle" />
             All authors
           </span>
         ) : (

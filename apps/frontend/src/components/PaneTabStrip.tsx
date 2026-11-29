@@ -313,7 +313,7 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
               'arc-tab-strip h-11 shrink-0 border-b px-2',
               isFocused
                 ? 'border-border-hairline bg-bg-chrome'
-                : 'border-border-hairline/60 bg-transparent',
+                : 'border-edge-1 bg-transparent',
             ),
       )}
     >

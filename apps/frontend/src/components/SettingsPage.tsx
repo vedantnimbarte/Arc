@@ -581,7 +581,7 @@ function StartupPane({
 
       <Group
         title="Default workspace layout"
-        hint="How panes are arranged in workspaces you create from now on. Switch an open workspace from the command palette."
+        hint="How panes are arranged in workspaces you create from now on. Switch an open workspace from the workspace menu at the top left."
       >
         <div className="grid grid-cols-3 gap-3">
           {LAYOUT_MODES.map((m) => (

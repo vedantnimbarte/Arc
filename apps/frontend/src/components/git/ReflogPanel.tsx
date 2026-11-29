@@ -146,7 +146,7 @@ export function ReflogPanel({ inline = false }: { inline?: boolean }) {
             {entries.map((e) => (
               <div
                 key={e.selector}
-                className="group flex items-center gap-2 border-b border-border-hairline/60 px-3 py-1.5 last:border-b-0 hover:bg-surface-1"
+                className="group flex items-center gap-2 border-b border-edge-1 px-3 py-1.5 last:border-b-0 hover:bg-surface-1"
               >
                 <span className="w-16 shrink-0 truncate font-mono text-2xs text-fg-muted" title={e.selector}>
                   {e.selector.replace('HEAD@', '@')}

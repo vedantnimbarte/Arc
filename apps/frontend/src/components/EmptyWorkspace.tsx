@@ -156,7 +156,7 @@ export function EmptyWorkspace({ onOpenCommandPalette }: Props) {
   ];
 
   return (
-    <div className="flex h-full w-full justify-center overflow-y-auto px-8 py-[12vh]">
+    <div className="flex h-full w-full justify-center overflow-y-auto px-8 py-[12vh] [[role=dialog]_&]:py-10">
       <div className="w-full max-w-xl animate-view-in">
         {active && (
           <button

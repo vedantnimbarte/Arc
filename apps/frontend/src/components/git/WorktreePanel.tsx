@@ -221,8 +221,8 @@ function WorktreeRow({
   return (
     <div
       className={cn(
-        'border-b border-border-hairline/60 px-4 py-2 last:border-b-0',
-        isCurrent && 'bg-accent-soft/40',
+        'border-b border-edge-1 px-4 py-2 last:border-b-0',
+        isCurrent && 'bg-accent-soft',
       )}
     >
       <div className="flex items-start gap-2.5">

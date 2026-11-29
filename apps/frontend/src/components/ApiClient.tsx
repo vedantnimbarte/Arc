@@ -2675,7 +2675,7 @@ function EnvRow({
             'h-2 w-2 shrink-0 rounded-full border transition-colors',
             env.is_active
               ? 'border-status-ok bg-status-ok'
-              : 'border-fg-subtle/40 hover:border-fg-subtle',
+              : 'border-edge-2 hover:border-fg-subtle',
           )}
           aria-label={`Use ${env.name}`}
           title={env.is_active ? 'Active (click to deactivate)' : 'Activate'}

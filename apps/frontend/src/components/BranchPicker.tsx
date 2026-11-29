@@ -318,12 +318,12 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
 function SectionLabel({ label, count }: { label: string; count?: number }) {
   return (
     <div className="flex items-center gap-1.5 px-3.5 pb-1 pt-2 font-display text-2xs text-fg-muted">
-      <span className="h-px flex-1 bg-border-hairline/60" />
+      <span className="h-px flex-1 bg-edge-1" />
       <span>{label}</span>
       {count !== undefined && (
         <span className="tabular-nums text-fg-muted">· {count}</span>
       )}
-      <span className="h-px w-3 bg-border-hairline/60" />
+      <span className="h-px w-3 bg-edge-1" />
     </div>
   );
 }

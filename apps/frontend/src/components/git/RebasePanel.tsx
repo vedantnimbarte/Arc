@@ -340,7 +340,7 @@ function RebaseRow({
 }) {
   const dropped = action === 'drop';
   return (
-    <div className="border-b border-border-hairline/60 last:border-b-0">
+    <div className="border-b border-edge-1 last:border-b-0">
     <div
       className={cn(
         'flex items-center gap-2 px-4 py-1.5',

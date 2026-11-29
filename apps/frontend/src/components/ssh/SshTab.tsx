@@ -1,3 +1,4 @@
+import { registerTerminal } from '../../lib/terminalRegistry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
@@ -99,6 +100,13 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
     term.loadAddon(new WebLinksAddon());
     while (container.firstChild) container.removeChild(container.firstChild);
     term.open(container);
+    // Lets the app-wide right-click menu copy from and paste into this shell.
+    const unregister = registerTerminal(sessionKey, {
+      paste: (text) => term.paste(text),
+      selection: () => term.getSelection(),
+      focus: () => term.focus(),
+      text: () => '',
+    });
 
     const safeFit = () => {
       try {
@@ -185,6 +193,7 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
 
     return () => {
       disposed = true;
+      unregister();
       ro.disconnect();
       hostEl?.removeEventListener('arc:host-shown', onHostShown);
       unsubAppearance();
