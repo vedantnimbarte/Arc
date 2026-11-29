@@ -241,11 +241,11 @@ export function DbAnalytics({ connId, backend, safety, onOpenSql }: Props) {
                   onChange={(e) => setIntervalMs(Number(e.target.value))}
                   title="Refresh interval"
                   aria-label="Refresh interval"
-                  className="h-6 rounded bg-surface-1 px-1.5 font-mono text-2xs text-fg-base ring-1 ring-inset ring-edge-2 focus:outline-none focus:ring-accent/60"
+                  className="h-6 rounded bg-surface-1 px-1.5 font-display text-2xs text-fg-base ring-1 ring-inset ring-edge-2 focus:outline-none focus:ring-accent/60"
                 >
                   {INTERVALS.map((ms) => (
                     <option key={ms} value={ms}>
-                      every {ms / 1000}s
+                      Every {ms / 1000}s
                     </option>
                   ))}
                 </select>
@@ -476,7 +476,7 @@ function LiveChart({ spec, samples }: { spec: ChartSpec; samples: Sample[] }) {
           )}
         </svg>
         {hover !== null && (
-          <span className="pointer-events-none absolute bottom-1 right-0 font-mono text-[10px] text-fg-subtle">
+          <span className="pointer-events-none absolute bottom-1 right-0 font-display text-[10px] text-fg-subtle">
             {Math.round((Date.now() - samples[hover]!.t) / 1000)}s ago
           </span>
         )}

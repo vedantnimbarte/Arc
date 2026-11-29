@@ -88,8 +88,8 @@ function SplashColumn({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border-hairline bg-bg-chrome/40 p-3 backdrop-blur-md">
-      <div className="mb-2 flex items-center gap-1.5 px-1 font-display text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+    <div className="rounded-xl border border-border-hairline bg-bg-chrome p-3">
+      <div className="mb-2 flex items-center gap-1.5 px-1 font-display text-2xs font-semibold text-fg-subtle">
         <Icon size={11} strokeWidth={2.2} />
         {title}
       </div>
@@ -129,7 +129,7 @@ function SplashRow({
         <span
           className={cn(
             'h-1.5 w-1.5 shrink-0 rounded-full',
-            ok === 0 ? 'bg-emerald-400/70' : 'bg-red-400/70',
+            ok === 0 ? 'bg-status-ok/70' : 'bg-status-err/70',
           )}
           aria-hidden
         />

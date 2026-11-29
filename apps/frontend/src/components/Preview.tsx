@@ -22,7 +22,7 @@ interface Props {
 
 /**
  * Embedded SPA preview pane. Renders a URL bar over an iframe so the user can
- * view a local dev server (Vite/Next/Svelte/Astro/etc.) without leaving ARC.
+ * view a local dev server (Vite/Next/Svelte/Astro/etc.) without leaving Arc.
  *
  * State design:
  * - `inputUrl` is the controlled <input>; updates per keystroke without

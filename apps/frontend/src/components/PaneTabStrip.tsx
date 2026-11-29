@@ -203,9 +203,9 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
                 ? 'text-fg-base'
                 : isActive
                   ? isFocused
-                    ? 'bg-white/[0.11] text-fg-base shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_1px_3px_0_rgba(0,0,0,0.30)]'
-                    : 'bg-white/[0.05] text-fg-base/90'
-                  : 'text-fg-muted hover:bg-white/[0.05] hover:text-fg-base/90',
+                    ? 'bg-surface-3 text-fg-base shadow-control'
+                    : 'bg-surface-2 text-fg-base/90'
+                  : 'text-fg-muted hover:bg-surface-2 hover:text-fg-base/90',
             )}
           >
             <Icon
@@ -244,7 +244,7 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
               }}
               className={cn(
                 '-mr-1.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-fg-subtle',
-                'transition-all duration-150 hover:bg-white/15 hover:text-fg-base focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60',
+                'transition-all duration-150 hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60',
                 isActive || moveFor?.tabId === tabId ? 'opacity-100' : 'opacity-0 group-hover/tab:opacity-100',
               )}
             >
@@ -263,7 +263,7 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
               }}
               className={cn(
                 'relative -mr-1 ml-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full',
-                'transition-all duration-150 hover:bg-white/15 hover:text-fg-base',
+                'transition-all duration-150 hover:bg-surface-3 hover:text-fg-base',
                 dirty
                   ? 'text-accent hover:text-fg-base'
                   : 'text-fg-subtle opacity-0 group-hover/tab:opacity-100',
@@ -299,7 +299,7 @@ export function PaneTabStrip({ paneId, variant = 'leaf' }: Props) {
           : cn(
               'arc-tab-strip h-11 shrink-0 border-b px-2',
               isFocused
-                ? 'border-border-hairline bg-bg-chrome/30'
+                ? 'border-border-hairline bg-bg-chrome'
                 : 'border-border-hairline/60 bg-transparent',
             ),
       )}
@@ -425,7 +425,7 @@ function PaneControl({
         onClick={onClick}
         className={cn(
           'flex h-[26px] w-[26px] items-center justify-center rounded-md',
-          'text-fg-subtle transition-colors duration-150 hover:bg-white/[0.07] hover:text-fg-base',
+          'text-fg-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-fg-base',
           'focus:outline-none focus:shadow-focus',
         )}
       >
@@ -597,7 +597,7 @@ function RenameInput({
         }
       }}
       className={cn(
-        'h-[34px] w-[180px] rounded-lg border border-accent/45 bg-bg-base/80 px-3',
+        'h-[34px] w-[180px] rounded-lg border border-accent/45 bg-bg-base px-3',
         'font-display text-[13px] font-medium tracking-tight text-fg-base',
         'focus:outline-none focus:shadow-focus',
       )}

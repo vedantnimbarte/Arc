@@ -81,7 +81,7 @@ export function CommandBlocks({ open, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2"
       onClick={onClose}
     >
       <div
@@ -125,7 +125,7 @@ export function CommandBlocks({ open, onClose }: Props) {
               <div
                 key={row.id}
                 className={cn(
-                  'mb-1.5 overflow-hidden rounded-lg border bg-bg-base/40',
+                  'mb-1.5 overflow-hidden rounded-lg border bg-bg-base',
                   failed ? 'border-status-err/30' : 'border-border-subtle',
                 )}
               >
@@ -149,7 +149,7 @@ export function CommandBlocks({ open, onClose }: Props) {
                       {row.command}
                     </span>
                   </button>
-                  <span className="shrink-0 font-mono text-2xs text-fg-subtle">
+                  <span className="shrink-0 font-display text-2xs text-fg-subtle">
                     {formatAge(row.started_at)}
                   </span>
                   <button

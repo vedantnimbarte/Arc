@@ -1339,7 +1339,7 @@ function RequestBuilder({
             >
               {BUILDER_TAB_LABEL[t]}
               {count > 0 && (
-                <span className="rounded-sm bg-surface-2 px-1 font-mono text-2xs text-fg-base/80">
+                <span className="rounded-sm bg-surface-2 px-1 font-display text-2xs text-fg-base/80">
                   {count}
                 </span>
               )}

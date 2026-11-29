@@ -236,7 +236,7 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
           {/* Pinned current branch (when it survives the filter). */}
           {current && flat.includes(current) && (
             <>
-              <SectionLabel label="current" />
+              <SectionLabel label="Current" />
               <BranchRow
                 branch={current}
                 isSelected={indexOf(current) === selected}
@@ -249,7 +249,7 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
 
           {locals.length > 0 && (
             <>
-              <SectionLabel label="local" count={locals.length} />
+              <SectionLabel label="Local" count={locals.length} />
               {locals.map((b) => (
                 <BranchRow
                   key={b.name}
@@ -265,7 +265,7 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
 
           {remotes.length > 0 && (
             <>
-              <SectionLabel label="remote" count={remotes.length} />
+              <SectionLabel label="Remote" count={remotes.length} />
               {remotes.map((b) => (
                 <BranchRow
                   key={b.name}
@@ -301,7 +301,7 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
 
 function SectionLabel({ label, count }: { label: string; count?: number }) {
   return (
-    <div className="flex items-center gap-1.5 px-3.5 pb-1 pt-2 font-display text-2xs uppercase tracking-widest2 text-fg-subtle/80">
+    <div className="flex items-center gap-1.5 px-3.5 pb-1 pt-2 font-display text-2xs text-fg-subtle/80">
       <span className="h-px flex-1 bg-border-hairline/60" />
       <span>{label}</span>
       {count !== undefined && (
@@ -345,15 +345,15 @@ function BranchRow({ branch, isSelected, switching, onHover, onPick }: RowProps)
         className={cn(
           'relative inline-flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full',
           branch.current
-            ? 'bg-accent-soft text-fg-base shadow-[inset_0_0_0_1px_rgba(220,224,232,0.22)]'
+            ? 'bg-accent-soft text-fg-base shadow-[inset_0_0_0_1px_theme(colors.edge.2)]'
             : 'text-fg-subtle',
         )}
       >
         <Icon size={11} strokeWidth={2.1} />
         {branch.current && (
           <span
-            className="absolute -right-[1px] -top-[1px] h-[6px] w-[6px] rounded-full bg-accent-bright shadow-[0_0_8px_rgba(220,224,232,0.7)]"
-            aria-label="current"
+            className="absolute -right-[1px] -top-[1px] h-[6px] w-[6px] rounded-full bg-accent-bright shadow-glow-sm"
+            aria-label="Current"
           />
         )}
       </span>
@@ -375,9 +375,9 @@ function BranchRow({ branch, isSelected, switching, onHover, onPick }: RowProps)
             {localName}
           </span>
           {branch.current && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-[1px] font-display text-2xs uppercase tracking-widest2 text-fg-muted">
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-[1px] font-display text-2xs text-fg-muted">
               <Check size={8} strokeWidth={2.5} />
-              on
+              Current
             </span>
           )}
           {branch.upstream && !branch.remote && !branch.current && (

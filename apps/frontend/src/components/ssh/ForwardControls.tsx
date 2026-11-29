@@ -13,6 +13,7 @@ import {
   type SshId,
 } from '../../lib/tauri';
 import { cn } from '../../lib/cn';
+import { friendlyError } from '../../lib/friendlyError';
 import { askConfirm } from '../../state/confirm';
 import { useSsh } from '../../state/ssh';
 import { Select } from '../Select';
@@ -36,7 +37,7 @@ export function ForwardInput({ onAdd }: { onAdd: (spec: SshForwardSpec) => Promi
       setText('');
       setErr(null);
     } catch (caught) {
-      setErr(String(caught));
+      setErr(friendlyError(caught).message);
     }
   };
 
@@ -70,18 +71,19 @@ export function ForwardInput({ onAdd }: { onAdd: (spec: SshForwardSpec) => Promi
           }}
           placeholder={kind === 'dynamic' ? '1080' : '8080:localhost:80'}
           aria-label="Forward"
-          className="w-full min-w-0 rounded-squircle border border-border-subtle bg-bg-subtle px-2 py-1.5 font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent focus:outline-none"
+          className="h-8 w-full min-w-0 rounded-md bg-bg-base px-2.5 font-mono text-xs text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle focus:outline-none focus:ring-accent/50"
         />
         <button
           type="button"
           onClick={() => void add()}
           title="Add forward"
-          className="rounded-squircle border border-border-subtle px-2 text-fg-muted transition hover:bg-bg-hover hover:text-fg-base"
+          aria-label="Add forward"
+          className="rounded-md bg-bg-base px-2 text-fg-muted transition hover:bg-bg-hover hover:text-fg-base"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
       </div>
-      {err && <div className="mt-1 font-mono text-2xs text-status-err">{err}</div>}
+      {err && <div className="mt-1 font-display text-xs text-status-err">{err}</div>}
     </div>
   );
 }
@@ -115,7 +117,7 @@ export function ForwardRow({
               ? 'bg-status-ok'
               : info.state === 'failed'
                 ? 'bg-status-err'
-                : 'border border-border-strong bg-transparent',
+                : 'bg-surface-3',
           )}
         />
       )}
@@ -125,25 +127,25 @@ export function ForwardRow({
           {saved !== undefined && (
             <span
               title={saved ? 'Saved on the host: starts on every connect' : 'This session only'}
-              className="shrink-0 font-mono text-2xs uppercase tracking-widest2 text-fg-subtle"
+              className="shrink-0 font-display text-2xs text-fg-subtle"
             >
-              {saved ? 'saved' : 'session'}
+              {saved ? 'Saved' : 'This session'}
             </span>
           )}
         </div>
         {info && info.total_conns > 0 && (
-          <div className="font-mono text-2xs text-fg-muted">
+          <div className="font-display text-2xs text-fg-muted">
             {info.active_conns} open · {info.total_conns} total
           </div>
         )}
         {info?.error && (
-          <div className="truncate font-mono text-2xs text-status-err" title={info.error}>
+          <div className="truncate font-display text-2xs text-status-err" title={info.error}>
             {info.error}
           </div>
         )}
         {info?.last_error && (
           <div
-            className="truncate font-mono text-2xs text-status-err/80"
+            className="truncate font-display text-2xs text-status-err"
             title={`${new Date(info.last_error.at).toLocaleString()}: ${info.last_error.msg}`}
           >
             {relTime(info.last_error.at)}: {info.last_error.msg}
@@ -155,6 +157,7 @@ export function ForwardRow({
           type="button"
           onClick={onSave}
           title="Save to host"
+          aria-label="Save to host"
           className="rounded-md p-1 text-fg-muted transition hover:bg-bg-hover hover:text-fg-base"
         >
           <BookmarkPlus className="h-3 w-3" />
@@ -165,6 +168,7 @@ export function ForwardRow({
           type="button"
           onClick={onToggle}
           title={info.state === 'active' ? 'Stop' : 'Start'}
+          aria-label={info.state === 'active' ? 'Stop forward' : 'Start forward'}
           className="rounded-md p-1 text-fg-muted transition hover:bg-bg-hover hover:text-fg-base"
         >
           {info.state === 'active' ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
@@ -174,6 +178,7 @@ export function ForwardRow({
         type="button"
         onClick={onRemove}
         title="Remove"
+        aria-label="Remove forward"
         className="rounded-md p-1 text-fg-muted transition hover:bg-bg-hover hover:text-status-err"
       >
         <X className="h-3 w-3" />
@@ -196,7 +201,7 @@ export function LiveForwards({ sessionId, host }: { sessionId: SshId; host: SshH
       setList(await op);
       setErr(null);
     } catch (caught) {
-      setErr(String(caught));
+      setErr(friendlyError(caught).message);
     }
   }, []);
 
@@ -237,7 +242,7 @@ export function LiveForwards({ sessionId, host }: { sessionId: SshId; host: SshH
       });
       setErr(null);
     } catch (caught) {
-      setErr(String(caught));
+      setErr(friendlyError(caught).message);
     }
   };
 
@@ -246,7 +251,7 @@ export function LiveForwards({ sessionId, host }: { sessionId: SshId; host: SshH
       const alsoHost = await askConfirm({
         title: `Also remove ${formatForward(f)} from ${host.name}?`,
         body: 'It stops on this session either way. Removing it from the host too means it no longer starts on connect.',
-        confirmLabel: 'remove from host too',
+        confirmLabel: 'Remove from host too',
         destructive: true,
       });
       if (alsoHost) await saveForwards(host.forwards.filter((s) => !sameForward(s, f)));
@@ -278,7 +283,7 @@ export function LiveForwards({ sessionId, host }: { sessionId: SshId; host: SshH
           }}
         />
       </div>
-      {err && <div className="mt-1 font-mono text-2xs text-status-err">{err}</div>}
+      {err && <div className="mt-1 font-display text-xs text-status-err">{err}</div>}
     </div>
   );
 }

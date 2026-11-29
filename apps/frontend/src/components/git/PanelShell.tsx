@@ -21,14 +21,14 @@ export function PanelShell({
 }) {
   if (inline) {
     return (
-      <div className="flex max-h-64 min-h-0 shrink-0 flex-col border-t border-border-hairline bg-surface-1/40">
+      <div className="flex max-h-64 min-h-0 shrink-0 flex-col border-t border-border-hairline bg-surface-1">
         {children}
       </div>
     );
   }
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2"
       onClick={onClose}
     >
       <div

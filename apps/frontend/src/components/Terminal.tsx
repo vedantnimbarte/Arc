@@ -34,6 +34,7 @@ import { useTrust } from '../state/trust';
 import { detectRiskyPaste, usePaste } from '../state/paste';
 import { resolveTerminalProfile, settingsReady, useSettings } from '../state/settings';
 import { useWorkspace } from '../state/workspace';
+import { formatBinding, getBinding } from '../state/shortcuts';
 import { useAi } from '../state/ai';
 import { notifyEvent } from '../lib/notifyEvent';
 import { AiCommandBar } from './AiCommandBar';
@@ -59,7 +60,7 @@ const SEARCH_DECORATIONS = {
   activeMatchColorOverviewRuler: '#ff8c1a',
 };
 
-/** How long an agent must print nothing before ARC calls the turn over.
+/** How long an agent must print nothing before Arc calls the turn over.
  *  Long on purpose: a model thinking mid-turn also goes quiet, and announcing
  *  "finished" early is worse than announcing it late. The bell and the OSC
  *  notify escapes are the precise signals; this only catches agents that emit
@@ -125,7 +126,7 @@ export function Terminal({ sessionKey }: Props) {
     let ptyId: PtyId | null = null;
     // Closing the tab ends its shell. A background one is left alone while the
     // tab still exists: an unmount that isn't a close (Strict Mode's double
-    // effect, a hot reload) must not kill a session meant to outlive ARC.
+    // effect, a hot reload) must not kill a session meant to outlive Arc.
     const releasePty = (id: PtyId) => {
       if (isPersistentPtyId(id) && useWorkspace.getState().tabs.some((t) => t.id === sessionKey)) {
         return;
@@ -712,13 +713,13 @@ export function Terminal({ sessionKey }: Props) {
         if (disposed) return;
         let tab = useWorkspace.getState().tabs.find((t) => t.id === sessionKey);
         const settings = useSettings.getState();
-        // A shell the last ARC left running in the background host: reattach
+        // A shell the last Arc left running in the background host: reattach
         // to it — no new shell, no agent relaunch. This never starts the host,
         // so without background sessions it costs one failed connect.
         let replayPending = true;
         ptyId = await ptyAttach(sessionKey, term.cols, term.rows, (chunk) => {
           // The first chunk is history whose OSC markers and notifications
-          // already fired in the ARC that printed them: draw it, nothing more.
+          // already fired in the Arc that printed them: draw it, nothing more.
           if (replayPending) {
             replayPending = false;
             sawAnyData = true;
@@ -738,7 +739,7 @@ export function Terminal({ sessionKey }: Props) {
           });
           tab = useWorkspace.getState().tabs.find((t) => t.id === sessionKey);
         }
-        // A tab that ran an agent when ARC closed comes back as a plain shell
+        // A tab that ran an agent when Arc closed comes back as a plain shell
         // unless the user asked for agents to be relaunched. Either way the
         // decision is made once: a tab left as a shell forgets its agent, so
         // turning the setting on later doesn't resurrect weeks-old sessions.
@@ -813,7 +814,7 @@ export function Terminal({ sessionKey }: Props) {
           ptyId = await ptySpawn({ ...spawnOpts, persistentId: sessionKey }, onPtyChunk).catch(
             (err) => {
               writeln(`\x1b[2m  background session unavailable: ${err}\x1b[0m`);
-              writeln(`\x1b[2m  this tab won't keep running after ARC closes.\x1b[0m`);
+              writeln(`\x1b[2m  this tab won't keep running after Arc closes.\x1b[0m`);
               return null;
             },
           );
@@ -847,7 +848,7 @@ export function Terminal({ sessionKey }: Props) {
                 `\x1b[2m  shell: ${useSettings.getState().defaultShell ?? '(system default)'}\x1b[0m`,
               );
               writeln(
-                `\x1b[2m  Press ⌘T for a fresh tab, or open Settings → Terminal to pick a different shell.\x1b[0m`,
+                `\x1b[2m  Press ${formatBinding(getBinding('new-terminal'))} for a fresh tab, or open Settings → Terminal to pick a different shell.\x1b[0m`,
               );
             } else {
               writeln(`\r\n\x1b[38;2;99;99;102m[exit ${code ?? '?'}]\x1b[0m`);
@@ -915,7 +916,7 @@ export function Terminal({ sessionKey }: Props) {
           const path = osc7Path(data, windowsLike);
           if (!path) return false;
           shellCwd = path;
-          useFiles.getState().setRoot(path);
+          useFiles.getState().setRoot(path, { remember: false });
           setTabCwd(path);
           return true; // we handled the OSC
         });
@@ -987,7 +988,7 @@ export function Terminal({ sessionKey }: Props) {
           try {
             await fsReadDir(resolved);
             shellCwd = resolved;
-            useFiles.getState().setRoot(resolved);
+            useFiles.getState().setRoot(resolved, { remember: false });
             setTabCwd(resolved);
           } catch {
             /* path didn't exist or wasn't a dir — shell will have errored too */
@@ -1081,7 +1082,7 @@ export function Terminal({ sessionKey }: Props) {
     void boot().catch((err) => {
       console.error('[terminal] boot failed:', err);
       writeln(`\r\n\x1b[38;2;255;69;58m  terminal failed to start: ${err}\x1b[0m`);
-      writeln('\x1b[2m  Press ⌘T for a fresh tab.\x1b[0m');
+      writeln(`\x1b[2m  Press ${formatBinding(getBinding('new-terminal'))} for a fresh tab.\x1b[0m`);
     });
 
     const ro = new ResizeObserver(() => {

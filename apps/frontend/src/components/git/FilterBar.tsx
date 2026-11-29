@@ -86,7 +86,7 @@ export function FilterBar({
               title={`${a.name} <${a.email}>`}
             >
               <span className="max-w-[160px] truncate">{a.name || a.email}</span>
-              <span className="font-mono text-2xs text-fg-subtle">{a.commits}</span>
+              <span className="font-display text-2xs text-fg-subtle">{a.commits}</span>
               <button
                 onClick={() => onRemoveAuthor(a)}
                 className="flex h-4 w-4 items-center justify-center rounded-full text-fg-subtle transition-all duration-150 hover:bg-surface-3 hover:text-fg-base active:scale-90"
@@ -152,7 +152,7 @@ export function FilterBar({
             </>
           ) : (
             <>
-              <span className="font-mono text-fg-base">{count}</span>
+              <span className="font-display text-fg-base">{count}</span>
               <span className="text-fg-subtle">{count === 1 ? 'commit' : 'commits'}</span>
             </>
           )}

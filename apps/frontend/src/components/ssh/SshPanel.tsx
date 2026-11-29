@@ -21,8 +21,11 @@ import { ImportKeyDialog } from './ImportKeyDialog';
 import { HostEditDialog } from './HostEditDialog';
 import type { SshHost, SshKey } from '../../lib/tauri';
 import { askConfirm } from '../../state/confirm';
+import { toastError } from '../../state/toast';
+import { friendlyError } from '../../lib/friendlyError';
 import { useRemoteWorkspace } from '../../state/remoteWorkspace';
 import { PanelTitle } from '../PanelTitle';
+import { Button, EmptyState } from '../ui';
 
 /** SSH view — rendered inside the left sidebar's SSH tab (the activity rail
  *  owns view switching). `onClose` lets the host collapse the panel back to
@@ -79,6 +82,12 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
 
   const liveByHost = useSsh((s) => s.liveByHost);
 
+  const addHost = () => {
+    setEditingHost(null);
+    setHostEditOpen(true);
+  };
+  const listCount = tab === 'hosts' ? hosts.length : keys.length;
+
   const detail = detailHostId
     ? hosts.find((h) => h.id === detailHostId) ?? null
     : null;
@@ -89,14 +98,7 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
         tab={tab}
         onTabChange={setTab}
         onClose={handleClose}
-        onPrimary={() => {
-          if (tab === 'hosts') {
-            setEditingHost(null);
-            setHostEditOpen(true);
-          } else {
-            setGenerateOpen(true);
-          }
-        }}
+        onPrimary={() => (tab === 'hosts' ? addHost() : setGenerateOpen(true))}
         onSecondary={tab === 'keys' ? () => setImportOpen(true) : undefined}
       />
 
@@ -112,26 +114,30 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
         />
       ) : (
         <>
-          <div className="px-4 py-3">
-            <div className="flex items-center gap-2.5 rounded-squircle border border-border-subtle bg-bg-subtle px-3 py-2">
-              <SearchIcon size={13} className="shrink-0 text-fg-subtle" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={tab === 'hosts' ? 'search hosts…' : 'search keys…'}
-                className="flex-1 bg-transparent font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  className="text-fg-subtle transition-colors hover:text-fg-muted"
-                >
-                  <X size={11} />
-                </button>
-              )}
+          {hydrated && listCount > 0 && (
+            <div className="px-4 py-3">
+              <div className="flex items-center gap-2.5 rounded-md bg-bg-base px-3 py-1.5">
+                <SearchIcon size={13} className="shrink-0 text-fg-subtle" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={tab === 'hosts' ? 'Search hosts' : 'Search keys'}
+                  aria-label={tab === 'hosts' ? 'Search hosts' : 'Search keys'}
+                  className="flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                    className="text-fg-subtle transition-colors hover:text-fg-muted"
+                  >
+                    <X size={11} />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex-1 overflow-y-auto px-2 pb-4">
             {tab === 'hosts' ? (
@@ -141,13 +147,16 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
                 sessions={sessions}
                 liveByHost={liveByHost}
                 hydrated={hydrated}
+                filtered={!!query}
                 onOpen={(id) => openDetail(id)}
+                onAdd={addHost}
               />
             ) : (
               <KeyList
                 keys={filteredKeys}
                 hosts={hosts}
                 hydrated={hydrated}
+                filtered={!!query}
                 onGenerate={() => setGenerateOpen(true)}
                 onImport={() => setImportOpen(true)}
               />
@@ -155,7 +164,6 @@ export function SshPanel({ onClose }: { onClose?: () => void }) {
           </div>
 
           <BroadcastBar />
-          <SectionFooter hostCount={hosts.length} keyCount={keys.length} />
         </>
       )}
 
@@ -192,23 +200,23 @@ function SectionHeader({
   onSecondary,
 }: SectionHeaderProps) {
   return (
-    <div className="flex flex-col border-b border-border-hairline">
+    <div className="flex flex-col">
       {/* Title row */}
       <div className="flex h-11 items-center justify-between px-4">
         <PanelTitle view="ssh" />
         <div className="flex items-center gap-0.5">
           {onSecondary && (
-            <IconButton onClick={onSecondary} title="Import key">
+            <IconButton onClick={onSecondary} title="Import a key">
               <ArrowDownToLine size={13} />
             </IconButton>
           )}
           <IconButton
             onClick={onPrimary}
-            title={tab === 'hosts' ? 'New host' : 'Generate keypair'}
+            title={tab === 'hosts' ? 'Add a host' : 'Create a key'}
           >
             {tab === 'hosts' ? <Plus size={13} /> : <Sparkles size={13} />}
           </IconButton>
-          <IconButton onClick={onClose} title="Close (⌘⇧S)">
+          <IconButton onClick={onClose} title="Close">
             <X size={13} />
           </IconButton>
         </div>
@@ -241,6 +249,7 @@ function IconButton({
       type="button"
       onClick={onClick}
       title={title}
+      aria-label={title}
       className="flex h-6 w-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-bg-hover hover:text-fg-base"
     >
       {children}
@@ -261,8 +270,9 @@ function TabPill({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        'relative mr-5 pb-2 pt-1.5 font-mono text-2xs uppercase tracking-widest2 transition-colors',
+        'relative mr-5 pb-2 pt-1.5 font-display text-xs font-medium transition-colors',
         active ? 'text-fg-base' : 'text-fg-subtle hover:text-fg-muted',
       )}
     >
@@ -285,7 +295,9 @@ interface HostListProps {
   sessions: Record<string, { hostId: string; status: string }>;
   liveByHost: Record<string, string>;
   hydrated: boolean;
+  filtered: boolean;
   onOpen: (id: string) => void;
+  onAdd: () => void;
 }
 
 function HostList({
@@ -294,30 +306,24 @@ function HostList({
   sessions,
   liveByHost,
   hydrated,
+  filtered,
   onOpen,
+  onAdd,
 }: HostListProps) {
-  if (!hydrated) {
-    return (
-      <div className="py-10 text-center font-mono text-xs text-fg-subtle">
-        loading…
-      </div>
-    );
-  }
+  if (!hydrated) return <Loading />;
   if (hosts.length === 0) {
+    if (filtered) return <NoMatches />;
     return (
-      <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
-        <Server size={22} strokeWidth={1.3} className="text-fg-subtle" />
-        <div className="font-display text-base font-medium text-fg-base">
-          No hosts yet
-        </div>
-        <div className="max-w-[200px] font-mono text-xs leading-relaxed text-fg-subtle">
-          Add one with the{' '}
-          <kbd className="rounded bg-bg-hover px-1.5 py-px font-mono text-2xs">
-            +
-          </kbd>{' '}
-          above. ARC stores connection params; auth lives in your keys list.
-        </div>
-      </div>
+      <EmptyState
+        icon={Server}
+        title="No hosts yet"
+        body="Open folders and terminals on another machine. Save its address once, then connect in one click."
+        className="h-auto px-4 py-12"
+      >
+        <Button variant="primary" icon={Plus} onClick={onAdd}>
+          Add a host
+        </Button>
+      </EmptyState>
     );
   }
   return (
@@ -347,23 +353,21 @@ function HostList({
                     {h.name}
                   </span>
                   {liveStatus === 'connected' && (
-                    <span className="shrink-0 font-mono text-2xs uppercase tracking-widest2 text-status-ok">
-                      Live
-                    </span>
+                    <span className="shrink-0 font-display text-2xs text-status-ok">Connected</span>
                   )}
                   {liveStatus === 'connecting' && (
-                    <span className="shrink-0 font-mono text-2xs uppercase tracking-widest2 text-accent">
-                      Dialing
-                    </span>
+                    <span className="shrink-0 font-display text-2xs text-accent">Connecting</span>
                   )}
                 </div>
                 <div className="mt-1 truncate font-mono text-xs text-fg-muted">
                   {h.username}@{h.host}:{h.port}
                 </div>
-                <div className="mt-0.5 font-mono text-2xs text-fg-subtle">
-                  {identity ? identity.kind : 'password'}
-                  {' · '}
-                  {h.last_used_at ? relTime(h.last_used_at) : 'never used'}
+                <div className="mt-0.5 font-display text-2xs text-fg-subtle">
+                  {identity ? (
+                    h.last_used_at ? `Used ${relTime(h.last_used_at)}` : 'Never used'
+                  ) : (
+                    <span className="text-status-warn">No key chosen</span>
+                  )}
                 </div>
               </div>
               <ChevronRight
@@ -379,7 +383,7 @@ function HostList({
                 e.stopPropagation();
                 void useRemoteWorkspace.getState().open(h);
               }}
-              title="Open remote folder as workspace"
+              title="Open a folder on this host"
               aria-label={`Open ${h.name} as a remote workspace`}
               className="absolute right-8 rounded p-1.5 text-fg-subtle opacity-0 transition hover:bg-surface-2 hover:text-fg-base group-hover:opacity-100"
             >
@@ -399,11 +403,12 @@ interface KeyListProps {
   keys: SshKey[];
   hosts: SshHost[];
   hydrated: boolean;
+  filtered: boolean;
   onGenerate: () => void;
   onImport: () => void;
 }
 
-function KeyList({ keys, hosts, hydrated, onGenerate, onImport }: KeyListProps) {
+function KeyList({ keys, hosts, hydrated, filtered, onGenerate, onImport }: KeyListProps) {
   const deleteKey = useSsh((s) => s.keyDelete);
 
   const useCounts = useMemo(() => {
@@ -414,41 +419,44 @@ function KeyList({ keys, hosts, hydrated, onGenerate, onImport }: KeyListProps) 
     return m;
   }, [hosts]);
 
-  if (!hydrated) {
-    return (
-      <div className="py-10 text-center font-mono text-xs text-fg-subtle">
-        loading…
-      </div>
-    );
-  }
+  const remove = async (k: SshKey, uses: number) => {
+    const ok = await askConfirm({
+      title: `Remove ${k.name} from Arc?`,
+      body:
+        uses > 0
+          ? `${uses} host${uses === 1 ? ' uses' : 's use'} this key and won't connect until you choose another. The key file stays on disk.`
+          : 'The key file stays on disk.',
+      confirmLabel: 'Remove key',
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await deleteKey(k.id, false);
+    } catch (e) {
+      toastError(`Couldn't remove ${k.name}. ${friendlyError(e).message}`);
+    }
+  };
+
+  if (!hydrated) return <Loading />;
   if (keys.length === 0) {
+    if (filtered) return <NoMatches />;
     return (
-      <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
-        <Key size={22} strokeWidth={1.3} className="text-fg-subtle" />
-        <div className="font-display text-base font-medium text-fg-base">
-          No keys yet
-        </div>
-        <div className="max-w-[200px] font-mono text-xs leading-relaxed text-fg-subtle">
-          Generate a fresh ed25519 keypair or import an existing one from{' '}
-          <code className="font-mono">~/.ssh</code>.
-        </div>
-        <div className="mt-2 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onGenerate}
-            className="rounded-squircle bg-accent/90 px-4 py-1.5 font-display text-xs font-medium text-bg-base transition hover:bg-accent"
-          >
-            Generate
-          </button>
-          <button
-            type="button"
-            onClick={onImport}
-            className="rounded-squircle border border-border-subtle px-4 py-1.5 font-display text-xs font-medium text-fg-base transition hover:bg-bg-hover"
-          >
-            Import
-          </button>
-        </div>
-      </div>
+      <EmptyState
+        icon={Key}
+        title="No keys yet"
+        body={
+          <>
+            A key lets Arc sign in to your hosts. Create a new one, or import one you already use
+            from <span className="font-mono text-xs">~/.ssh</span>.
+          </>
+        }
+        className="h-auto px-4 py-12"
+      >
+        <Button variant="primary" onClick={onGenerate}>
+          Create a key
+        </Button>
+        <Button onClick={onImport}>Import a key</Button>
+      </EmptyState>
     );
   }
   return (
@@ -456,17 +464,12 @@ function KeyList({ keys, hosts, hydrated, onGenerate, onImport }: KeyListProps) 
       {keys.map((k) => {
         const uses = useCounts.get(k.id) ?? 0;
         return (
-          <li
-            key={k.id}
-            className="rounded-squircle border border-border-subtle bg-bg-subtle/40 px-4 py-3"
-          >
+          <li key={k.id} className="rounded-md bg-surface-1 px-4 py-3">
             <div className="flex items-start justify-between gap-2">
               <span className="font-mono text-sm leading-tight text-fg-base">
                 {k.name}
               </span>
-              <span className="mt-px shrink-0 font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
-                {k.kind}
-              </span>
+              <span className="mt-px shrink-0 font-display text-2xs text-fg-subtle">{k.kind}</span>
             </div>
             <div
               title={k.fingerprint}
@@ -475,25 +478,17 @@ function KeyList({ keys, hosts, hydrated, onGenerate, onImport }: KeyListProps) 
               {chunkFingerprint(k.fingerprint)}
             </div>
             <div className="mt-2.5 flex items-center justify-between">
-              <span className="font-mono text-2xs text-fg-subtle">
-                {uses === 0 ? 'unused' : `${uses} host${uses === 1 ? '' : 's'}`}
-                {k.has_passphrase ? ' · secured' : ''}
+              <span className="font-display text-2xs text-fg-subtle">
+                {uses === 0 ? 'Not used by any host' : `Used by ${uses} host${uses === 1 ? '' : 's'}`}
+                {k.has_passphrase ? ' · Has a passphrase' : ''}
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  void askConfirm({
-                    title: `Remove "${k.name}" from ARC?`,
-                    body: 'The key file on disk stays where it is.',
-                    confirmLabel: 'remove',
-                    destructive: true,
-                  }).then((ok) => {
-                    if (ok) void deleteKey(k.id, false);
-                  });
-                }}
-                className="rounded px-1.5 py-px font-mono text-2xs text-fg-subtle transition-colors hover:bg-bg-hover hover:text-status-err"
+                onClick={() => void remove(k, uses)}
+                aria-label={`Remove ${k.name}`}
+                className="rounded px-1.5 py-px font-display text-2xs text-fg-subtle transition-colors hover:bg-bg-hover hover:text-status-err"
               >
-                remove
+                Remove
               </button>
             </div>
           </li>
@@ -527,14 +522,14 @@ function BroadcastBar() {
   };
 
   return (
-    <div className="animate-view-in border-t border-border-hairline bg-bg-chrome/30 px-3 py-2.5">
+    <div className="animate-view-in bg-bg-chrome px-3 py-2.5">
       <div className="mb-1.5 flex items-center gap-1.5">
         <Radio size={11} className="animate-pulse-soft text-accent" />
-        <span className="font-mono text-2xs uppercase tracking-widest2 text-fg-muted">
-          Broadcast → {liveCount} session{liveCount !== 1 ? 's' : ''}
+        <span className="font-display text-xs text-fg-muted">
+          Run in all {liveCount} connected session{liveCount !== 1 ? 's' : ''}
         </span>
       </div>
-      <div className="flex items-center gap-2 rounded-squircle border border-border-subtle bg-bg-subtle px-2.5 py-1.5 transition-colors focus-within:border-border-strong">
+      <div className="flex items-center gap-2 rounded-md bg-bg-base px-2.5 py-1.5">
         <input
           value={cmd}
           onChange={(e) => setCmd(e.target.value)}
@@ -544,7 +539,8 @@ function BroadcastBar() {
               send();
             }
           }}
-          placeholder="command to all sessions…"
+          placeholder="Command"
+          aria-label="Command to run in every connected session"
           className="flex-1 bg-transparent font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
           spellCheck={false}
           autoComplete="off"
@@ -557,28 +553,17 @@ function BroadcastBar() {
           className="flex h-6 items-center gap-1 rounded-md px-2 font-display text-xs font-medium text-fg-base transition-colors hover:bg-bg-hover disabled:opacity-40"
         >
           <SendHorizontal size={11} />
-          send
+          Send
         </button>
       </div>
     </div>
   );
 }
 
-// ─── Footer ───────────────────────────────────────────────────────────────────
+function Loading() {
+  return <div className="py-10 text-center font-display text-sm text-fg-subtle">Loading…</div>;
+}
 
-function SectionFooter({
-  hostCount,
-  keyCount,
-}: {
-  hostCount: number;
-  keyCount: number;
-}) {
-  return (
-    <footer className="border-t border-border-hairline bg-bg-chrome/30 px-4 py-2.5">
-      <span className="font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
-        {hostCount} host{hostCount !== 1 ? 's' : ''} · {keyCount} key
-        {keyCount !== 1 ? 's' : ''}
-      </span>
-    </footer>
-  );
+function NoMatches() {
+  return <div className="py-10 text-center font-display text-sm text-fg-subtle">Nothing matches.</div>;
 }

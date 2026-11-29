@@ -118,7 +118,7 @@ export function DebugPanel() {
       <div className="min-h-0 flex-1 overflow-auto pb-2">
         {live && (
           <>
-            <Section title="Call Stack">
+            <Section title="Call stack">
               {d.threads.length === 0 && <Empty>{stopped ? 'No threads.' : 'Running…'}</Empty>}
               {d.threads.map((t) => (
                 <div key={t.id}>
@@ -173,7 +173,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-1 px-2 py-1 font-sans text-2xs uppercase tracking-widest text-fg-subtle/70 hover:text-fg-base"
+        className="flex w-full items-center gap-1 px-2 py-1 font-sans text-2xs text-fg-subtle/70 hover:text-fg-base"
       >
         {open ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         {title}

@@ -4,7 +4,7 @@ import { useConfirm } from '../state/confirm';
 import { cn } from '../lib/cn';
 
 /**
- * The single dialog behind `askConfirm` / `askText`. Renders in ARC's own
+ * The single dialog behind `askConfirm` / `askText`. Renders in Arc's own
  * sheet material instead of dropping to the OS dialog the way
  * `window.confirm` did, so a destructive git action looks like part of the
  * app rather than an escape hatch out of it.
@@ -44,7 +44,7 @@ export function ConfirmDialog() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2"
       onClick={cancel}
     >
       <div
@@ -115,7 +115,7 @@ export function ConfirmDialog() {
           </label>
         )}
 
-        <div className="flex items-center justify-end gap-2 border-t border-border-hairline bg-bg-base/30 px-4 py-2">
+        <div className="flex items-center justify-end gap-2 border-t border-border-hairline bg-bg-base px-4 py-2">
           <button
             onClick={cancel}
             className="rounded px-2.5 py-1 font-display text-xs text-fg-muted hover:bg-surface-1 hover:text-fg-base"

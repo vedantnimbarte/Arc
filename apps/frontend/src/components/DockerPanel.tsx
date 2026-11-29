@@ -22,7 +22,7 @@ import { PanelTitle } from './PanelTitle';
  * do to a container from a UI — start, stop, restart, remove.
  *
  * Logs and `compose up` open a terminal tab rather than rendering in the
- * panel. Both are long-lived streams, and ARC already has a very good surface
+ * panel. Both are long-lived streams, and Arc already has a very good surface
  * for a long-lived stream of text.
  */
 export function DockerPanel() {
@@ -87,7 +87,7 @@ export function DockerPanel() {
       <div className="flex shrink-0 items-center gap-1.5 px-3 py-2">
         <PanelTitle view="docker" />
         {status === 'ready' && containers.length > 0 && (
-          <span className="font-mono text-2xs text-fg-subtle">
+          <span className="font-display text-2xs text-fg-subtle">
             {containers.filter((c) => c.running).length}/{containers.length} up
           </span>
         )}
@@ -127,7 +127,7 @@ export function DockerPanel() {
       )}
 
       {error && status === 'ready' && (
-        <div className="mx-3 mb-2 rounded border border-red-500/25 bg-red-500/[0.06] px-2 py-1.5 font-mono text-2xs text-red-300">
+        <div className="mx-3 mb-2 rounded border border-status-err/25 bg-status-err/[0.06] px-2 py-1.5 font-mono text-2xs text-status-err">
           {error}
         </div>
       )}
@@ -151,7 +151,7 @@ export function DockerPanel() {
         {groups.map(([project, list]) => (
           <div key={project || '(loose)'}>
             {project && (
-              <div className="px-3 pb-0.5 pt-2 font-mono text-2xs uppercase tracking-wider text-fg-subtle/70">
+              <div className="px-3 pb-0.5 pt-2 font-mono text-2xs text-fg-subtle/70">
                 {project}
               </div>
             )}
@@ -241,7 +241,7 @@ function IconButton({
       aria-label={label}
       className={cn(
         'rounded p-1 text-fg-muted transition hover:bg-surface-2',
-        danger ? 'hover:text-red-300' : 'hover:text-fg-base',
+        danger ? 'hover:text-status-err' : 'hover:text-fg-base',
       )}
     >
       <Icon size={11} strokeWidth={2} />

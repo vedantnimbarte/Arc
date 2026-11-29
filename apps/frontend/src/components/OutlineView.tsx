@@ -110,7 +110,7 @@ export function OutlineView() {
           {filePath ? basename(filePath) : 'Outline'}
         </span>
         {symbols.length > 0 && (
-          <span className="shrink-0 rounded-full bg-surface-1 px-1.5 font-mono text-2xs tabular-nums text-fg-muted">
+          <span className="shrink-0 rounded-full bg-surface-1 px-1.5 font-display text-2xs tabular-nums text-fg-muted">
             {symbols.length}
           </span>
         )}

@@ -413,13 +413,15 @@ function useRelevantViews(): SidebarView[] {
   const root = useFiles((s) => s.root);
   const debugging = useDebug((s) => s.status !== 'idle');
   const usesSsh = useSsh((s) => s.hosts.length > 0 || Object.keys(s.liveByHost).length > 0);
-  const hasTests = useTests((s) => s.frameworks.length > 0);
+  const hasTests = useTests((s) => s.hasTestRunner || s.frameworks.length > 0);
   const hasProblems = useProblems((s) =>
     Object.values(s.results).some((r) => r.problems.length > 0),
   );
   const usesDocker = useDocker((s) => s.composeFile !== null || s.containers.length > 0);
   useEffect(() => {
     void useDocker.getState().detectCompose(root);
+    // Manifests only: shows Tests when a runner is configured. Never runs it.
+    void useTests.getState().detect(root);
   }, [root]);
   return useMemo(() => {
     const out: SidebarView[] = [];

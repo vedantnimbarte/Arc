@@ -93,7 +93,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2"
       onClick={() => {
         if (capturing) setCapturing(null);
         else onClose();
@@ -104,7 +104,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
         className="material-sheet mt-[8vh] flex h-[80vh] w-[720px] max-w-[94vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
         {/* Header */}
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-border-hairline bg-bg-chrome/40 px-4 backdrop-blur-md">
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-border-hairline bg-bg-chrome px-4">
           <div className="flex items-center gap-2">
             <Keyboard size={13} strokeWidth={2.1} className="text-accent-bright" />
             <span className="font-display text-base font-semibold tracking-tight text-fg-base">
@@ -188,7 +188,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
             if (rows.length === 0) return null;
             return (
               <section key={cat} className="mb-3">
-                <h3 className="px-1 pb-1 font-display text-2xs font-semibold uppercase tracking-widest2 text-fg-subtle">
+                <h3 className="px-1 pb-1 font-display text-2xs font-semibold text-fg-subtle">
                   {cat}
                 </h3>
                 <div className="space-y-0.5">
@@ -219,7 +219,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
             <div className="mb-2 mt-1">
               <div className="mb-2 flex items-center gap-2 px-1">
                 <div className="h-px flex-1 bg-border-hairline" />
-                <span className="font-display text-2xs font-semibold uppercase tracking-widest2 text-fg-subtle">
+                <span className="font-display text-2xs font-semibold text-fg-subtle">
                   Built-in · not rebindable
                 </span>
                 <div className="h-px flex-1 bg-border-hairline" />
@@ -229,7 +229,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
                 if (rows.length === 0) return null;
                 return (
                   <section key={cat} className="mb-3">
-                    <h3 className="px-1 pb-1 font-display text-2xs font-semibold uppercase tracking-widest2 text-fg-subtle">
+                    <h3 className="px-1 pb-1 font-display text-2xs font-semibold text-fg-subtle">
                       {cat}
                     </h3>
                     <div className="space-y-0.5">
@@ -246,7 +246,7 @@ export function ShortcutsDialog({ open, onClose }: Props) {
                               {s.description}
                             </p>
                           </div>
-                          <span className="shrink-0 rounded-md border border-border-subtle bg-bg-base/40 px-2.5 py-1 font-mono text-xs text-fg-muted">
+                          <span className="shrink-0 rounded-md border border-border-subtle bg-bg-base px-2.5 py-1 font-mono text-xs text-fg-muted">
                             {s.keys}
                           </span>
                         </div>
@@ -348,10 +348,10 @@ function ShortcutRow({
           </span>
           {isCustom && (
             <span
-              className="rounded bg-accent/20 px-1 py-0.5 font-mono text-2xs tracking-tight text-accent-bright"
+              className="rounded bg-accent/20 px-1 py-0.5 font-display text-2xs text-accent-bright"
               title="Customized — click reset to restore the default"
             >
-              custom
+              Custom
             </span>
           )}
         </div>
@@ -373,7 +373,7 @@ function ShortcutRow({
           )}
           <button
             ref={captureRef}
-            className="rounded-md border border-accent/40 bg-bg-base/70 px-2.5 py-1 font-mono text-xs text-fg-base shadow-focus outline-none"
+            className="rounded-md border border-accent/40 bg-bg-base px-2.5 py-1 font-mono text-xs text-fg-base shadow-focus outline-none"
             tabIndex={-1}
           >
             {pending ? formatBinding(pending) : 'press a combo…'}
@@ -409,8 +409,8 @@ function ShortcutRow({
             className={cn(
               'rounded-md border px-2.5 py-1 font-mono text-xs transition-colors',
               binding
-                ? 'border-border-subtle bg-bg-base/40 text-fg-base hover:border-border-strong hover:bg-bg-base/60'
-                : 'border-dashed border-border-subtle bg-bg-base/20 text-fg-subtle italic hover:border-border-strong',
+                ? 'border-border-subtle bg-bg-base text-fg-base hover:border-border-strong hover:bg-bg-hover'
+                : 'border-dashed border-border-subtle text-fg-subtle italic hover:border-border-strong',
             )}
             title="Click to rebind"
           >

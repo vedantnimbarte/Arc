@@ -166,7 +166,7 @@ export function WorkspaceSwitcher() {
               </div>
             ) : (
               <>
-                <div className="px-3 pb-1 pt-2 font-display text-2xs uppercase tracking-wider text-fg-subtle/80">
+                <div className="px-3 pb-1 pt-2 font-display text-2xs text-fg-subtle/80">
                   Workspaces
                 </div>
                 <div role="menu" className="max-h-[60vh] overflow-y-auto px-1 pb-1">
@@ -195,7 +195,7 @@ export function WorkspaceSwitcher() {
                             {w.name}
                           </span>
                           <span
-                            className="font-mono text-2xs tabular-nums text-fg-subtle"
+                            className="font-display text-2xs tabular-nums text-fg-subtle"
                             title={`${count} tab${count === 1 ? '' : 's'}`}
                           >
                             {count}
@@ -223,7 +223,7 @@ export function WorkspaceSwitcher() {
                             disabled={workspaces.length <= 1}
                             aria-label={`Delete ${w.name}`}
                             title="Delete workspace"
-                            className="flex h-6 w-6 items-center justify-center rounded text-fg-muted hover:bg-rose-500/15 hover:text-rose-300 disabled:pointer-events-none disabled:opacity-30"
+                            className="flex h-6 w-6 items-center justify-center rounded text-fg-muted hover:bg-status-err/15 hover:text-status-err disabled:pointer-events-none disabled:opacity-30"
                           >
                             <Trash2 size={12} strokeWidth={1.9} />
                           </button>

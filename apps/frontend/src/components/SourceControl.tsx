@@ -2380,7 +2380,7 @@ function ChangeRow({
         )}
         {isConflict && onCheckoutOurs && (
           <RowAction
-            icon={<span className="font-mono text-2xs font-bold">O</span>}
+            icon={<span className="font-display text-2xs font-bold">O</span>}
             label="Keep my version (ours)"
             disabled={busy}
             onClick={onCheckoutOurs}
@@ -2388,7 +2388,7 @@ function ChangeRow({
         )}
         {isConflict && onCheckoutTheirs && (
           <RowAction
-            icon={<span className="font-mono text-2xs font-bold">T</span>}
+            icon={<span className="font-display text-2xs font-bold">T</span>}
             label="Take their version (theirs)"
             disabled={busy}
             onClick={onCheckoutTheirs}
@@ -2732,7 +2732,7 @@ function DiffViewer({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2 p-6 backdrop-blur-xs"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2 p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -2808,7 +2808,7 @@ function DiffViewer({
         </div>
 
         {/* Body */}
-        <div className="selectable min-h-0 flex-1 overflow-auto bg-bg-base/40 font-mono text-xs leading-[1.55]">
+        <div className="selectable min-h-0 flex-1 overflow-auto bg-bg-base font-mono text-xs leading-[1.55]">
           {loading && (
             <div className="flex items-center gap-2 px-4 py-4 text-fg-subtle">
               <RefreshCw size={11} strokeWidth={2} className="animate-spin-slow" />
@@ -2835,7 +2835,7 @@ function DiffViewer({
         </div>
 
         {/* Footer hint */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border-hairline bg-bg-chrome/40 px-4 py-2 font-display text-2xs text-fg-subtle">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border-hairline bg-bg-chrome px-4 py-2 font-display text-2xs text-fg-subtle">
           <span className="tracking-tight">
             {isUntracked
               ? 'New file — showing contents as additions.'
@@ -2964,7 +2964,7 @@ function DiscardDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2 p-6 backdrop-blur-xs"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2 p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
@@ -3005,7 +3005,7 @@ function DiscardDialog({
                   : 'Local edits to this file will be reverted to HEAD. This action cannot be undone.'}
               </p>
               {/* Path chip — mono, tinted, with directory prefix in subtle text. */}
-              <div className="mt-3 flex items-center gap-1 truncate rounded-md bg-bg-base/55 px-2 py-1.5 font-mono text-2xs ring-1 ring-inset ring-edge-1">
+              <div className="mt-3 flex items-center gap-1 truncate rounded-md bg-bg-base px-2 py-1.5 font-mono text-2xs ring-1 ring-inset ring-edge-1">
                 {folder && (
                   <span className="shrink truncate text-fg-subtle/85" title={folder}>
                     {folder}
@@ -3024,7 +3024,7 @@ function DiscardDialog({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-1.5 border-t border-border-hairline bg-bg-chrome/40 px-4 py-3">
+        <div className="flex items-center justify-end gap-1.5 border-t border-border-hairline bg-bg-chrome px-4 py-3">
           <button
             onClick={onCancel}
             className={cn(

@@ -2,6 +2,8 @@ import { Cloud, RotateCw, X } from 'lucide-react';
 import { useRemoteWorkspace } from '../state/remoteWorkspace';
 import { remoteDisplayPath } from '../lib/remote';
 import { cn } from '../lib/cn';
+import { friendlyError } from '../lib/friendlyError';
+import { sshErrorMessage } from './ssh/common';
 
 /**
  * Strip above the file tree while a remote workspace is mounted.
@@ -22,12 +24,12 @@ export function RemoteWorkspaceBar() {
   if (status === 'idle' || !host) return null;
 
   const failed = status === 'error';
+  const errorText = error ? sshErrorMessage(error) ?? friendlyError(error).message : '';
 
   return (
     <div
       className={cn(
-        'flex shrink-0 items-center gap-1.5 border-b border-border-hairline px-2.5 py-1.5',
-        failed ? 'bg-status-err/10' : 'bg-accent/[0.08]',
+        'flex shrink-0 items-center gap-1.5 bg-bg-chrome px-2.5 py-1.5',
       )}
     >
       <Cloud
@@ -43,12 +45,18 @@ export function RemoteWorkspaceBar() {
         <div className="truncate font-display text-2xs font-medium tracking-tight text-fg-base">
           {host.name}
           <span className="ml-1 font-normal text-fg-subtle">
-            {status === 'connecting' ? 'connecting…' : failed ? 'disconnected' : 'remote'}
+            {status === 'connecting' ? 'Connecting…' : failed ? 'Disconnected' : 'Remote'}
           </span>
         </div>
-        <div className="truncate font-mono text-2xs text-fg-subtle" title={error ?? root ?? ''}>
-          {failed ? error : root ? remoteDisplayPath(root) : ''}
-        </div>
+        {failed ? (
+          <div className="truncate font-display text-2xs text-status-err" title={error ?? ''}>
+            {errorText}
+          </div>
+        ) : (
+          <div className="truncate font-mono text-2xs text-fg-subtle" title={root ?? ''}>
+            {root ? remoteDisplayPath(root) : ''}
+          </div>
+        )}
       </div>
       <button
         type="button"

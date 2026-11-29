@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { friendlyError } from '../lib/friendlyError';
 import { fsPickFolder } from '../lib/tauri';
 import {
   describeNext,
@@ -38,8 +39,23 @@ export function ScheduledSection() {
   const [editing, setEditing] = useState<Schedule | 'new' | null>(null);
   const now = useNow();
 
+  // Nothing scheduled: one quiet line that opens the form, not a section.
+  if (schedules.length === 0 && editing !== 'new') {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing('new')}
+        title="Run a prompt on a timer, like a nightly lint fix. Runs only while Arc is open."
+        className="mt-3 flex w-full items-center gap-1.5 rounded-md px-2 py-1 font-display text-2xs text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
+      >
+        <Clock size={11} strokeWidth={2} className="shrink-0" />
+        Schedule a prompt…
+      </button>
+    );
+  }
+
   return (
-    <section className="mb-2">
+    <section className="mt-3">
       <div className="flex items-center gap-1 px-2 py-1">
         <button
           type="button"
@@ -58,10 +74,10 @@ export function ScheduledSection() {
       {open && (
         <ul>
           {editing === 'new' && <ScheduleForm onDone={() => setEditing(null)} />}
-          {schedules.length === 0 && editing !== 'new' && (
+          {schedules.length === 0 && (
             <li className="px-3 pb-1 font-display text-2xs leading-relaxed text-fg-subtle">
-              Run a prompt on a timer — a nightly lint fix, a morning summary. Runs only while Arc
-              is open; one missed while it was closed runs when it opens.
+              Run a prompt on a timer, like a nightly lint fix or a morning summary. Runs only while
+              Arc is open; a run missed while it was closed happens when it opens.
             </li>
           )}
           {schedules.map((s) =>
@@ -81,7 +97,7 @@ function ScheduleRow({ s, now, onEdit }: { s: Schedule; now: number; onEdit: () 
   const { runNow, setPaused, remove } = useSchedules.getState();
   return (
     <li className="group/row relative">
-      <div className="flex flex-col gap-0.5 rounded-md px-2 py-1.5 pr-24 hover:bg-surface-2">
+      <div className="flex flex-col gap-0.5 rounded-md px-2 py-1.5 pr-24 hover:bg-bg-hover">
         <span className="flex min-w-0 items-baseline gap-1.5 font-display text-xs">
           <span className="shrink-0 text-fg-muted">{agentLabel(s.agent)}</span>
           <span className={cn('min-w-0 truncate', s.paused ? 'text-fg-subtle' : 'text-fg-base')}>
@@ -89,14 +105,14 @@ function ScheduleRow({ s, now, onEdit }: { s: Schedule; now: number; onEdit: () 
           </span>
         </span>
         <span
-          className="truncate font-mono text-2xs text-fg-subtle"
+          className="truncate font-display text-2xs text-fg-subtle"
           title={`${describeTiming(s.timing)} in ${s.cwd}`}
         >
           {describeTiming(s.timing)} · {s.paused ? 'paused' : describeNext(nextRun(s), now)}
         </span>
         {s.lastError && (
           <span className="truncate font-display text-2xs text-status-err" title={s.lastError}>
-            Last run failed: {s.lastError}
+            Last run failed: {friendlyError(s.lastError).message}
           </span>
         )}
       </div>
@@ -115,7 +131,7 @@ function ScheduleRow({ s, now, onEdit }: { s: Schedule; now: number; onEdit: () 
           onClick={async () => {
             const ok = await askConfirm({
               title: `Delete “${s.name}”?`,
-              body: 'It stops running. Windows from earlier runs stay open.',
+              body: "It won't run again. Windows from earlier runs stay open.",
               confirmLabel: 'Delete',
               destructive: true,
             });
@@ -183,10 +199,10 @@ function ScheduleForm({ initial, onDone }: { initial?: Schedule; onDone: () => v
   };
 
   const field =
-    'w-full rounded-md bg-surface-1 px-2 py-1 font-display text-xs text-fg-base ring-1 ring-edge-1 placeholder:text-fg-subtle focus:outline-none focus:ring-accent/40';
+    'w-full rounded-md bg-bg-base px-2 py-1 font-display text-xs text-fg-base placeholder:text-fg-subtle focus:outline-none focus:ring-1 focus:ring-accent/50';
 
   return (
-    <li className="mx-1.5 mb-2 flex flex-col gap-1.5 rounded-md bg-surface-1/60 p-2 ring-1 ring-edge-1">
+    <li className="mx-1.5 mb-2 flex flex-col gap-1.5 rounded-md bg-surface-1 p-2">
       <input
         autoFocus
         value={name}
@@ -213,7 +229,9 @@ function ScheduleForm({ initial, onDone }: { initial?: Schedule; onDone: () => v
           className="w-full"
         />
       ) : (
-        <p className="font-display text-2xs text-fg-subtle">No chat agent is installed.</p>
+        <p className="font-display text-2xs text-fg-subtle">
+          Schedules need a chat agent such as Claude Code. Install one, then try again.
+        </p>
       )}
       <div className="flex items-center gap-1">
         <Select
@@ -258,14 +276,14 @@ function ScheduleForm({ initial, onDone }: { initial?: Schedule; onDone: () => v
           if (dir) setCwd(dir);
         }}
         title={cwd || 'Choose the folder runs work in'}
-        className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-left font-mono text-2xs text-fg-muted hover:bg-surface-2"
+        className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-left font-mono text-2xs text-fg-muted hover:bg-bg-hover"
       >
         <FolderOpen size={11} strokeWidth={2} className="shrink-0" />
         <span className="min-w-0 truncate">{cwd || 'Choose folder…'}</span>
       </button>
       <label className="flex items-center gap-1.5 font-display text-2xs text-fg-muted">
         <input type="checkbox" checked={worktree} onChange={(e) => setWorktree(e.target.checked)} />
-        Each run in its own git worktree
+        Give each run its own checkout, leaving this folder alone
       </label>
       <div className="flex justify-end gap-1.5">
         <button
@@ -279,7 +297,7 @@ function ScheduleForm({ initial, onDone }: { initial?: Schedule; onDone: () => v
           type="button"
           onClick={submit}
           disabled={!valid}
-          className="rounded bg-accent-soft px-2 py-1 font-display text-2xs text-fg-base ring-1 ring-accent/45 disabled:opacity-40"
+          className="rounded bg-accent px-2 py-1 font-display text-2xs font-medium text-[#0d1a26] disabled:opacity-40"
         >
           {initial ? 'Save' : 'Schedule'}
         </button>
@@ -306,7 +324,7 @@ function IconButton({
       title={label}
       aria-label={label}
       className={cn(
-        'flex h-6 w-6 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base',
+        'flex h-6 w-6 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base',
         danger && 'hover:text-status-err',
       )}
     >

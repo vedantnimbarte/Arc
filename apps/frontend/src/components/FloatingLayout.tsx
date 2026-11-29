@@ -195,7 +195,7 @@ function StackCard({
       }}
       aria-current={current || undefined}
       className={cn(
-        'group relative animate-pane-in overflow-hidden rounded-lg glass-pane shadow-[0_8px_18px_-8px_rgba(0,0,0,0.55)] transition-[margin] duration-200 ease-apple motion-reduce:animate-none motion-reduce:transition-none',
+        'group relative animate-pane-in overflow-hidden rounded-lg glass-pane shadow-[0_8px_18px_-8px_theme(colors.scrim.2)] transition-[margin] duration-200 ease-apple motion-reduce:animate-none motion-reduce:transition-none',
         current ? 'ring-1 ring-accent/50' : 'ring-1 ring-border-subtle',
       )}
     >
@@ -204,7 +204,7 @@ function StackCard({
           aria-hidden
           className={cn(
             'h-1.5 w-1.5 shrink-0 rounded-full',
-            running ? 'animate-pulse-soft bg-emerald-400' : 'bg-fg-subtle',
+            running ? 'animate-pulse-soft bg-status-ok' : 'bg-fg-subtle',
           )}
         />
         <Icon

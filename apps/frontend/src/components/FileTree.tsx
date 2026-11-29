@@ -29,8 +29,12 @@ import { fileIcon, folderIcon, MOCHA } from '../lib/fileIcons';
 import { useFiles } from '../state/files';
 import { useGit, normPathKey, isIgnoredPath, type GitDecoration } from '../state/git';
 import { useWorkspace } from '../state/workspace';
+import { formatBinding } from '../state/shortcuts';
 import { cn } from '../lib/cn';
 import { copyText } from '../lib/clipboard';
+
+/** "⌥" on a Mac, "Alt+" elsewhere, for the paste-path click hint. */
+const ALT_PREFIX = formatBinding({ code: 'KeyX', ctrl: false, shift: false, alt: true, meta: false }).slice(0, -1);
 
 interface NodeState {
   loading: boolean;
@@ -104,11 +108,11 @@ export function FileTree() {
   useEffect(() => {
     if (root) return;
     if (!isTauri) {
-      setRoot('/');
+      setRoot('/', { remember: false });
       return;
     }
     void fsDefaultRoot()
-      .then((r) => setRoot(r))
+      .then((r) => setRoot(r, { remember: false }))
       .catch((e) => setRootError(String(e)));
   }, [root, setRoot]);
 
@@ -655,7 +659,7 @@ function ContextMenu({
       className={cn(
         'flex w-full items-center rounded-md px-3 py-[5px] font-display text-sm tracking-tight transition-colors duration-100',
         danger
-          ? 'text-red-400 hover:bg-red-500/[0.12]'
+          ? 'text-status-err hover:bg-status-err/[0.12]'
           : 'text-fg-base/90 hover:bg-surface-2 hover:text-fg-base',
       )}
     >
@@ -671,7 +675,7 @@ function ContextMenu({
     <div
       ref={menuRef}
       style={{ left: pos.x, top: pos.y }}
-      className="fixed z-[9999] min-w-[196px] rounded-xl border border-edge-2 bg-[#1b1b1d] p-1.5 shadow-2xl shadow-black/70"
+      className="fixed z-[9999] min-w-[196px] rounded-xl border border-edge-2 bg-bg-panel p-1.5 shadow-2xl shadow-black/70"
       role="menu"
       aria-label="File actions"
     >
@@ -750,7 +754,7 @@ function InputDialog({
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
     >
-      <div className="w-80 rounded-xl border border-edge-2 bg-[#1c1c1e] p-4 shadow-2xl shadow-black/70">
+      <div className="w-80 rounded-xl border border-edge-2 bg-bg-panel p-4 shadow-2xl shadow-black/70">
         <p className="mb-3 font-display text-base font-medium text-fg-base">{title}</p>
         <input
           ref={inputRef}
@@ -773,7 +777,7 @@ function InputDialog({
           <button
             onClick={confirm}
             disabled={!value.trim()}
-            className="rounded-md bg-accent/90 px-3 py-1.5 font-display text-xs text-white transition-colors hover:bg-accent disabled:opacity-40"
+            className="rounded-md bg-accent/90 px-3 py-1.5 font-display text-xs text-bg-chrome transition-colors hover:bg-accent disabled:opacity-40"
           >
             Confirm
           </button>
@@ -809,7 +813,7 @@ function DeleteDialog({
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
     >
-      <div className="w-80 rounded-xl border border-edge-2 bg-[#1c1c1e] p-4 shadow-2xl shadow-black/70">
+      <div className="w-80 rounded-xl border border-edge-2 bg-bg-panel p-4 shadow-2xl shadow-black/70">
         <p className="mb-1.5 font-display text-base font-medium text-fg-base">
           Delete &ldquo;{entry.name}&rdquo;?
         </p>
@@ -827,7 +831,7 @@ function DeleteDialog({
           </button>
           <button
             onClick={onConfirm}
-            className="rounded-md bg-red-500/80 px-3 py-1.5 font-display text-xs text-white transition-colors hover:bg-red-500"
+            className="rounded-md bg-status-err/80 px-3 py-1.5 font-display text-xs text-fg-base transition-colors hover:bg-status-err"
           >
             Delete
           </button>
@@ -996,20 +1000,20 @@ function hasDescendantMatch(
 /** Tailwind text-color class for a file's git status. Conflicts are always
  *  red; otherwise we key off the porcelain status letter. */
 function gitDecoColor(d: GitDecoration): string {
-  if (d.kind === 'conflict') return 'text-red-400';
+  if (d.kind === 'conflict') return 'text-status-err';
   switch (d.status) {
     case 'A':
-      return 'text-emerald-400';
+      return 'text-status-ok';
     case 'D':
-      return 'text-red-400';
+      return 'text-status-err';
     case 'R':
     case 'C':
-      return 'text-sky-400';
+      return 'text-accent';
     case '?':
-      return 'text-emerald-400/70';
+      return 'text-status-ok/70';
     case 'M':
     default:
-      return 'text-amber-400';
+      return 'text-status-warn';
   }
 }
 
@@ -1103,7 +1107,7 @@ function TreeNode({
   const tooltip =
     (isDir
       ? `${entry.path} · click to expand · double-click to cd`
-      : `${entry.path} · click to open · ⌥/alt+click to paste path`) +
+      : `${entry.path} · click to open · ${ALT_PREFIX}click to paste path`) +
     (ignored ? ' · git-ignored' : '');
 
   return (
@@ -1173,7 +1177,7 @@ function TreeNode({
 
         {entry.kind === 'symlink' && (
           <span
-            className="ml-auto font-mono text-2xs uppercase tracking-widest2"
+            className="ml-auto font-mono text-2xs"
             style={{ color: MOCHA.overlay1 }}
           >
             ↪

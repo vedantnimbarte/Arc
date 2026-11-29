@@ -650,6 +650,12 @@ function ToggleRow({
 
 /** A read-only keys -> action row. Used where the feature has no toggle of its
  *  own and the useful thing to show is how to invoke it. */
+/** A fixed (not rebindable) combo, written the platform's way. */
+const combo = (code: string, mods: Partial<KeyBinding> = {}) =>
+  formatBinding({ code, ctrl: false, shift: false, alt: false, meta: false, ...mods });
+/** "⌘" on a Mac, "Ctrl+" elsewhere, for modifier-click hints. */
+const MOD_PREFIX = combo('KeyX', { ctrl: true }).slice(0, -1);
+
 function ShortcutHint({ keys, label }: { keys: string; label: string }) {
   return (
     <Row
@@ -1085,7 +1091,7 @@ function EditorPane({
 
       <Group
         title="Editing"
-        hint="Multi-cursor is always on: Alt-click to drop extra cursors, ⌘D to select the next occurrence, Alt-drag for a rectangular selection."
+        hint={`Multi-cursor is always on: Alt-click to drop extra cursors, ${combo('KeyD', { ctrl: true })} to select the next occurrence, Alt-drag for a rectangular selection.`}
       >
         <Rows>
           <ToggleRow
@@ -1123,10 +1129,10 @@ function EditorPane({
         hint="Available whenever language servers are on and the file's server is running."
       >
         <Rows>
-          <ShortcutHint keys="F12 / ⌘-click" label="Go to definition" />
-          <ShortcutHint keys="⇧F12" label="Find all references" />
+          <ShortcutHint keys={`F12 / ${MOD_PREFIX}click`} label="Go to definition" />
+          <ShortcutHint keys={combo('F12', { shift: true })} label="Find all references" />
           <ShortcutHint keys="F2" label="Rename symbol" />
-          <ShortcutHint keys="⇧⌥F" label="Format document" />
+          <ShortcutHint keys={combo('KeyF', { shift: true, alt: true })} label="Format document" />
         </Rows>
       </Group>
     </>
@@ -1225,7 +1231,7 @@ function SidebarSettingsPane() {
 
       <Group
         title="File search"
-        hint="Folders skipped by file search (⌘P / Ctrl+P). Remove one to make it searchable again."
+        hint={`Folders skipped by file search (${formatBinding(getBinding('open-search'))}). Remove one to make it searchable again.`}
       >
         <SearchIgnoreEditor />
       </Group>

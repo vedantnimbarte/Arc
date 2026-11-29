@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ChevronRight, Code, Loader2, RotateCcw } from 'lucide-react';
+import { AlertTriangle, BarChart3, ChevronRight, Code, Loader2, RotateCcw } from 'lucide-react';
 import { popoverPosition, type BranchPickerAnchor } from './BranchPicker';
 import { Select, type SelectOption } from './Select';
+import { Button, EmptyState, ErrorNote } from './ui';
+import { formatTokens } from '../lib/usage';
 import { useSettings } from '../state/settings';
 import { isClaudeAgent, useUsage } from '../state/usage';
 import { formatReset, totalCost, type PlanLimit, type UsageSummary } from '../lib/usage';
+import { friendlyError } from '../lib/friendlyError';
+import { isTauri, settingsWindowOpen } from '../lib/tauri';
 import { cn } from '../lib/cn';
+
+/** "1,234,567" (how lib/usage prints counts) → "1.2M"; anything else as-is. */
+const compactValue = (v: string) =>
+  /^\d{1,3}(,\d{3})+$/.test(v) ? formatTokens(Number(v.replace(/,/g, ''))) : v;
 
 interface Props {
   anchor: BranchPickerAnchor;
@@ -58,110 +66,144 @@ export function UsagePopover({ anchor, onClose }: Props) {
       <div
         onMouseDown={(e) => e.stopPropagation()}
         style={{ position: 'fixed', width: WIDTH, ...pos }}
-        className="material-sheet flex max-w-[92vw] animate-popover-in flex-col overflow-hidden rounded-md shadow-sheet ring-1 ring-edge-2"
+        className="flex max-w-[92vw] animate-popover-in flex-col overflow-hidden rounded-md bg-bg-panel shadow-sheet"
       >
-        {/* Header — agent picker + refresh */}
-        <div className="flex items-center gap-2 border-b border-border-hairline px-3 py-2">
-          {agent ? (
-            <Select
-              value={agent.id}
-              options={options}
-              onChange={select}
-              ariaLabel="Usage agent"
-              size="compact"
-              className="flex-1"
-            />
-          ) : (
-            <span className="flex-1 font-display text-xs text-fg-subtle">No agents configured</span>
-          )}
-          <button
-            type="button"
-            onClick={() => agent && void refresh(agent)}
-            disabled={!agent || isLoading}
-            title="Refresh"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:cursor-not-allowed disabled:opacity-45"
+        {!agent ? (
+          <EmptyState
+            icon={BarChart3}
+            title="Usage isn't set up yet"
+            body={
+              <>
+                Add a command that reports your usage, like{' '}
+                <span className="font-mono text-xs">ccusage</span>, in Settings → Claude Code →
+                Usage commands.
+              </>
+            }
+            className="h-auto p-6"
           >
-            <RotateCcw size={12} strokeWidth={2.2} className={cn(isLoading && 'animate-spin')} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="max-h-[min(420px,60vh)] overflow-y-auto px-3.5 py-3">
-          {!agent && (
-            <p className="font-display text-xs text-fg-subtle">
-              Add an agent in Settings → Tools → Usage.
-            </p>
-          )}
-
-          {agent && isClaudeAgent(agent) ? (
-            <div className="space-y-3">
-              <Limits
-                limits={result?.limits}
-                error={result?.limitsError}
-                loading={isLoading}
+            {isTauri && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  onClose();
+                  void settingsWindowOpen().catch(() => {});
+                }}
+              >
+                Open Settings
+              </Button>
+            )}
+          </EmptyState>
+        ) : (
+          <>
+            {/* Header — agent picker + refresh */}
+            <div className="flex items-center gap-2 px-3 pb-1 pt-2.5">
+              <Select
+                value={agent.id}
+                options={options}
+                onChange={select}
+                ariaLabel="Usage agent"
+                size="compact"
+                className="flex-1"
               />
-              <div className="border-t border-border-hairline pt-2">
+              <button
+                type="button"
+                onClick={() => void refresh(agent)}
+                disabled={isLoading}
+                aria-label="Check again"
+                title="Check again"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <RotateCcw
+                  size={12}
+                  strokeWidth={2.2}
+                  className={cn(isLoading && 'animate-spin')}
+                />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="max-h-[min(420px,60vh)] overflow-y-auto px-3.5 pb-3 pt-1">
+              <p className="mb-3 font-display text-2xs leading-relaxed text-fg-subtle">
+                {isClaudeAgent(agent) ? (
+                  'How much of your Claude plan you have used, and when each limit resets.'
+                ) : (
+                  <>
+                    What <span className="font-mono">{agent.command}</span> reports. Change it in
+                    Settings → Claude Code → Usage commands.
+                  </>
+                )}
+              </p>
+
+              {isClaudeAgent(agent) ? (
+                <div className="space-y-3">
+                  <Limits limits={result?.limits} error={result?.limitsError} loading={isLoading} />
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowDetails(!showDetails)}
+                      aria-expanded={showDetails}
+                      className="flex w-full items-center gap-1 font-display text-2xs text-fg-subtle transition-colors hover:text-fg-base"
+                    >
+                      <ChevronRight
+                        size={11}
+                        strokeWidth={2.2}
+                        className={cn(
+                          'transition-transform motion-reduce:transition-none',
+                          showDetails && 'rotate-90',
+                        )}
+                      />
+                      Tokens and cost
+                      <span className="ml-auto tabular-nums text-fg-muted">
+                        {result?.summary?.rows.find((r) => /cost/i.test(r.label))?.value}
+                      </span>
+                    </button>
+                    {showDetails && (
+                      <div className="pt-2.5">
+                        <CommandOutput
+                          agentName={agent.name}
+                          loading={isLoading}
+                          summary={result?.summary}
+                          error={result?.error}
+                          showRaw={showRaw}
+                          onToggleRaw={setShowRaw}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <CommandOutput
+                  agentName={agent.name}
+                  loading={isLoading}
+                  summary={result?.summary}
+                  error={result?.error}
+                  showRaw={showRaw}
+                  onToggleRaw={setShowRaw}
+                />
+              )}
+            </div>
+
+            {/* Across agents — only worth a row once there is more than one. */}
+            {agents.length > 1 && (
+              <div className="flex items-center gap-2 bg-bg-chrome px-3.5 py-2 font-display text-2xs text-fg-muted">
+                <span className="flex-1">
+                  Total cost
+                  {total.counted < agents.length &&
+                    ` (${total.counted} of ${agents.length} checked)`}
+                </span>
+                <span className="tabular-nums text-fg-base">${total.usd.toFixed(2)}</span>
                 <button
                   type="button"
-                  onClick={() => setShowDetails(!showDetails)}
-                  aria-expanded={showDetails}
-                  className="flex w-full items-center gap-1 font-display text-2xs text-fg-subtle transition-colors hover:text-fg-base"
+                  onClick={() => agents.forEach((a) => void refresh(a))}
+                  disabled={loading !== null}
+                  className="rounded px-1.5 py-0.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-45"
                 >
-                  <ChevronRight
-                    size={11}
-                    strokeWidth={2.2}
-                    className={cn('transition-transform motion-reduce:transition-none', showDetails && 'rotate-90')}
-                  />
-                  Tokens and cost
-                  <span className="ml-auto font-mono tabular-nums">
-                    {result?.summary?.rows.find((r) => /cost/i.test(r.label))?.value}
-                  </span>
+                  Check all
                 </button>
-                {showDetails && (
-                  <div className="pt-2.5">
-                    <CommandOutput
-                      agentName={agent.name}
-                      loading={isLoading}
-                      summary={result?.summary}
-                      error={result?.error}
-                      showRaw={showRaw}
-                      onToggleRaw={setShowRaw}
-                    />
-                  </div>
-                )}
               </div>
-            </div>
-          ) : (
-            agent && (
-              <CommandOutput
-                agentName={agent.name}
-                loading={isLoading}
-                summary={result?.summary}
-                error={result?.error}
-                showRaw={showRaw}
-                onToggleRaw={setShowRaw}
-              />
-            )
-          )}
-        </div>
-
-        {/* Across agents — only worth a row once there is more than one. */}
-        {agents.length > 1 && (
-          <div className="flex items-center gap-2 border-t border-border-hairline px-3.5 py-2 font-display text-2xs text-fg-subtle">
-            <span className="flex-1">
-              All agents
-              {total.counted < agents.length && ` (${total.counted} of ${agents.length} loaded)`}
-            </span>
-            <span className="font-mono tabular-nums text-fg-base">${total.usd.toFixed(2)}</span>
-            <button
-              type="button"
-              onClick={() => agents.forEach((a) => void refresh(a))}
-              disabled={loading !== null}
-              className="rounded px-1.5 py-0.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-45"
-            >
-              Load all
-            </button>
-          </div>
+            )}
+          </>
         )}
       </div>
     </div>,
@@ -185,19 +227,12 @@ function CommandOutput({
   onToggleRaw: (v: boolean) => void;
 }) {
   if (summary) return <UsageBody summary={summary} showRaw={showRaw} onToggleRaw={onToggleRaw} />;
-  if (error) {
-    return (
-      <div className="flex items-start gap-2 rounded-md bg-status-err/[0.08] px-2.5 py-2 font-display text-xs text-status-err/90">
-        <AlertTriangle size={11} strokeWidth={2.1} className="mt-[1px] shrink-0" />
-        <span className="break-words">{error}</span>
-      </div>
-    );
-  }
+  if (error) return <ErrorNote error={error} className="text-xs" />;
   if (!loading) return null;
   return (
-    <div className="flex items-center justify-center gap-2 py-6 font-display text-xs text-fg-subtle">
+    <div className="flex items-center justify-center gap-2 py-6 font-display text-xs text-fg-muted">
       <Loader2 size={13} className="animate-spin" />
-      running {agentName}…
+      Checking {agentName}…
     </div>
   );
 }
@@ -227,20 +262,24 @@ function Limits({
     return (
       <p className="flex items-start gap-2 font-display text-xs text-fg-muted">
         <AlertTriangle size={11} strokeWidth={2.1} className="mt-[2px] shrink-0 text-status-warn" />
-        <span className="break-words">{error}</span>
+        <span className="break-words" title={error}>
+          Couldn&apos;t check your plan limits. {friendlyError(error).message}
+        </span>
       </p>
     );
   }
   if (!limits) {
     return loading ? (
-      <div className="flex items-center justify-center gap-2 py-4 font-display text-xs text-fg-subtle">
+      <div className="flex items-center justify-center gap-2 py-4 font-display text-xs text-fg-muted">
         <Loader2 size={13} className="animate-spin" />
         Checking plan limits…
       </div>
     ) : null;
   }
   if (limits.length === 0) {
-    return <p className="font-display text-xs text-fg-subtle">Your plan reported no usage limits.</p>;
+    return (
+      <p className="font-display text-xs text-fg-subtle">Your plan reported no usage limits.</p>
+    );
   }
   return (
     <div className="space-y-3.5">
@@ -276,8 +315,8 @@ function LimitMeter({ limit }: { limit: PlanLimit }) {
     <div>
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-display text-xs text-fg-muted">{label}</span>
-        <span className={cn('font-mono text-xs tabular-nums', SEVERITY_TEXT[severity])}>
-          {pct}%
+        <span className={cn('font-display text-xs tabular-nums', SEVERITY_TEXT[severity])}>
+          {pct}% used
         </span>
       </div>
       <div
@@ -302,7 +341,7 @@ function LimitMeter({ limit }: { limit: PlanLimit }) {
         />
         {elapsed !== null && (
           <div
-            className="absolute -top-[3px] -bottom-[3px] w-px bg-fg-base/50"
+            className="absolute -top-[3px] -bottom-[3px] w-px bg-fg-muted"
             style={{ left: `${elapsed}%` }}
           />
         )}
@@ -343,14 +382,14 @@ function UsageBody({
   return (
     <div className="space-y-3">
       {empty && (
-        <p className="font-display text-xs text-fg-subtle">No numeric fields in the output.</p>
+        <p className="font-display text-xs text-fg-muted">
+          The command ran, but it didn&apos;t report any numbers to show.
+        </p>
       )}
       {summary.rows.length > 0 && <RowList rows={summary.rows} />}
       {summary.groups.map((g) => (
         <div key={g.title}>
-          <div className="mb-1 font-display text-2xs uppercase tracking-widest2 text-fg-subtle/80">
-            {g.title}
-          </div>
+          <div className="mb-1 font-display text-2xs font-medium text-fg-subtle">{g.title}</div>
           <RowList rows={g.rows} />
         </div>
       ))}
@@ -365,7 +404,9 @@ function RowList({ rows }: { rows: { label: string; value: string }[] }) {
       {rows.map((r) => (
         <div key={r.label} className="flex items-baseline justify-between gap-3">
           <span className="font-display text-xs text-fg-muted">{r.label}</span>
-          <span className="font-mono text-xs tabular-nums text-fg-base">{r.value}</span>
+          <span className="font-display text-xs tabular-nums text-fg-base" title={r.value}>
+            {compactValue(r.value)}
+          </span>
         </div>
       ))}
     </div>
@@ -380,15 +421,15 @@ function RawToggle({ showRaw, onToggle }: { showRaw: boolean; onToggle: (v: bool
       className="flex items-center gap-1.5 font-display text-2xs text-fg-subtle transition-colors hover:text-fg-base"
     >
       <Code size={10} strokeWidth={2.2} />
-      {showRaw ? 'Hide raw output' : 'Show raw output'}
+      {showRaw ? 'Hide what the command printed' : 'Show what the command printed'}
     </button>
   );
 }
 
 function RawBlock({ text }: { text: string }) {
   return (
-    <pre className="max-h-[280px] overflow-auto whitespace-pre-wrap break-words rounded-md bg-bg-base/50 p-2 font-mono text-2xs text-fg-muted">
-      {text.trim() || '(empty output)'}
+    <pre className="max-h-[280px] overflow-auto whitespace-pre-wrap break-words rounded-md bg-bg-base p-2 font-mono text-2xs text-fg-muted">
+      {text.trim() || 'The command printed nothing.'}
     </pre>
   );
 }

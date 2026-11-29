@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { fsListFiles, fsReadDir, fsReadFile, isTauri, procRun } from '../lib/tauri';
+import { isRemotePath } from '../lib/remote';
 import {
   detectFrameworks,
   isTestFile,
@@ -57,6 +58,10 @@ interface TestsState {
   /** Root the current discovery belongs to; null before the first scan. */
   root: string | null;
   frameworks: Framework[];
+  /** A test runner is configured in the current root's manifests. Set by the
+   *  cheap `detect` (and by `scan`) so the rail can offer Tests before the
+   *  panel has ever been opened. */
+  hasTestRunner: boolean;
   files: TestFile[];
   manager: PackageManager;
   scanning: boolean;
@@ -70,6 +75,9 @@ interface TestsState {
   openOutput: string | null;
 
   scan: (root: string | null) => Promise<void>;
+  /** Read only the root's manifests to set `hasTestRunner`. No tree walk, and
+   *  never runs anything. Local roots in the desktop app only. */
+  detect: (root: string | null) => Promise<void>;
   run: (target: Target) => Promise<void>;
   setOpenOutput: (key: string | null) => void;
   reset: () => void;
@@ -81,6 +89,32 @@ async function readOrNull(path: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** Frameworks the root's manifest files declare. Reads a handful of files at
+ *  the root and nothing else. */
+async function manifestFrameworks(base: string): Promise<Framework[]> {
+  const [packageJson, cargoToml, goMod, pyProject, setupPy, setupCfg, toxIni, pytestIni] =
+    await Promise.all([
+      readOrNull(`${base}/package.json`),
+      readOrNull(`${base}/Cargo.toml`),
+      readOrNull(`${base}/go.mod`),
+      readOrNull(`${base}/pyproject.toml`),
+      readOrNull(`${base}/setup.py`),
+      readOrNull(`${base}/setup.cfg`),
+      readOrNull(`${base}/tox.ini`),
+      readOrNull(`${base}/pytest.ini`),
+    ]);
+  return detectFrameworks({
+    packageJson,
+    cargoToml,
+    goMod,
+    pyProject,
+    setupPy,
+    setupCfg,
+    toxIni,
+    pytestIni,
+  });
 }
 
 /** Sniff the package manager from lockfiles at the root — same rules, and the
@@ -97,9 +131,13 @@ async function detectManager(root: string): Promise<PackageManager> {
   return 'npm';
 }
 
+/** Root of the latest `detect` call, so a slow earlier one can't overwrite it. */
+let detecting: string | null = null;
+
 export const useTests = create<TestsState>((set, get) => ({
   root: null,
   frameworks: [],
+  hasTestRunner: false,
   files: [],
   manager: 'npm',
   scanning: false,
@@ -112,6 +150,7 @@ export const useTests = create<TestsState>((set, get) => ({
     set({
       root: null,
       frameworks: [],
+      hasTestRunner: false,
       files: [],
       scanning: false,
       error: null,
@@ -132,30 +171,9 @@ export const useTests = create<TestsState>((set, get) => ({
     const base = root.replace(/[\\/]+$/, '');
 
     try {
-      const [packageJson, cargoToml, goMod, pyProject, setupPy, setupCfg, toxIni, pytestIni] =
-        await Promise.all([
-          readOrNull(`${base}/package.json`),
-          readOrNull(`${base}/Cargo.toml`),
-          readOrNull(`${base}/go.mod`),
-          readOrNull(`${base}/pyproject.toml`),
-          readOrNull(`${base}/setup.py`),
-          readOrNull(`${base}/setup.cfg`),
-          readOrNull(`${base}/tox.ini`),
-          readOrNull(`${base}/pytest.ini`),
-        ]);
-
-      const frameworks = detectFrameworks({
-        packageJson,
-        cargoToml,
-        goMod,
-        pyProject,
-        setupPy,
-        setupCfg,
-        toxIni,
-        pytestIni,
-      });
+      const frameworks = await manifestFrameworks(base);
       if (frameworks.length === 0) {
-        set({ root, frameworks: [], files: [], scanning: false });
+        set({ root, frameworks: [], hasTestRunner: false, files: [], scanning: false });
         return;
       }
 
@@ -197,6 +215,7 @@ export const useTests = create<TestsState>((set, get) => ({
       set({
         root,
         frameworks,
+        hasTestRunner: true,
         files,
         manager: await detectManager(base),
         scanning: false,
@@ -204,6 +223,19 @@ export const useTests = create<TestsState>((set, get) => ({
     } catch (e) {
       set({ scanning: false, error: String(e) });
     }
+  },
+
+  detect: async (root) => {
+    // ponytail: remote roots skipped, manifests over SFTP on every root change
+    // felt too costly for a rail hint; the panel's own scan still covers them.
+    detecting = root;
+    if (!isTauri || !root || isRemotePath(root)) {
+      set({ hasTestRunner: false });
+      return;
+    }
+    const found = (await manifestFrameworks(root.replace(/[\\/]+$/, ''))).length > 0;
+    // A newer root may have been asked about while these reads were in flight.
+    if (detecting === root) set({ hasTestRunner: found });
   },
 
   run: async (target) => {

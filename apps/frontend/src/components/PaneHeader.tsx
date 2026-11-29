@@ -168,7 +168,7 @@ export function PaneHeader({ paneId }: Props) {
         className={cn(
           'h-[7px] w-[7px] shrink-0 rounded-full transition-colors duration-200',
           running
-            ? 'animate-pulse-soft bg-emerald-400 shadow-[0_0_6px_theme(colors.emerald.400)]'
+            ? 'animate-pulse-soft bg-status-ok shadow-[0_0_6px_theme(colors.status.ok)]'
             : isFocused
               ? 'bg-fg-muted'
               : 'bg-fg-subtle',

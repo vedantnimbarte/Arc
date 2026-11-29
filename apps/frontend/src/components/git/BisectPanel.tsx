@@ -138,7 +138,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
           <Target size={12} strokeWidth={2.1} className="text-fg-muted" />
           Bisect
           {active && status && status.marks.length > 0 && (
-            <span className="font-mono text-2xs font-normal text-fg-subtle">
+            <span className="font-display text-2xs font-normal text-fg-subtle">
               · {status.marks.length} marked
             </span>
           )}
@@ -187,7 +187,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
       {root && (
         <div className={cn('overflow-y-auto', inline ? 'min-h-0 flex-1' : 'max-h-[60vh]')}>
           {err && (
-            <div className="border-b border-border-hairline bg-red-500/[0.06] px-4 py-2 font-mono text-xs text-red-300">
+            <div className="border-b border-border-hairline bg-status-err/[0.06] px-4 py-2 font-mono text-xs text-status-err">
               {err}
             </div>
           )}
@@ -201,7 +201,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
                 one until it names the culprit.
               </p>
               <div className="mb-2 flex items-center gap-2">
-                <label className="w-12 shrink-0 font-mono text-2xs text-fg-subtle">bad</label>
+                <label className="w-12 shrink-0 font-display text-2xs text-fg-subtle">Bad</label>
                 <input
                   value={bad}
                   onChange={(e) => setBad(e.target.value)}
@@ -211,7 +211,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
                 />
               </div>
               <div className="mb-3 flex items-center gap-2">
-                <label className="w-12 shrink-0 font-mono text-2xs text-fg-subtle">good</label>
+                <label className="w-12 shrink-0 font-display text-2xs text-fg-subtle">Good</label>
                 <input
                   value={good}
                   onChange={(e) => setGood(e.target.value)}
@@ -316,11 +316,11 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
                     <div key={`${m.oid}-${i}`} className="flex items-center gap-2 py-0.5">
                       <span
                         className={cn(
-                          'w-10 shrink-0 font-mono text-2xs',
+                          'w-10 shrink-0 font-display text-2xs',
                           m.term === 'good'
                             ? 'text-status-ok'
                             : m.term === 'bad'
-                              ? 'text-red-300'
+                              ? 'text-status-err'
                               : 'text-fg-subtle',
                         )}
                       >
@@ -363,7 +363,7 @@ function Verdict({
       className={cn(
         'flex items-center gap-1.5 rounded border px-2.5 py-1 font-display text-xs transition disabled:opacity-40',
         tone === 'ok' && 'border-status-ok/30 text-status-ok hover:bg-status-ok/10',
-        tone === 'bad' && 'border-red-500/30 text-red-300 hover:bg-red-500/10',
+        tone === 'bad' && 'border-status-err/30 text-status-err hover:bg-status-err/10',
         tone === 'muted' && 'border-border-hairline text-fg-muted hover:bg-surface-2',
       )}
     >

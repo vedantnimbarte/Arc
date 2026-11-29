@@ -18,7 +18,7 @@ interface Props {
 }
 
 /**
- * The tab-group editor popover — Chrome's group bubble, reimagined for ARC's
+ * The tab-group editor popover — Chrome's group bubble, reimagined for Arc's
  * graphite surface. Rename inline, repaint from the 8-colour palette, and run
  * the collapse / ungroup / close actions. Reads its actions straight off the
  * workspace store so the strip stays a thin trigger.
@@ -177,7 +177,7 @@ export function TabGroupMenu({ x, y, group, onClose }: Props) {
                 background: c.hex,
                 boxShadow: selected
                   ? `0 0 0 2px rgb(22,22,24), 0 0 0 3.5px ${c.hex}`
-                  : 'inset 0 0 0 1px rgba(0,0,0,0.25)',
+                  : 'inset 0 0 0 1px var(--border-hairline)',
               }}
             >
               {selected && <Check size={11} strokeWidth={3} className="text-black/70" />}

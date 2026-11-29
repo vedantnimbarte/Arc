@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { LucideIcon } from 'lucide-react';
+import { pushRecent } from './files';
 
 // Unified action registry behind the ⌘K palette. Features (chrome shortcuts,
 // git ops, ssh manager, future plugins) register their commands here once; the
@@ -115,3 +116,87 @@ export async function runCommand(id: string): Promise<void> {
     console.error(`[commands] ${id} failed:`, err);
   }
 }
+
+const RECENT_COMMANDS_KEY = 'arc-recent-commands';
+const RECENT_COMMANDS_CAP = 5;
+
+/** Ids of commands last run from the palette, most recent first. Storage can
+ *  be blocked or hold junk; either way the palette just shows no recents. */
+export function loadRecentCommands(): string[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(RECENT_COMMANDS_KEY) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentCommand(id: string): void {
+  try {
+    localStorage.setItem(
+      RECENT_COMMANDS_KEY,
+      JSON.stringify(pushRecent(loadRecentCommands(), id, RECENT_COMMANDS_CAP)),
+    );
+  } catch {
+    /* storage unavailable: recents are a convenience */
+  }
+}
+
+/** Everyday commands offered before anything is typed, in this order. Ids
+ *  that aren't registered (or whose `when` is false) are skipped. */
+const SUGGESTED_IDS = [
+  'workspace.open-folder',
+  'shortcut.new-terminal',
+  'shortcut.open-search',
+  'view.toggle-vibe',
+  'shortcut.open-shortcuts',
+  'shortcut.open-settings',
+];
+
+/** Per-language scratch variants (`workspace.scratch-md`, …). Browsing shows
+ *  only the plain "New Scratch Buffer"; the variants still match a query. */
+const isScratchVariant = (a: CommandAction) => a.id.startsWith('workspace.scratch-');
+
+/** The no-query view: recent, suggested, then the rest by group then title.
+ *  `sections[i]` is the header label row `i` sits under. */
+export function browseList(
+  all: CommandAction[],
+  recentIds: string[],
+): { visible: CommandAction[]; sections: string[] } {
+  const byId = new Map(all.map((a) => [a.id, a]));
+  const pickIds = (ids: string[]) =>
+    ids.map((id) => byId.get(id)).filter((a): a is CommandAction => !!a);
+  const recent = pickIds(recentIds);
+  const taken = new Set(recent.map((a) => a.id));
+  const suggested = pickIds(SUGGESTED_IDS.filter((id) => !taken.has(id)));
+  for (const a of suggested) taken.add(a.id);
+  const rest = all
+    .filter((a) => !taken.has(a.id) && !isScratchVariant(a))
+    .sort((a, b) => {
+      if (a.group !== b.group) return GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
+      return a.title.localeCompare(b.title);
+    });
+  return {
+    visible: [...recent, ...suggested, ...rest],
+    sections: [
+      ...recent.map(() => 'Recent'),
+      ...suggested.map(() => 'Suggested'),
+      ...rest.map((a) => a.group),
+    ],
+  };
+}
+
+const GROUP_ORDER: CommandGroup[] = [
+  'Workspace',
+  'Terminal',
+  'Tasks',
+  'Editor',
+  'View',
+  'Git',
+  'SSH',
+  'AI CLIs',
+  'Claude Code',
+  'Wingman',
+  'GitHub',
+  'Help',
+];

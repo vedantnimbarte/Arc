@@ -286,8 +286,8 @@ function Line({ text, tone }: { text: string; tone?: 'ours' | 'theirs' }) {
     <div
       className={cn(
         'min-h-[19px] whitespace-pre-wrap break-all px-3 font-mono text-sm leading-[19px] text-fg-base/85',
-        tone === 'ours' && 'bg-sky-500/[0.12]',
-        tone === 'theirs' && 'bg-amber-500/[0.12]',
+        tone === 'ours' && 'bg-accent/[0.12]',
+        tone === 'theirs' && 'bg-status-warn/[0.12]',
       )}
     >
       {text || ' '}
@@ -330,8 +330,8 @@ function ConflictBlock({ seg, choice, onChoose, onClear }: ConflictProps) {
         ) : (
           <AlertTriangle size={11} strokeWidth={2} className="shrink-0 text-status-warn" />
         )}
-        <span className="flex-1 truncate font-mono text-xs text-fg-subtle/70">
-          conflict {seg.index + 1}
+        <span className="flex-1 truncate font-display text-xs text-fg-subtle/70">
+          Conflict {seg.index + 1}
           {choice && ` — kept ${describe(choice)}`}
         </span>
         <Pick label="Ours" active={choice?.kind === 'ours'} onClick={() => onChoose({ kind: 'ours' })} />
@@ -461,8 +461,8 @@ function Side({
 }) {
   return (
     <div className="min-w-0 flex-1">
-      <div className="truncate px-3 py-1 font-sans text-2xs uppercase tracking-widest text-fg-subtle/60">
-        {tone === 'ours' ? 'ours' : 'theirs'} · {label}
+      <div className="truncate px-3 py-1 font-sans text-2xs text-fg-subtle/60">
+        {tone === 'ours' ? 'Ours' : 'Theirs'} · {label}
       </div>
       {lines.length === 0 ? (
         <div className="px-3 py-1 font-sans text-2xs italic text-fg-subtle/60">

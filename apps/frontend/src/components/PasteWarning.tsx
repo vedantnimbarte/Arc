@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AlertTriangle, ClipboardPaste, X } from 'lucide-react';
 import { usePaste } from '../state/paste';
+import { MOD_ENTER } from '../state/shortcuts';
 
 const PREVIEW_CAP = 4000;
 
@@ -38,7 +39,7 @@ export function PasteWarning() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2"
       onClick={() => respond(false)}
     >
       <div
@@ -47,7 +48,7 @@ export function PasteWarning() {
       >
         <div className="flex items-center justify-between border-b border-border-hairline px-4 py-2.5">
           <div className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-fg-base">
-            <AlertTriangle size={12} strokeWidth={2.1} className="text-amber-400" />
+            <AlertTriangle size={12} strokeWidth={2.1} className="text-status-warn" />
             Review paste before running
           </div>
           <button
@@ -64,12 +65,12 @@ export function PasteWarning() {
           {flags.map((f, i) => (
             <span
               key={i}
-              className="inline-flex items-center gap-1.5 rounded-md bg-amber-400/[0.12] px-2 py-1 font-display text-2xs font-medium text-amber-300 ring-1 ring-amber-400/25"
+              className="inline-flex items-center gap-1.5 rounded-md bg-status-warn/[0.12] px-2 py-1 font-display text-2xs font-medium text-status-warn ring-1 ring-status-warn/25"
               title={f.match || undefined}
             >
               {f.label}
               {f.match && (
-                <code className="rounded bg-scrim-1 px-1 font-mono text-2xs text-amber-200/90">
+                <code className="rounded bg-scrim-1 px-1 font-mono text-2xs text-status-warn/90">
                   {f.match.length > 40 ? `${f.match.slice(0, 40)}…` : f.match}
                 </code>
               )}
@@ -78,13 +79,13 @@ export function PasteWarning() {
         </div>
 
         {/* Content preview */}
-        <div className="max-h-[40vh] overflow-auto bg-bg-base/40 px-4 py-3">
+        <div className="max-h-[40vh] overflow-auto bg-bg-base px-4 py-3">
           <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-fg-base/90">
             {preview}
           </pre>
         </div>
 
-        <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base/30 px-4 py-2">
+        <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base px-4 py-2">
           <div className="font-display text-2xs text-fg-subtle">
             shift-paste skips this check next time
           </div>
@@ -97,8 +98,8 @@ export function PasteWarning() {
             </button>
             <button
               onClick={() => respond(true)}
-              className="flex items-center gap-1.5 rounded bg-amber-400/15 px-3 py-1 font-display text-xs font-medium text-amber-200 ring-1 ring-amber-400/40 transition-colors hover:bg-amber-400/25"
-              title="Paste anyway (⌘↵)"
+              className="flex items-center gap-1.5 rounded bg-status-warn/15 px-3 py-1 font-display text-xs font-medium text-status-warn ring-1 ring-status-warn/40 transition-colors hover:bg-status-warn/25"
+              title={`Paste anyway (${MOD_ENTER})`}
             >
               <ClipboardPaste size={10} strokeWidth={2.2} />
               paste anyway

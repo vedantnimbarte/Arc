@@ -30,7 +30,7 @@ export function DropZoneOverlay({ zone }: { zone: DropZone }) {
         'bg-accent/15 ring-1 ring-inset ring-accent/50',
         'transition-all duration-100 ease-out',
         // Subtle glow so the user feels the drop target lock in.
-        'shadow-[0_0_24px_-4px_rgba(220,224,232,0.35)_inset]',
+        'shadow-[inset_0_0_24px_-4px_theme(colors.accent.glow)]',
       )}
     />
   );

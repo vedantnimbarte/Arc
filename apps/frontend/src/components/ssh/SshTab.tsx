@@ -13,6 +13,10 @@ import { useSettings } from '../../state/settings';
 import { useSsh } from '../../state/ssh';
 import { useWorkspace } from '../../state/workspace';
 import { CODE_FONT_STACK, XTERM_THEME } from '../../themes';
+import { askConfirm } from '../../state/confirm';
+import { cn } from '../../lib/cn';
+import { Button, EmptyState } from '../ui';
+import { statusDotClass } from './common';
 import { SshConnectingOverlay } from './SshConnectingOverlay';
 import { SshErrorCard } from './SshErrorCard';
 import { LogDrawerToggle, SshSessionLogDrawer } from './SshSessionLogDrawer';
@@ -47,6 +51,9 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
+  // The handshake runs inside `connect`, so auth, timeout and host-key
+  // failures throw before a session exists — this is where they land.
+  const [connectError, setConnectError] = useState<string | null>(null);
 
   // Stable host meta for the connecting overlay.
   const hostLine = useMemo(
@@ -135,7 +142,7 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
           if (currentSessionId) sshResize(currentSessionId, cols, rows).catch(() => {});
         });
       } catch (err) {
-        term.writeln(`\x1b[38;2;255;69;58m  failed to connect: ${err}\x1b[0m`);
+        if (!disposed) setConnectError(String(err));
       }
     };
 
@@ -190,28 +197,39 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
 
   if (!host) {
     return (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="font-mono text-xs text-fg-subtle">
-          host not found — open the SSH panel to add or pick one
-        </div>
-      </div>
+      <EmptyState
+        title="This host was removed"
+        body="Its saved details are gone. Add it again under SSH hosts to reconnect."
+      >
+        <Button onClick={() => removeTab(sessionKey)}>Close tab</Button>
+      </EmptyState>
     );
   }
 
+  const failure = connectError ?? (status === 'error' ? session?.error ?? null : null);
+
+  const confirmDisconnect = async (id: string) => {
+    const ok =
+      status !== 'connected' ||
+      (await askConfirm({
+        title: `Disconnect from ${hostName}?`,
+        body: 'Anything still running in this terminal stops.',
+        confirmLabel: 'Disconnect',
+        destructive: true,
+      }));
+    if (ok) void disconnect(id);
+  };
+
   return (
     <div className="relative flex h-full w-full flex-col">
-      <div className="flex items-center justify-between border-b border-border-subtle bg-bg-chrome/40 px-3 py-1">
+      <div className="flex items-center justify-between bg-bg-chrome px-3 py-1">
         <div className="flex items-center gap-2">
           <span
-            className="inline-block h-1.5 w-1.5 rounded-full"
-            style={{
-              backgroundColor:
-                status === 'connected'
-                  ? 'rgb(58 210 138)'
-                  : status === 'error'
-                    ? 'rgb(255 82 82)'
-                    : 'rgb(200 202 208)',
-            }}
+            aria-hidden
+            className={cn(
+              'inline-block h-1.5 w-1.5 rounded-full',
+              statusDotClass(failure ? 'error' : status),
+            )}
           />
           <span className="font-display text-xs text-fg-base">{hostName}</span>
           <span className="font-mono text-2xs text-fg-subtle">{hostLine}</span>
@@ -219,13 +237,9 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
         <div className="flex items-center gap-1">
           <LogDrawerToggle open={drawerOpen} onToggle={() => setDrawerOpen((v) => !v)} />
           {(status === 'connected' || status === 'connecting') && sessionId && (
-            <button
-              type="button"
-              onClick={() => disconnect(sessionId)}
-              className="rounded px-1.5 py-1 font-mono text-2xs uppercase tracking-widest2 text-status-err transition hover:bg-bg-hover"
-            >
+            <Button size="sm" variant="ghost" onClick={() => void confirmDisconnect(sessionId)}>
               Disconnect
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -237,7 +251,9 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
           data-session={sessionKey}
         />
 
-        {status === 'connecting' && sessionId && (
+        {/* Also while `connect` is still in flight (no session yet): the
+            handshake, host-key prompt included, happens inside it. */}
+        {isTauri && !failure && (sessionId ? status === 'connecting' : true) && (
           <SshConnectingOverlay
             sessionId={sessionId}
             hostName={hostName}
@@ -249,12 +265,13 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
           />
         )}
 
-        {status === 'error' && session?.error && (
+        {failure && (
           <SshErrorCard
             hostName={hostName}
-            message={session.error}
+            error={failure}
             onRetry={() => {
               if (sessionId) void disconnect(sessionId);
+              setConnectError(null);
               setTabSshSessionId(sessionKey, undefined);
               setRetryNonce((n) => n + 1);
             }}

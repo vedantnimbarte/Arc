@@ -105,7 +105,7 @@ export function CherryPickDialog() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2"
       onClick={() => !running && close()}
     >
       <div
@@ -185,8 +185,8 @@ export function CherryPickDialog() {
                 {b.name}
               </span>
               {b.current && (
-                <span className="rounded bg-accent-soft px-1 font-mono text-2xs text-accent">
-                  current
+                <span className="rounded bg-accent-soft px-1 font-display text-2xs text-accent">
+                  Current
                 </span>
               )}
               {b.upstream && (
@@ -197,16 +197,16 @@ export function CherryPickDialog() {
         </div>
 
         {err && (
-          <div className="border-t border-border-hairline bg-red-500/[0.06] px-4 py-2 font-mono text-xs text-red-300">
+          <div className="border-t border-border-hairline bg-status-err/[0.06] px-4 py-2 font-mono text-xs text-status-err">
             {err}
-            <div className="mt-1 text-2xs text-red-300/70">
+            <div className="mt-1 text-2xs text-status-err/70">
               On conflict, resolve it in the side-by-side diff view, then run{' '}
               <span className="font-mono">git cherry-pick --continue</span> in a terminal.
             </div>
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base/30 px-4 py-2">
+        <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base px-4 py-2">
           <div className="font-display text-2xs text-fg-subtle">
             checkout target → cherry-pick → stay on target
           </div>
