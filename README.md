@@ -59,7 +59,8 @@ it.
   conflicts open in a three-way view that resolves one hunk at a time — take ours,
   theirs, both, or hand-edit the result — then writes and stages the file.
 - **SSH Client** — Pure-Rust SSH (russh) with saved hosts, key generation/import, and
-  per-session logs. Local (`-L`), remote (`-R`) and dynamic SOCKS5 (`-D`) port forwards
+  per-session logs. Sign in with a key file, a password (kept in your OS credential vault)
+  or your running SSH agent, and import hosts from `~/.ssh/config`. Local (`-L`), remote (`-R`) and dynamic SOCKS5 (`-D`) port forwards
   can be saved per host to start on connect (and optionally with remote workspaces), or
   added, stopped and saved back to the host from a live session, with live status and
   connection counts; a host can connect through one jump host (ProxyJump), for SSH tabs
@@ -105,9 +106,11 @@ it.
   Tabs and layout come back on relaunch; terminal contents deliberately do not.
 - **Keymaps** — Every shortcut is rebindable, and one click swaps the whole set to a
   **VS Code** or **JetBrains** preset if that's what your hands already know.
-- **Themes** — Bundled dark/light plus Catppuccin, or import your own from a file or URL.
-  VS Code colour themes import directly: the workbench palette is mapped across and the
-  text ramp is re-solved so it still clears WCAG AA on the new background.
+- **Layouts** — Each workspace picks its own layout from the workspace menu: **Tabs** (one
+  pane with a tab strip, the default), **Tiles** (every tab gets its own pane) or **Floating**
+  (one window, with the rest listed beside it and previewed on hover).
+- **Agent and Editor modes** — Agent mode gives the agent the whole window with its changes
+  beside it to review; Editor mode is files, panes and the terminal.
 - **Wingman Agents** *(optional)* — Connect a `wingman serve` daemon to get an agent panel
   with streamed turns (text, reasoning, tool calls, verification results, token cost), the
   pilot board of agent runs, and a review queue that opens each finished task's git worktree
@@ -126,8 +129,8 @@ it.
   (version, platform, crash log, and recent frontend errors) for bug reports.
 - **⌘K Command Bar** — Describe a command in plain English and get it typed onto the
   shell prompt for review; nothing runs until you press Enter. Needs an Anthropic API key
-  (**Settings → Terminal**), stored in your OS credential vault.
-- **ACP Agents** *(optional)* — Agents that speak the Agent Client Protocol get the same
+  (**Settings → Command bar AI**), stored in your OS credential vault.
+- **ACP Agents** *(optional, beta)* — Agents that speak the Agent Client Protocol get the same
   sidebar chat as Claude Code: Gemini CLI, OpenCode, Qwen Code, Kimi Code, GitHub Copilot,
   Cursor Agent and Factory Droid each get a tab in the Agents panel when installed, with streamed
   replies, tool rows, approve/deny prompts and the edited-file review. ARC starts the agent in ACP
@@ -136,12 +139,13 @@ it.
   (`npm i -g @agentclientprotocol/codex-acp`). Whatever settings an agent offers (model, mode,
   reasoning effort) appear as pickers by the composer; your choice sticks for that agent's next
   conversations. Expand a chat into a centered window, where agents that keep history list and
-  reopen their earlier sessions.
-- **Agent Sessions** — One sidebar list of every agent wherever it runs (chat panels and windows,
+  reopen their earlier sessions. Tested with OpenCode and a protocol test agent; the others use
+  the same protocol code but haven't been tried yet — issues welcome.
+- **Agent Sessions** *(beta)* — One sidebar list of every agent wherever it runs (chat panels and windows,
   terminal CLIs, worktree races, Wingman runs), grouped *Waiting on you / Working / Done*, with
   stop, review, and follow-up right from the row. Chat agents notify when they finish or need a
   permission, and count toward the status bar's "N waiting".
-- **Agents starting agents** — Chat agents get Arc's own MCP server (`arc`), so one agent can hand
+- **Agents starting agents** *(beta)* — Chat agents get Arc's own MCP server (`arc`), so one agent can hand
   work to another: start a helper with a prompt, wait for its reply, send follow-ups, stop it.
   Helpers open as Arc windows behind your current tab, in their own git worktree by default. You
   approve the first helper in each conversation; helpers nest at most two deep, four run at
@@ -149,7 +153,7 @@ it.
   In any chat composer, `/handoff <task>` plans here and hands the implementation to another
   agent, `/advisor <question>` asks another agent for a second opinion without it editing files,
   and `/committee <question>` asks two different agents and compares their answers.
-- **Scheduled prompts** — Run a prompt on a timer (every N minutes, daily, or weekdays at a time)
+- **Scheduled prompts** *(beta)* — Run a prompt on a timer (every N minutes, daily, or weekdays at a time)
   with any chat agent, in a folder you pick and optionally its own git worktree per run. Runs
   open as agent windows behind your current tab and are listed in Sessions. Schedules run while
   ARC is open; one that came due while it was closed runs once when it opens.
@@ -251,7 +255,7 @@ Tailwind CSS · Vitest.
 **Storage:** SQLite (bundled) at `<data_dir>/arc/arc.db`; tantivy index at `<data_dir>/arc/index/`.
 
 **Credentials:** OS credential vault (Keychain / Credential Manager / secret-service) via the
-`keyring` crate — used for SSH passphrases and GitHub tokens.
+`keyring` crate — used for SSH passphrases and passwords, and GitHub tokens.
 
 ### Workspace structure
 
