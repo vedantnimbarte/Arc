@@ -59,7 +59,8 @@ it.
   conflicts open in a three-way view that resolves one hunk at a time — take ours,
   theirs, both, or hand-edit the result — then writes and stages the file.
 - **SSH Client** — Pure-Rust SSH (russh) with saved hosts, key generation/import, and
-  per-session logs. Local (`-L`), remote (`-R`) and dynamic SOCKS5 (`-D`) port forwards
+  per-session logs. Sign in with a key file, a password (kept in your OS credential vault)
+  or your running SSH agent, and import hosts from `~/.ssh/config`. Local (`-L`), remote (`-R`) and dynamic SOCKS5 (`-D`) port forwards
   can be saved per host to start on connect (and optionally with remote workspaces), or
   added, stopped and saved back to the host from a live session, with live status and
   connection counts; a host can connect through one jump host (ProxyJump), for SSH tabs
@@ -105,9 +106,11 @@ it.
   Tabs and layout come back on relaunch; terminal contents deliberately do not.
 - **Keymaps** — Every shortcut is rebindable, and one click swaps the whole set to a
   **VS Code** or **JetBrains** preset if that's what your hands already know.
-- **Themes** — Bundled dark/light plus Catppuccin, or import your own from a file or URL.
-  VS Code colour themes import directly: the workbench palette is mapped across and the
-  text ramp is re-solved so it still clears WCAG AA on the new background.
+- **Layouts** — Each workspace picks its own layout from the workspace menu: **Tabs** (one
+  pane with a tab strip, the default), **Tiles** (every tab gets its own pane) or **Floating**
+  (one window, with the rest listed beside it and previewed on hover).
+- **Agent and Editor modes** — Agent mode gives the agent the whole window with its changes
+  beside it to review; Editor mode is files, panes and the terminal.
 - **Wingman Agents** *(optional)* — Connect a `wingman serve` daemon to get an agent panel
   with streamed turns (text, reasoning, tool calls, verification results, token cost), the
   pilot board of agent runs, and a review queue that opens each finished task's git worktree
@@ -126,7 +129,7 @@ it.
   (version, platform, crash log, and recent frontend errors) for bug reports.
 - **⌘K Command Bar** — Describe a command in plain English and get it typed onto the
   shell prompt for review; nothing runs until you press Enter. Needs an Anthropic API key
-  (**Settings → Terminal**), stored in your OS credential vault.
+  (**Settings → Command bar AI**), stored in your OS credential vault.
 - **ACP Agents** *(optional, beta)* — Agents that speak the Agent Client Protocol get the same
   sidebar chat as Claude Code: Gemini CLI, OpenCode, Qwen Code, Kimi Code, GitHub Copilot,
   Cursor Agent and Factory Droid each get a tab in the Agents panel when installed, with streamed
@@ -252,7 +255,7 @@ Tailwind CSS · Vitest.
 **Storage:** SQLite (bundled) at `<data_dir>/arc/arc.db`; tantivy index at `<data_dir>/arc/index/`.
 
 **Credentials:** OS credential vault (Keychain / Credential Manager / secret-service) via the
-`keyring` crate — used for SSH passphrases and GitHub tokens.
+`keyring` crate — used for SSH passphrases and passwords, and GitHub tokens.
 
 ### Workspace structure
 
