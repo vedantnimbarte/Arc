@@ -32,6 +32,7 @@ import { MoreHorizontal } from 'lucide-react';
 import { Tooltip } from './Tooltip';
 import { formatBinding, getBinding } from '../state/shortcuts';
 import { cn } from '../lib/cn';
+import { useMenuFocus } from '../lib/focus';
 
 // Every view but the file tree loads on first open, keeping them out of the
 // startup bundle — Source Control alone is one of the largest modules there.
@@ -316,6 +317,7 @@ export function SidebarRail() {
             aria-expanded={active}
             aria-controls={SIDEBAR_PANEL_ID}
             aria-label={label}
+            aria-describedby={badge ? `${tabId(id)}-badge` : undefined}
             tabIndex={selected ? 0 : -1}
             title={[label, kbd, badge?.title].filter(Boolean).join(' · ')}
             // Clicking the open view closes the panel; anything else opens it on that view.
@@ -325,10 +327,10 @@ export function SidebarRail() {
               'group relative flex h-9 items-center rounded-lg outline-none',
               labels ? 'w-full justify-start gap-2.5 px-2.5' : 'w-9 justify-center',
               'transition-all duration-200 ease-out-soft active:scale-95 motion-reduce:transition-none',
-              'focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/40',
+              'focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/85',
               active
                 ? 'bg-bg-panel text-fg-base'
-                : 'text-fg-subtle hover:bg-bg-base hover:text-fg-base',
+                : 'text-fg-muted hover:bg-bg-base hover:text-fg-base',
             )}
           >
             {/* Ribbon marks the active view — on the outer (left) edge, the
@@ -346,6 +348,7 @@ export function SidebarRail() {
                 when the label widens the row. */}
             <span className="relative flex shrink-0 items-center justify-center">
               <Icon size={17} strokeWidth={1.8} />
+              {badge && <span id={`${tabId(id)}-badge`} className="sr-only">{badge.title}</span>}
               {badge && (
                 <span
                   aria-hidden
@@ -391,8 +394,8 @@ export function SidebarRail() {
               );
             }}
             className={cn(
-              'flex h-9 items-center rounded-lg text-fg-subtle outline-none transition-colors hover:bg-bg-base hover:text-fg-base',
-              'focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/40',
+              'flex h-9 items-center rounded-lg text-fg-muted outline-none transition-colors hover:bg-bg-base hover:text-fg-base',
+              'focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/85',
               labels ? 'w-full justify-start gap-2.5 px-2.5' : 'w-9 justify-center',
             )}
           >
@@ -549,7 +552,7 @@ function railMenuItems(view: SidebarView): RailMenuItem[] {
   items.push({
     label: 'Customize sidebar…',
     onClick: () => {
-      if (isTauri) void settingsWindowOpen().catch(() => {});
+      if (isTauri) void settingsWindowOpen('sidebar').catch(() => {});
     },
   });
   return items;
@@ -582,6 +585,7 @@ function RailContextMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
+  const menu = useMenuFocus(ref);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -614,11 +618,12 @@ function RailContextMenu({
       style={{ left: pos.x, top: pos.y }}
       role="menu"
       aria-label="View actions"
+      {...menu}
       className="fixed z-[9999] min-w-[172px] rounded-xl border border-edge-2 bg-bg-panel p-1.5 shadow-2xl shadow-black/70 animate-view-in motion-reduce:animate-none"
     >
       {items.map((item, i) =>
         item.separator ? (
-          <div key={`sep-${i}`} className="my-1 border-t border-edge-2" />
+          <div key={`sep-${i}`} role="separator" className="my-1 border-t border-edge-2" />
         ) : (
           <button
             key={item.label}
@@ -628,7 +633,7 @@ function RailContextMenu({
               item.onClick();
               onClose();
             }}
-            className="flex w-full items-center rounded-md px-3 py-[5px] font-display text-sm tracking-tight text-fg-base/90 transition-colors duration-100 hover:bg-surface-2 hover:text-fg-base"
+            className="flex w-full items-center rounded-md px-3 py-[5px] font-display text-sm tracking-tight text-fg-base/90 transition-colors duration-100 hover:bg-surface-2 hover:text-fg-base focus-visible:bg-surface-2"
           >
             {item.label}
           </button>

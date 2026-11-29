@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WingmanSettings } from './wingman/WingmanSettings';
 import { ClaudeSettings } from './claude/ClaudeSettings';
 import {
@@ -64,6 +64,7 @@ import {
   getAppVersion,
   type DiagnosticsSummary,
 } from '../lib/tauri';
+import { onSettingsOpenPane } from '../lib/tauri';
 import { copyText } from '../lib/clipboard';
 import { toast, toastError } from '../state/toast';
 import { askConfirm } from '../state/confirm';
@@ -119,6 +120,18 @@ type Pane =
   | 'secrets'
   | 'about';
 
+const PANES: readonly Pane[] = [
+  'appearance', 'editor', 'terminal', 'sidebar', 'shortcuts',
+  'wingman', 'claude', 'ai', 'startup', 'secrets', 'about',
+];
+const isPane = (v: string | null): v is Pane => !!v && (PANES as readonly string[]).includes(v);
+
+/** The page another window asked for with `settingsWindowOpen(pane)`. */
+function initialPane(): Pane {
+  const asked = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('pane');
+  return isPane(asked) ? asked : 'appearance';
+}
+
 /**
  * The rail, in clusters.
  *
@@ -168,7 +181,8 @@ type Reveal = 'terminal-more' | 'claude-usage';
  * is added, but walking the rendered panes would mean mounting all of them.
  * `group` is the Group title to scroll to.
  */
-const SEARCH_INDEX: { pane: Pane; label: string; group?: string; reveal?: Reveal; keywords?: string }[] = [
+/** Exported for the drift test in __tests__/settingsSearch.test.ts. */
+export const SEARCH_INDEX: { pane: Pane; label: string; group?: string; reveal?: Reveal; keywords?: string }[] = [
   { pane: 'appearance', label: 'Font size', group: 'Code text', keywords: 'text zoom bigger smaller' },
   { pane: 'appearance', label: 'Pane spacing', group: 'Pane spacing', keywords: 'gap tiles split' },
   { pane: 'editor', label: 'Vim mode', group: 'Editing', keywords: 'keybindings modal multi-cursor' },
@@ -196,6 +210,10 @@ const SEARCH_INDEX: { pane: Pane; label: string; group?: string; reveal?: Reveal
   { pane: 'startup', label: 'Restore window position and size', group: 'Launching', keywords: 'window' },
   { pane: 'startup', label: 'Default workspace layout', group: 'Default workspace layout', keywords: 'layout mode tiles tabs' },
   { pane: 'secrets', label: 'Secrets', keywords: 'keychain vault credential token env' },
+  { pane: 'secrets', label: 'Add a secret', group: 'Add a secret', keywords: 'new token api key password env variable' },
+  { pane: 'secrets', label: 'Saved secrets', group: 'Stored', keywords: 'remove delete list keychain' },
+  { pane: 'about', label: 'Version and build', group: 'Build', keywords: 'version platform commit about' },
+  { pane: 'about', label: 'Project links', group: 'Project', keywords: 'github repository issues website license' },
   { pane: 'about', label: 'Updates', group: 'Updates', keywords: 'version check install' },
   { pane: 'about', label: 'Diagnostics', group: 'Diagnostics', keywords: 'crash log bug report' },
   { pane: 'about', label: 'Settings backup', group: 'Settings backup', keywords: 'export import' },
@@ -237,7 +255,20 @@ export function SettingsPage() {
     setNotifySound,
   } = useSettings();
 
-  const [pane, setPane] = useState<Pane>('appearance');
+  const [pane, setPane] = useState<Pane>(initialPane);
+  // Already open and asked for a page from elsewhere ("Open settings" in a panel).
+  useEffect(() => {
+    if (!isTauri) return;
+    let unlisten: (() => void) | undefined;
+    let live = true;
+    void onSettingsOpenPane((p) => {
+      if (isPane(p)) setPane(p);
+    }).then((fn) => (live ? (unlisten = fn) : fn()));
+    return () => {
+      live = false;
+      unlisten?.();
+    };
+  }, []);
   const [query, setQuery] = useState('');
   // A search jump remounts the pane (so a disclosure can start open) and
   // scrolls its group into view.
@@ -300,7 +331,7 @@ export function SettingsPage() {
         </span>
         <button
           onClick={close}
-          className="group absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-fg-subtle transition-all duration-200 ease-out hover:bg-status-err/15 hover:text-status-err active:scale-95"
+          className="group absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-fg-muted transition-all duration-200 ease-out hover:bg-status-err/15 hover:text-status-err active:scale-95"
           aria-label="Close settings"
           title="Close (esc)"
         >
@@ -329,14 +360,14 @@ export function SettingsPage() {
                 aria-label="Search settings"
                 spellCheck={false}
                 autoComplete="off"
-                className="h-8 min-w-0 flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
+                className="h-8 min-w-0 flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-muted focus:outline-none"
               />
             </div>
           </div>
           <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
             {query.trim() ? (
               results.length === 0 ? (
-                <p className="px-2.5 font-display text-xs text-fg-subtle">No settings match.</p>
+                <p className="px-2.5 font-display text-xs text-fg-muted">No settings match.</p>
               ) : (
                 <div className="flex flex-col gap-px">
                   {results.map((r) => (
@@ -349,7 +380,7 @@ export function SettingsPage() {
                       )}
                     >
                       <span className="text-sm tracking-tight text-fg-base">{r.label}</span>
-                      <span className="text-2xs text-fg-subtle">{PANE_LABEL[r.pane]}</span>
+                      <span className="text-2xs text-fg-muted">{PANE_LABEL[r.pane]}</span>
                     </button>
                   ))}
                 </div>
@@ -357,7 +388,7 @@ export function SettingsPage() {
             ) : NAV.map((group, i) => (
               <div key={group.label ?? i}>
                 {group.label && (
-                  <div className="mb-1 px-2.5 font-display text-xs font-medium text-fg-subtle">
+                  <div className="mb-1 px-2.5 font-display text-xs font-medium text-fg-muted">
                     {group.label}
                   </div>
                 )}
@@ -376,7 +407,7 @@ export function SettingsPage() {
             ))}
           </nav>
 
-          <div className="px-4 py-3 font-display text-2xs text-fg-subtle">
+          <div className="px-4 py-3 font-display text-2xs text-fg-muted">
             Changes save as you make them.
           </div>
         </aside>
@@ -614,7 +645,7 @@ function TileGapControl({
         className="w-14 rounded-md border border-edge-2 bg-bg-base px-2 py-1 text-right font-mono text-sm text-fg-base outline-none focus:border-accent/45"
         aria-label="Gap between tiles in pixels"
       />
-      <span className="font-display text-xs text-fg-subtle">px</span>
+      <span className="font-display text-xs text-fg-muted">px</span>
     </div>
   );
 }
@@ -737,7 +768,7 @@ function LayoutModeCard({
           <div className="font-display text-sm font-medium tracking-tight text-fg-base">
             {label}
           </div>
-          <div className="truncate font-display text-2xs text-fg-subtle">{hint}</div>
+          <div className="truncate font-display text-2xs text-fg-muted">{hint}</div>
         </div>
         {active && <Check size={11} className="shrink-0 text-accent" />}
       </div>
@@ -803,14 +834,14 @@ function ShortcutsPane() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by action or key"
             aria-label="Filter shortcuts"
-            className="min-w-0 flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-muted focus:outline-none"
             autoComplete="off"
             spellCheck={false}
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="shrink-0 rounded p-0.5 text-fg-subtle hover:bg-surface-2 hover:text-fg-base"
+              className="shrink-0 rounded p-0.5 text-fg-muted hover:bg-surface-2 hover:text-fg-base"
               aria-label="Clear filter"
             >
               <X size={11} strokeWidth={2.2} />
@@ -866,7 +897,7 @@ function ShortcutsPane() {
         <>
           <h3 className="mb-4 mt-12 font-display text-sm font-semibold tracking-tight text-fg-base">
             Built in
-            <span className="ml-2 font-normal text-fg-subtle">not rebindable</span>
+            <span className="ml-2 font-normal text-fg-muted">not rebindable</span>
           </h3>
           {REFERENCE_CATEGORIES.map((cat) => {
             const rows = filteredRef.filter((s) => s.category === cat);
@@ -979,7 +1010,7 @@ function ShortcutRow({
             </span>
           )}
         </div>
-        <p className="mt-0.5 max-w-[46ch] truncate font-display text-xs text-fg-subtle">
+        <p className="mt-0.5 max-w-[46ch] truncate font-display text-xs text-fg-muted">
           {meta.description}
         </p>
       </div>
@@ -1031,7 +1062,7 @@ function ShortcutRow({
           {isCustom && (
             <button
               onClick={onReset}
-              className="rounded-md p-1.5 text-fg-subtle opacity-0 transition-all hover:bg-surface-2 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100"
+              className="rounded-md p-1.5 text-fg-muted opacity-0 transition-all hover:bg-surface-2 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100"
               title="Restore the default"
               aria-label="Restore the default"
             >
@@ -1044,7 +1075,7 @@ function ShortcutRow({
               'rounded-md border px-2.5 py-1 font-mono text-xs transition-colors',
               binding
                 ? 'border-edge-2 bg-bg-base text-fg-base hover:bg-surface-2'
-                : 'border-dashed border-edge-2 text-fg-subtle hover:bg-surface-2',
+                : 'border-dashed border-edge-2 text-fg-muted hover:bg-surface-2',
             )}
             title="Change this shortcut"
           >
@@ -1164,14 +1195,9 @@ function SidebarSettingsPane() {
         title="Activity rail"
         hint="Reorder, show or hide the views in the left rail. Explorer is always shown."
         action={
-          <button
-            type="button"
-            onClick={reset}
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-          >
-            <RotateCcw size={11} strokeWidth={2} />
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={reset}>
             Reset
-          </button>
+          </Button>
         }
       >
         <Rows>
@@ -1264,7 +1290,7 @@ function SearchIgnoreEditor() {
     <Panel className="space-y-3">
       <div className="flex flex-wrap gap-1.5">
         {dirs.length === 0 && (
-          <span className="font-display text-xs text-fg-subtle">
+          <span className="font-display text-xs text-fg-muted">
             Nothing is skipped. Search covers every folder.
           </span>
         )}
@@ -1278,7 +1304,7 @@ function SearchIgnoreEditor() {
               type="button"
               onClick={() => remove(name)}
               title={`Stop skipping ${name}`}
-              className="grid h-4 w-4 place-items-center rounded text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+              className="grid h-4 w-4 place-items-center rounded text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
             >
               <X size={11} strokeWidth={2.2} />
             </button>
@@ -1287,7 +1313,8 @@ function SearchIgnoreEditor() {
       </div>
 
       <div className="flex items-center gap-2">
-        <input
+        <Input
+          mono
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -1297,28 +1324,16 @@ function SearchIgnoreEditor() {
             }
           }}
           placeholder="Folder name, e.g. coverage"
-          spellCheck={false}
-          autoComplete="off"
-          className="w-56 rounded-md border border-edge-2 bg-bg-base px-2.5 py-1.5 font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+          aria-label="Folder to skip"
+          className="w-56"
         />
-        <button
-          type="button"
-          onClick={add}
-          disabled={!draft.trim()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-edge-2 px-2.5 py-1.5 font-display text-sm tracking-tight text-fg-base transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <Plus size={13} strokeWidth={2} />
+        <Button icon={Plus} onClick={add} disabled={!draft.trim()}>
           Add
-        </button>
+        </Button>
         {!isDefault && (
-          <button
-            type="button"
-            onClick={() => setDirs([...DEFAULT_SEARCH_IGNORE_DIRS])}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 font-display text-xs text-fg-muted transition-colors hover:text-fg-base"
-          >
-            <RotateCcw size={12} strokeWidth={2} />
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={() => setDirs([...DEFAULT_SEARCH_IGNORE_DIRS])}>
             Reset list
-          </button>
+          </Button>
         )}
       </div>
     </Panel>
@@ -1418,7 +1433,7 @@ function TerminalPane({
                   aria-label="Notification threshold in seconds"
                   className="w-16 text-right tabular-nums"
                 />
-                <span className="font-display text-xs text-fg-subtle">seconds</span>
+                <span className="font-display text-xs text-fg-muted">seconds</span>
               </div>
             }
           />
@@ -1458,12 +1473,14 @@ function Disclosure({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const bodyId = useId();
   return (
     <section className="mt-10">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
+        aria-controls={bodyId}
         className="-mx-2 flex items-center gap-1.5 rounded-md px-2 py-1 font-display text-sm font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
       >
         <ChevronRight
@@ -1473,7 +1490,7 @@ function Disclosure({
         />
         {label}
       </button>
-      {open && <div className="mt-6">{children}</div>}
+      {open && <div id={bodyId} className="mt-6">{children}</div>}
     </section>
   );
 }
@@ -1594,16 +1611,13 @@ function HighlightRulesSection() {
       title="Highlight rules"
       hint="Regular expressions, case-insensitive, matched per output line. The first rule that matches colours the line; turn on the bell to be notified too."
       action={
-        <button
-          onClick={add}
-          className="flex items-center gap-1 rounded-md px-2 py-1 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-        >
-          <Plus size={11} strokeWidth={2.2} /> Add rule
-        </button>
+        <Button variant="ghost" size="sm" icon={Plus} onClick={add}>
+          Add rule
+        </Button>
       }
     >
       <Panel className="space-y-2">
-        {rules.length === 0 && <p className="font-display text-xs text-fg-subtle">No rules yet.</p>}
+        {rules.length === 0 && <p className="font-display text-xs text-fg-muted">No rules yet.</p>}
         {rules.map((r) => {
           const valid = isValidPattern(r.pattern);
           return (
@@ -1635,7 +1649,7 @@ function HighlightRulesSection() {
                 aria-pressed={r.notify}
                 className={cn(
                   'rounded-md p-1.5 transition-colors hover:bg-surface-2',
-                  r.notify ? 'text-accent-bright' : 'text-fg-subtle',
+                  r.notify ? 'text-accent-bright' : 'text-fg-muted',
                 )}
               >
                 <Bell size={12} strokeWidth={2.1} />
@@ -1644,7 +1658,7 @@ function HighlightRulesSection() {
                 onClick={() => setRules(rules.filter((x) => x.id !== r.id))}
                 title="Delete rule"
                 aria-label="Delete rule"
-                className="rounded-md p-1.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+                className="rounded-md p-1.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
               >
                 <Trash2 size={12} strokeWidth={2.1} />
               </button>
@@ -1710,7 +1724,7 @@ function AiCommandSettings() {
     <Panel className="space-y-4">
       <label className="block">
         <span className="font-display text-sm tracking-tight text-fg-base">Anthropic API key</span>
-        <span className="mt-0.5 block font-display text-xs leading-relaxed text-fg-subtle">
+        <span className="mt-0.5 block font-display text-xs leading-relaxed text-fg-muted">
           {hasKey
             ? 'A key is stored in your OS credential vault. Paste a new one to replace it.'
             : 'Goes to your OS credential vault — Keychain, Credential Manager or secret-service — not to Arc’s database.'}
@@ -1740,7 +1754,7 @@ function AiCommandSettings() {
 
       <label className="block">
         <span className="font-display text-sm tracking-tight text-fg-base">Model</span>
-        <span className="mt-0.5 block font-display text-xs leading-relaxed text-fg-subtle">
+        <span className="mt-0.5 block font-display text-xs leading-relaxed text-fg-muted">
           Any Claude model id. <code className="font-mono">claude-haiku-4-5</code> is the cheapest
           and quickest; the default trades a little latency for better commands.
         </span>
@@ -1789,7 +1803,7 @@ function ShellPicker({
         />
 
         {shells === null && isTauri && (
-          <p className="px-4 py-3 font-display text-xs text-fg-subtle">
+          <p className="px-4 py-3 font-display text-xs text-fg-muted">
             Looking for installed shells…
           </p>
         )}
@@ -1820,7 +1834,7 @@ function ShellPicker({
                 ? 'C:\\Program Files\\…\\shell.exe'
                 : '/usr/local/bin/fish'
             }
-            className="mt-1 w-full bg-transparent font-mono text-xs text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            className="mt-1 w-full bg-transparent font-mono text-xs text-fg-base placeholder:text-fg-muted focus:outline-none"
             autoComplete="off"
             spellCheck={false}
           />
@@ -1853,7 +1867,7 @@ function ShellRow({
         {active && <Check size={12} strokeWidth={2.4} className="shrink-0 text-accent-bright" />}
         {label}
       </span>
-      <span className="min-w-0 truncate font-mono text-2xs text-fg-subtle">{subtitle}</span>
+      <span className="min-w-0 truncate font-mono text-2xs text-fg-muted">{subtitle}</span>
     </button>
   );
 }
@@ -1980,7 +1994,7 @@ function SecretsPane() {
           <Group title="Stored">
             {loading ? (
               <Panel>
-                <p className="font-display text-sm text-fg-subtle">Loading…</p>
+                <p className="font-display text-sm text-fg-muted">Loading…</p>
               </Panel>
             ) : names.length === 0 ? (
               <Panel>
@@ -2000,7 +2014,7 @@ function SecretsPane() {
                     <button
                       type="button"
                       onClick={() => void remove(n)}
-                      className="rounded-md px-2 py-1 font-display text-xs text-fg-subtle opacity-0 transition-all hover:bg-surface-2 hover:text-status-err focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
+                      className="rounded-md px-2 py-1 font-display text-xs text-fg-muted opacity-0 transition-all hover:bg-surface-2 hover:text-status-err focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
                     >
                       Remove
                     </button>
@@ -2047,7 +2061,7 @@ function AboutPane() {
           <p className="mt-0.5 font-display text-sm text-fg-muted">
             AI-native terminal and agent runtime
           </p>
-          <p className="mt-2 font-display text-xs text-fg-subtle">
+          <p className="mt-2 font-display text-xs text-fg-muted">
             Version {version} · {detectPlatform()}
           </p>
         </div>
@@ -2077,7 +2091,7 @@ function AboutPane() {
         </Rows>
       </Group>
 
-      <p className="mt-8 font-display text-2xs text-fg-subtle">
+      <p className="mt-8 font-display text-2xs text-fg-muted">
         © 2026 Arc contributors. Released under the MIT license.
       </p>
     </>
@@ -2248,18 +2262,14 @@ function DiagnosticsCard() {
           </p>
         )}
         <div className="flex gap-2">
-          <button
-            onClick={copy}
-            className="flex flex-1 items-center justify-center gap-2 rounded-md border border-edge-2 px-3 py-2 font-display text-sm tracking-tight text-fg-base transition-colors hover:bg-surface-2"
-          >
-            <ClipboardCopy size={12} strokeWidth={2.1} className="text-fg-muted" />
+          <Button icon={ClipboardCopy} onClick={copy} className="flex-1">
             Copy diagnostics
-          </button>
+          </Button>
           <button
             onClick={() => void save()}
             title="Save diagnostics to a file"
             aria-label="Save diagnostics to a file"
-            className="rounded-md border border-edge-2 px-3 py-2 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            className="rounded-md border border-edge-2 px-3 py-2 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
           >
             <Download size={12} strokeWidth={2.1} />
           </button>
@@ -2268,7 +2278,7 @@ function DiagnosticsCard() {
               onClick={() => void fsReveal(summary.log_path!).catch(() => {})}
               title="Show the log folder"
               aria-label="Show the log folder"
-              className="rounded-md border border-edge-2 px-3 py-2 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+              className="rounded-md border border-edge-2 px-3 py-2 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
             >
               <FolderOpen size={12} strokeWidth={2.1} />
             </button>
@@ -2278,14 +2288,14 @@ function DiagnosticsCard() {
               onClick={() => void clear()}
               title="Delete the crash log"
               aria-label="Delete the crash log"
-              className="rounded-md border border-edge-2 px-3 py-2 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+              className="rounded-md border border-edge-2 px-3 py-2 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
             >
               <Trash2 size={12} strokeWidth={2.1} />
             </button>
           )}
         </div>
         {summary?.log_path && (
-          <p className="break-all font-mono text-2xs text-fg-subtle">{summary.log_path}</p>
+          <p className="break-all font-mono text-2xs text-fg-muted">{summary.log_path}</p>
         )}
       </Panel>
     </Group>
@@ -2327,8 +2337,6 @@ function SettingsBackupCard() {
       toastError(`Couldn't import settings. ${friendlyError(err).message}`);
     }
   };
-  const btn =
-    'flex flex-1 items-center justify-center gap-2 rounded-md border border-edge-2 px-3 py-2 font-display text-sm tracking-tight text-fg-base transition-colors hover:bg-surface-2';
   return (
     <Group
       title="Settings backup"
@@ -2336,14 +2344,12 @@ function SettingsBackupCard() {
     >
       <Panel>
         <div className="flex gap-2">
-          <button onClick={() => void exportNow()} className={btn}>
-            <Download size={12} strokeWidth={2.1} className="text-fg-muted" />
+          <Button icon={Download} onClick={() => void exportNow()} className="flex-1">
             Export settings
-          </button>
-          <button onClick={() => void importNow()} className={btn}>
-            <Upload size={12} strokeWidth={2.1} className="text-fg-muted" />
+          </Button>
+          <Button icon={Upload} onClick={() => void importNow()} className="flex-1">
             Import settings
-          </button>
+          </Button>
         </div>
       </Panel>
     </Group>
@@ -2473,13 +2479,9 @@ function UsageSection() {
         title="Usage commands"
         hint="Commands that print an agent's token or credit usage, run in your workspace's shell when you open or refresh the status bar's usage popup. For Claude agents, Arc also shows your plan limits using Claude Code's sign-in. Each command runs as-is; an empty list hides the status bar item."
         action={
-          <button
-            onClick={add}
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-          >
-            <Plus size={11} strokeWidth={2.2} />
+          <Button variant="ghost" size="sm" icon={Plus} onClick={add}>
             Add agent
-          </button>
+          </Button>
         }
       >
         {agents.length === 0 ? (
@@ -2506,7 +2508,7 @@ function UsageSection() {
                     onClick={() => remove(a.id)}
                     title="Delete agent"
                     aria-label={`Delete ${a.name || 'agent'}`}
-                    className="rounded-md p-1.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-status-err"
+                    className="rounded-md p-1.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-status-err"
                   >
                     <Trash2 size={12} strokeWidth={2.1} />
                   </button>
@@ -2560,9 +2562,6 @@ function TerminalProfilesSection() {
 
   const remove = (id: string) => setProfiles(profiles.filter((p) => p.id !== id));
 
-  const fieldCls =
-    'min-w-0 rounded-md border border-edge-2 bg-bg-base px-2.5 py-1.5 font-mono text-xs text-fg-base placeholder:text-fg-subtle outline-none focus:border-accent/45';
-
   return (
     <Group
       title="Profiles"
@@ -2570,13 +2569,9 @@ function TerminalProfilesSection() {
         'Each profile opens from the command palette as “New terminal: name”. Leave the shell empty to use the one above. Arguments are space-separated — quote anything containing a space.'
       }
       action={
-        <button
-          onClick={add}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-        >
-          <Plus size={11} strokeWidth={2.2} />
+        <Button variant="ghost" size="sm" icon={Plus} onClick={add}>
           Add profile
-        </button>
+        </Button>
       }
     >
       {profiles.length === 0 ? (
@@ -2591,12 +2586,12 @@ function TerminalProfilesSection() {
           {profiles.map((p) => (
             <Panel key={p.id} className="space-y-2.5">
               <div className="flex items-center gap-2">
-                <input
+                <Input
                   value={p.name}
                   onChange={(e) => patch(p.id, { name: e.target.value })}
                   placeholder="Name"
                   aria-label="Profile name"
-                  className="min-w-0 flex-1 rounded-md border border-edge-2 bg-bg-base px-2.5 py-1.5 font-display text-sm text-fg-base outline-none focus:border-accent/45"
+                  className="flex-1"
                 />
                 <button
                   onClick={() => setDefaultProfileId(defaultProfileId === p.id ? null : p.id)}
@@ -2610,7 +2605,7 @@ function TerminalProfilesSection() {
                     'rounded-md border px-2.5 py-1.5 font-display text-xs transition-colors',
                     defaultProfileId === p.id
                       ? 'border-accent/50 bg-accent-soft text-fg-base'
-                      : 'border-edge-2 text-fg-subtle hover:bg-surface-2 hover:text-fg-base',
+                      : 'border-edge-2 text-fg-muted hover:bg-surface-2 hover:text-fg-base',
                   )}
                 >
                   Default
@@ -2619,36 +2614,37 @@ function TerminalProfilesSection() {
                   onClick={() => remove(p.id)}
                   title="Delete profile"
                   aria-label={`Delete ${p.name}`}
-                  className="rounded-md p-1.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-status-err"
+                  className="rounded-md p-1.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-status-err"
                 >
                   <Trash2 size={12} strokeWidth={2.1} />
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <input
+                <Input
+                  mono
                   value={p.shell}
                   onChange={(e) => patch(p.id, { shell: e.target.value })}
                   placeholder="Shell path (blank uses the default)"
                   aria-label="Shell path"
                   spellCheck={false}
-                  className={fieldCls}
                 />
-                <input
+                <Input
+                  mono
                   value={(p.args ?? []).join(' ')}
                   onChange={(e) => patch(p.id, { args: splitArgs(e.target.value) })}
                   placeholder="Arguments, e.g. -l"
                   aria-label="Shell arguments"
                   spellCheck={false}
-                  className={fieldCls}
                 />
               </div>
-              <input
+              <Input
+                mono
                 value={p.cwd ?? ''}
                 onChange={(e) => patch(p.id, { cwd: e.target.value || undefined })}
                 placeholder="Start in (blank follows the file tree)"
                 aria-label="Working directory"
                 spellCheck={false}
-                className={cn(fieldCls, 'w-full')}
+                className="w-full"
               />
             </Panel>
           ))}
@@ -2784,7 +2780,7 @@ function Row({
       <div className="min-w-0">
         <p className="font-display text-sm tracking-tight text-fg-base">{label}</p>
         {hint && (
-          <p className="mt-0.5 max-w-[58ch] font-display text-xs leading-relaxed text-fg-subtle">
+          <p className="mt-0.5 max-w-[58ch] font-display text-xs leading-relaxed text-fg-muted">
             {hint}
           </p>
         )}
@@ -2818,6 +2814,7 @@ function SidebarRow({
   return (
     <button
       onClick={onClick}
+      aria-current={active ? 'page' : undefined}
       className={cn(
         'source-row flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-left font-display text-sm tracking-tight',
         active

@@ -21,7 +21,15 @@ import {
 import { useSettings } from '../../state/settings';
 import { useFiles } from '../../state/files';
 import { useWorkspace } from '../../state/workspace';
-import { EditedFiles, ExamplePrompts, NotInstalled, Transcript, basename, modeName } from './ClaudePanel';
+import {
+  EditedFiles,
+  ExamplePrompts,
+  NotInstalled,
+  Transcript,
+  TurnStatus,
+  basename,
+  modeName,
+} from './ClaudePanel';
 import { ClaudeComposer } from './ClaudeComposer';
 import { AgentConfigPickers } from './AgentConfigPickers';
 import { ClaudeHistoryRail, sessionLabel } from './ClaudeHistoryRail';
@@ -204,7 +212,7 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
 
   if (status !== 'ready') {
     return status === 'checking' ? (
-      <p className="flex h-full items-center justify-center font-display text-sm text-fg-subtle">
+      <p role="status" className="flex h-full items-center justify-center font-display text-sm text-fg-muted">
         Looking for {agent ?? 'Claude Code'}…
       </p>
     ) : (
@@ -260,9 +268,9 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
           onClick={() => store.setState({ sidebarHidden: false })}
           aria-label="Show conversations"
           title="Show conversations"
-          className="absolute left-2 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-bg-panel text-fg-muted shadow-control transition-colors hover:bg-bg-hover hover:text-fg-base"
+          className="absolute left-2 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-bg-panel text-fg-muted shadow-control transition-colors hover:bg-bg-hover hover:text-fg-base focus-visible:ring-2 focus-visible:ring-accent/85"
         >
-          <PanelLeftOpen size={14} strokeWidth={1.9} />
+          <PanelLeftOpen size={14} strokeWidth={1.9} aria-hidden />
         </button>
       )}
 
@@ -282,14 +290,14 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
             }
             className="flex h-7 min-w-0 max-w-[40%] shrink-0 items-center gap-1.5 rounded-md px-2 font-display text-sm text-fg-base transition-colors hover:bg-surface-2 disabled:opacity-50"
           >
-            <FolderOpen size={13} strokeWidth={1.9} className="shrink-0 text-fg-muted" />
+            <FolderOpen size={13} strokeWidth={1.9} className="shrink-0 text-fg-muted" aria-hidden />
             <span className="truncate">{cwd ? basename(cwd) : 'Choose folder'}</span>
-            <ChevronDown size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" />
+            <ChevronDown size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" aria-hidden />
           </button>
           <span className="min-w-0 flex-1 truncate font-display text-sm text-fg-muted">{title}</span>
           {costUsd > 0 && (
             <span
-              className="shrink-0 font-display text-xs tabular-nums text-fg-subtle"
+              className="shrink-0 font-display text-xs tabular-nums text-fg-muted"
               title="Spent on this window's conversations"
             >
               ${costUsd.toFixed(2)}
@@ -317,7 +325,7 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
               <div className="flex flex-col gap-4">
                 <Transcript chat={chat} root={cwd} roomy />
                 {streaming && !pending && (
-                  <span className="animate-pulse-soft font-display text-sm text-fg-subtle">
+                  <span className="animate-pulse-soft font-display text-sm text-fg-muted motion-reduce:animate-none">
                     Working…
                   </span>
                 )}
@@ -329,7 +337,7 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
         <div className="mx-auto w-full max-w-[760px] shrink-0 px-6 pb-5">
           {denials.length > 0 && (
             <p className="mb-2 flex items-start gap-1.5 font-display text-xs text-status-warn">
-              <ShieldAlert size={13} strokeWidth={2} className="mt-px shrink-0" />
+              <ShieldAlert size={13} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
               <span>
                 Blocked{provider ? '' : ` by the ${modeName(mode)} mode`}: {denials.join(', ')}
               </span>
@@ -348,6 +356,7 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
           )}
         </div>
       </div>
+      <TurnStatus agent={agent ?? 'Claude Code'} streaming={streaming} asking={!!pending} />
     </div>
   );
 }
@@ -371,7 +380,7 @@ function EmptyState({
       <h1 className="font-display text-2xl font-semibold tracking-tight text-fg-base">
         {basename(cwd)}
       </h1>
-      <p className="mt-1 truncate font-mono text-xs text-fg-subtle">{cwd}</p>
+      <p className="mt-1 truncate font-mono text-xs text-fg-muted">{cwd}</p>
       <p className="mt-6 font-display text-base text-fg-base">What should {agent} do?</p>
       <p className="mt-1 font-display text-sm leading-relaxed text-fg-muted">
         Describe it in plain words, the way you would to a colleague. It reads and edits files in
@@ -380,7 +389,7 @@ function EmptyState({
       <ExamplePrompts onPick={onExample} roomy />
       {recent.length > 0 && (
         <div className="mt-8">
-          <h2 className="font-display text-xs text-fg-subtle">Pick up where you left off</h2>
+          <h2 className="font-display text-xs text-fg-muted">Pick up where you left off</h2>
           <ul className="mt-2">
             {recent.map((s) => (
               <li key={s.id}>
@@ -392,7 +401,7 @@ function EmptyState({
                   <span className="min-w-0 flex-1 truncate font-display text-sm text-fg-base">
                     {sessionLabel(s)}
                   </span>
-                  <span className="shrink-0 font-display text-2xs text-fg-subtle">
+                  <span className="shrink-0 font-display text-2xs text-fg-muted">
                     {new Date(s.updatedAt).toLocaleDateString(undefined, {
                       month: 'short',
                       day: 'numeric',
@@ -409,5 +418,9 @@ function EmptyState({
 }
 
 function EmptyNote({ children }: { children: React.ReactNode }) {
-  return <p className="pt-[18vh] text-center font-display text-sm text-fg-subtle">{children}</p>;
+  return (
+    <p role="status" className="pt-[18vh] text-center font-display text-sm text-fg-muted">
+      {children}
+    </p>
+  );
 }

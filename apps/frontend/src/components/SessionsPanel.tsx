@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   CircleCheck,
@@ -99,12 +99,20 @@ export function SessionsPanel() {
           aria-label="Refresh sessions"
           className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
-          <RefreshCw size={12} strokeWidth={2} />
+          <RefreshCw size={12} strokeWidth={2} aria-hidden />
         </button>
       </div>
+      {/* Changes as agents start, stop and wait — not on every token. */}
+      <span role="status" className="sr-only">
+        {empty
+          ? 'No agents running'
+          : GROUPS.filter((g) => groups[g.status].length > 0)
+              .map((g) => `${g.label}: ${groups[g.status].length}`)
+              .join(', ')}
+      </span>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
         {empty ? (
-          <p className="px-3 py-6 text-center font-display text-xs leading-relaxed text-fg-subtle">
+          <p className="px-3 py-6 text-center font-display text-xs leading-relaxed text-fg-muted">
             No agents running. Start one from the Agents view, or choose New &rarr; Agents in the
             title bar. Whatever you start shows up here.
           </p>
@@ -112,8 +120,8 @@ export function SessionsPanel() {
           GROUPS.map((g) =>
             groups[g.status].length === 0 ? null : (
               <section key={g.status} className="mt-2 first:mt-0">
-                <h3 className="flex items-center gap-1.5 px-2 py-1 font-display text-2xs text-fg-subtle">
-                  <g.Icon size={11} strokeWidth={2} className={g.tone} />
+                <h3 className="flex items-center gap-1.5 px-2 py-1 font-display text-2xs text-fg-muted">
+                  <g.Icon size={11} strokeWidth={2} className={g.tone} aria-hidden />
                   {g.label}
                   <span className="tabular-nums">({groups[g.status].length})</span>
                 </h3>
@@ -204,6 +212,8 @@ function actionsFor(row: SessionRow) {
 function SessionItem({ row }: { row: SessionRow }) {
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
+  const openRef = useRef<HTMLButtonElement>(null);
+  const followUpId = useId();
   const a = actionsFor(row);
   // A helper another agent started (agent orchestration) names its parent.
   const parent = useOrchestrator((st) => {
@@ -226,11 +236,13 @@ function SessionItem({ row }: { row: SessionRow }) {
     a.followUp(t);
     setText('');
     setAsking(false);
+    openRef.current?.focus();
   };
 
   return (
     <li className="group/row relative">
       <button
+        ref={openRef}
         type="button"
         onClick={a.open}
         title={row.detail ?? row.title}
@@ -240,7 +252,7 @@ function SessionItem({ row }: { row: SessionRow }) {
           <span className="shrink-0 text-fg-muted">{row.agent}</span>
           <span className="min-w-0 truncate text-fg-base">{row.title}</span>
         </span>
-        <span className="flex min-w-0 items-baseline gap-1.5 font-display text-2xs text-fg-subtle">
+        <span className="flex min-w-0 items-baseline gap-1.5 font-display text-2xs text-fg-muted">
           {row.where && <span className="min-w-0 truncate font-mono">{row.where}</span>}
           {row.at > 0 && <span className="shrink-0">{ago(row.at)}</span>}
           {row.costUsd !== undefined && (
@@ -248,12 +260,12 @@ function SessionItem({ row }: { row: SessionRow }) {
           )}
         </span>
         {scheduled && (
-          <span className="truncate font-display text-2xs text-fg-subtle">
+          <span className="truncate font-display text-2xs text-fg-muted">
             ↳ scheduled run of {scheduled}
           </span>
         )}
         {parent && (
-          <span className="truncate font-display text-2xs text-fg-subtle">
+          <span className="truncate font-display text-2xs text-fg-muted">
             ↳ helper started by {parentAgent ?? 'another agent'}
           </span>
         )}
@@ -268,6 +280,8 @@ function SessionItem({ row }: { row: SessionRow }) {
             Icon={MessageSquare}
             label="Send a follow-up"
             onClick={() => setAsking((v) => !v)}
+            expanded={asking}
+            controls={followUpId}
           />
         )}
         {a.diff && <RowAction Icon={FileDiff} label="Review changes" onClick={a.diff} />}
@@ -275,7 +289,9 @@ function SessionItem({ row }: { row: SessionRow }) {
       </div>
 
       {asking && a.followUp && (
-        <div className="mx-2 mb-1.5 flex items-end gap-1 rounded-md bg-bg-base px-1.5 py-1 focus-within:ring-1 focus-within:ring-accent/50">
+        <div
+          id={followUpId}
+          className="mx-2 mb-1.5 flex items-end gap-1 rounded-md bg-bg-base px-1.5 py-1 focus-within:ring-1 focus-within:ring-accent/50">
           <textarea
             autoFocus
             rows={1}
@@ -287,6 +303,7 @@ function SessionItem({ row }: { row: SessionRow }) {
                 send();
               } else if (e.key === 'Escape') {
                 setAsking(false);
+                openRef.current?.focus();
               }
             }}
             placeholder={`Tell ${row.agent}…`}
@@ -300,7 +317,7 @@ function SessionItem({ row }: { row: SessionRow }) {
             aria-label="Send follow-up"
             className="mb-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-accent text-[#0d1a26] disabled:opacity-40"
           >
-            <ArrowUp size={11} strokeWidth={2.3} />
+            <ArrowUp size={11} strokeWidth={2.3} aria-hidden />
           </button>
         </div>
       )}
@@ -313,11 +330,15 @@ function RowAction({
   label,
   onClick,
   danger,
+  expanded,
+  controls,
 }: {
   Icon: LucideIcon;
   label: string;
   onClick: () => void;
   danger?: boolean;
+  expanded?: boolean;
+  controls?: string;
 }) {
   return (
     <button
@@ -325,12 +346,14 @@ function RowAction({
       onClick={onClick}
       title={label}
       aria-label={label}
+      aria-expanded={expanded}
+      aria-controls={expanded ? controls : undefined}
       className={cn(
         'flex h-6 w-6 items-center justify-center rounded bg-bg-panel text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base',
         danger && 'hover:text-status-err',
       )}
     >
-      <Icon size={11} strokeWidth={2.2} />
+      <Icon size={11} strokeWidth={2.2} aria-hidden />
     </button>
   );
 }

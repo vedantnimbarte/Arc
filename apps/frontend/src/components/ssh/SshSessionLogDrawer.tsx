@@ -32,7 +32,7 @@ export function SshSessionLogDrawer({
   }, [session?.log.length]);
 
   return (
-    <div className="flex h-[180px] flex-col bg-bg-panel animate-fade-in">
+    <div className="flex h-[180px] flex-col bg-bg-panel animate-fade-in motion-reduce:animate-none">
       <div className="flex items-center gap-2 bg-bg-chrome px-3 py-1.5">
         <Activity className="h-3 w-3 text-accent" strokeWidth={1.6} />
         <div className="font-display text-xs text-fg-muted">Session log</div>
@@ -65,7 +65,10 @@ export function SshSessionLogDrawer({
 
       <div
         ref={containerRef}
-        className="flex-1 overflow-y-auto px-3 py-2 font-mono text-2xs leading-relaxed"
+        role="log"
+        aria-label={`Session log for ${hostName}`}
+        tabIndex={0}
+        className="flex-1 overflow-y-auto px-3 py-2 font-mono text-2xs leading-relaxed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/50"
       >
         {(!session || session.log.length === 0) && (
           <div className="font-display text-xs text-fg-subtle">Nothing logged yet.</div>
@@ -146,7 +149,7 @@ export function SshSessionLogPanel({ onClose }: SshSessionLogPanelProps) {
 
   return (
     <div
-      className="fixed bottom-4 right-4 top-12 z-40 flex w-[420px] flex-col overflow-hidden rounded-window bg-bg-panel shadow-sheet animate-popover-in"
+      className="fixed bottom-4 right-4 top-12 z-40 flex w-[420px] flex-col overflow-hidden rounded-window bg-bg-panel shadow-sheet animate-popover-in motion-reduce:animate-none"
     >
       <div className="flex items-center justify-between bg-bg-chrome px-3 py-2">
         <div className="flex items-center gap-2">
@@ -169,7 +172,12 @@ export function SshSessionLogPanel({ onClose }: SshSessionLogPanelProps) {
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto px-3 py-2 font-mono text-2xs leading-relaxed">
+      <div
+        role="log"
+        aria-label="Session log"
+        tabIndex={0}
+        className="flex-1 overflow-y-auto px-3 py-2 font-mono text-2xs leading-relaxed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/50"
+      >
         {!active && (
           <div className="px-2 py-8 text-center font-display text-sm text-fg-subtle">
             No SSH sessions yet. Connect to a host to see its log here.

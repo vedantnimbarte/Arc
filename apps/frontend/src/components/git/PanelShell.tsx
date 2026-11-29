@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useFocusTrap } from '../../lib/focus';
 
 /**
  * Chrome for the worktree / rebase panels. They render as a centred modal in
@@ -19,6 +20,8 @@ export function PanelShell({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(sheetRef, !inline);
   if (inline) {
     return (
       <div className="flex max-h-64 min-h-0 shrink-0 flex-col border-t border-border-hairline bg-surface-1">
@@ -32,9 +35,13 @@ export function PanelShell({
       onClick={onClose}
     >
       <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={{ width }}
-        className="material-sheet mt-[8vh] flex max-w-[94vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
+        className="material-sheet mt-[8vh] flex max-w-[94vw] animate-sheet-in motion-reduce:animate-none flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
         {children}
       </div>

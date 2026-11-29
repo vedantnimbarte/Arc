@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   Bot,
@@ -57,6 +57,7 @@ export function WingmanPanel() {
   const [text, setText] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const historyId = useId();
 
   // Refresh spend when the panel opens and after each turn settles. Cheap
   // (a read of Wingman's own ledger) and it's the number that goes stale
@@ -90,7 +91,7 @@ export function WingmanPanel() {
         }
       >
         {isTauri && (
-          <Button onClick={() => void settingsWindowOpen().catch(() => {})}>Open settings</Button>
+          <Button onClick={() => void settingsWindowOpen('wingman').catch(() => {})}>Open settings</Button>
         )}
       </EmptyState>
     );
@@ -137,7 +138,7 @@ export function WingmanPanel() {
           }
           className="flex items-center gap-1 rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
-          <LayoutGrid size={12} strokeWidth={2.2} />
+          <LayoutGrid size={12} strokeWidth={2.2} aria-hidden />
           {pendingReview > 0 && (
             <span
               aria-hidden
@@ -153,7 +154,8 @@ export function WingmanPanel() {
             setShowHistory((v) => !v);
             if (!showHistory) void loadSessions();
           }}
-          aria-pressed={showHistory}
+          aria-expanded={showHistory}
+          aria-controls={showHistory ? historyId : undefined}
           title="Past conversations"
           aria-label="Past conversations"
           className={cn(
@@ -161,7 +163,7 @@ export function WingmanPanel() {
             showHistory ? 'bg-surface-3 text-fg-base' : 'text-fg-subtle',
           )}
         >
-          <HistoryIcon size={12} strokeWidth={2.2} />
+          <HistoryIcon size={12} strokeWidth={2.2} aria-hidden />
         </button>
         <button
           type="button"
@@ -170,15 +172,23 @@ export function WingmanPanel() {
           aria-label="New conversation"
           className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
-          <Plus size={12} strokeWidth={2.2} />
+          <Plus size={12} strokeWidth={2.2} aria-hidden />
         </button>
       </div>
 
-      {showHistory && <SessionList onPick={() => setShowHistory(false)} />}
+      {showHistory && (
+        <div id={historyId} className="shrink-0">
+          <SessionList onPick={() => setShowHistory(false)} />
+        </div>
+      )}
+      {/* Announces the turn starting and ending, not each streamed token. */}
+      <span role="status" className="sr-only">
+        {streaming ? 'Wingman is working' : chat.length > 0 ? 'Wingman finished' : ''}
+      </span>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {chat.length === 0 ? (
-          <p className="px-1 py-6 text-center font-display text-xs text-fg-subtle">
+          <p className="px-1 py-6 text-center font-display text-xs text-fg-muted">
             Ask Wingman about this project, or ask it to make a change.
           </p>
         ) : (
@@ -187,8 +197,8 @@ export function WingmanPanel() {
               <ChatRow key={i} item={item} />
             ))}
             {streaming && (
-              <div className="px-1 font-display text-2xs text-fg-subtle">
-                <span className="animate-pulse-soft">Working…</span>
+              <div className="px-1 font-display text-2xs text-fg-muted" aria-hidden>
+                <span className="animate-pulse-soft motion-reduce:animate-none">Working…</span>
               </div>
             )}
           </div>
@@ -220,16 +230,16 @@ export function WingmanPanel() {
             aria-label="Send to Wingman"
             title="Send (Enter)"
             className={cn(
-              'mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all active:scale-95',
+              'mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100',
               text.trim() && !streaming
                 ? 'bg-accent text-[#0d1a26]'
                 : 'bg-surface-1 text-fg-subtle',
             )}
           >
-            <ArrowUp size={12} strokeWidth={2.3} />
+            <ArrowUp size={12} strokeWidth={2.3} aria-hidden />
           </button>
         </div>
-        <div className="mt-1 flex items-center justify-between gap-2 px-1 font-display text-2xs tabular-nums text-fg-subtle">
+        <div className="mt-1 flex items-center justify-between gap-2 px-1 font-display text-2xs tabular-nums text-fg-muted">
           {/* Project spend to date. Wingman's own pitch is that you can see
               what the work costs, so it belongs in view, not behind a menu. */}
           <span title="What Wingman has spent on this project so far">
@@ -283,12 +293,14 @@ function SessionList({ onPick }: { onPick: () => void }) {
 
   if (loading && sessions.length === 0) {
     return (
-      <p className="bg-bg-chrome px-2 py-2 font-display text-2xs text-fg-subtle">Loading…</p>
+      <p role="status" className="bg-bg-chrome px-2 py-2 font-display text-2xs text-fg-muted">
+        Loading…
+      </p>
     );
   }
   if (sessions.length === 0) {
     return (
-      <p className="bg-bg-chrome px-2 py-2 font-display text-2xs text-fg-subtle">
+      <p className="bg-bg-chrome px-2 py-2 font-display text-2xs text-fg-muted">
         No past conversations yet.
       </p>
     );
@@ -304,6 +316,7 @@ function SessionList({ onPick }: { onPick: () => void }) {
               void resume(s.session_id);
               onPick();
             }}
+            aria-current={s.session_id === activeId || undefined}
             title={s.model ? `${s.model} · ${s.turns} turn(s)` : `${s.turns} turn(s)`}
             className={cn(
               'min-w-0 flex-1 rounded px-1 py-1 text-left transition-colors hover:bg-bg-hover',
@@ -313,7 +326,7 @@ function SessionList({ onPick }: { onPick: () => void }) {
             <span className="block truncate font-display text-2xs text-fg-base">
               {s.first_prompt || 'Untitled conversation'}
             </span>
-            <span className="block truncate font-display text-2xs text-fg-subtle">
+            <span className="block truncate font-display text-2xs text-fg-muted">
               {[s.model, `${s.turns} turn${s.turns === 1 ? '' : 's'}`]
                 .filter(Boolean)
                 .join(' · ')}
@@ -334,7 +347,7 @@ function SessionList({ onPick }: { onPick: () => void }) {
             aria-label="Forget this conversation"
             className="shrink-0 rounded p-1 text-fg-subtle opacity-0 transition-opacity hover:bg-bg-hover hover:text-status-err group-hover:opacity-100 focus-visible:opacity-100"
           >
-            <Trash2 size={10} strokeWidth={2} />
+            <Trash2 size={10} strokeWidth={2} aria-hidden />
           </button>
         </li>
       ))}
@@ -365,7 +378,7 @@ function ChatRow({ item }: { item: ChatItem }) {
       return (
         <Foldable
           label={item.name}
-          icon={<Wrench size={10} strokeWidth={2} />}
+          icon={<Wrench size={10} strokeWidth={2} aria-hidden />}
           tone={item.isError ? 'error' : 'normal'}
           body={[
             JSON.stringify(item.input, null, 2),
@@ -383,9 +396,9 @@ function ChatRow({ item }: { item: ChatItem }) {
           )}
         >
           {item.passed ? (
-            <ShieldCheck size={11} strokeWidth={2} className="mt-px shrink-0" />
+            <ShieldCheck size={11} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
           ) : (
-            <ShieldX size={11} strokeWidth={2} className="mt-px shrink-0" />
+            <ShieldX size={11} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
           )}
           <span className="min-w-0 break-words">{item.summary || (item.passed ? 'Checks passed' : 'Checks failed')}</span>
         </div>
@@ -415,32 +428,34 @@ function Foldable({
   markdown?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const bodyId = useId();
   return (
     <div className="px-1">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
+        aria-controls={open ? bodyId : undefined}
         className={cn(
           'flex w-full items-center gap-1 rounded px-1 py-0.5 font-display text-2xs transition-colors hover:bg-bg-hover',
-          tone === 'error' ? 'text-status-err' : 'text-fg-subtle',
+          tone === 'error' ? 'text-status-err' : 'text-fg-muted',
         )}
       >
         {open ? (
-          <ChevronDown size={10} strokeWidth={2.2} />
+          <ChevronDown size={10} strokeWidth={2.2} aria-hidden />
         ) : (
-          <ChevronRight size={10} strokeWidth={2.2} />
+          <ChevronRight size={10} strokeWidth={2.2} aria-hidden />
         )}
         {icon}
         <span className="truncate">{label}</span>
       </button>
       {open && markdown && (
-        <div className="mt-1 max-h-64 overflow-auto rounded bg-bg-base px-2 py-1.5 text-fg-muted">
+        <div id={bodyId} className="mt-1 max-h-64 overflow-auto rounded bg-bg-base px-2 py-1.5 text-fg-muted">
           <ChatMarkdown text={body} />
         </div>
       )}
       {open && !markdown && (
-        <pre className="mt-1 max-h-64 overflow-auto rounded bg-bg-base px-2 py-1.5 font-mono text-2xs leading-relaxed text-fg-muted">
+        <pre id={bodyId} className="mt-1 max-h-64 overflow-auto rounded bg-bg-base px-2 py-1.5 font-mono text-2xs leading-relaxed text-fg-muted">
           {body}
         </pre>
       )}

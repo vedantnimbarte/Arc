@@ -89,7 +89,7 @@ export function StatusBar() {
           label={branch}
           title="Show changes"
         >
-          {changed > 0 && <span className="shrink-0 text-fg-subtle">{changed} changed</span>}
+          {changed > 0 && <span className="shrink-0 text-fg-muted">{changed} changed</span>}
         </Item>
       )}
 
@@ -132,6 +132,17 @@ export function StatusBar() {
           danger={topLimit?.severity === 'critical'}
         />
       )}
+
+      {/* Always mounted so a change is announced: a live region that appears
+          with its first message often isn't. */}
+      <div role="status" className="sr-only">
+        {[
+          waitingCount > 0 && `${waitingCount} agent${waitingCount === 1 ? '' : 's'} waiting on you`,
+          broadcastInput && 'Broadcasting keystrokes to every terminal',
+        ]
+          .filter(Boolean)
+          .join('. ')}
+      </div>
 
       <Suspense fallback={null}>
         {usageAnchor && <UsagePopover anchor={usageAnchor} onClose={() => setUsageAnchor(null)} />}
@@ -177,7 +188,7 @@ function Item({
       className={cn(
         'flex h-[22px] max-w-[260px] items-center gap-1.5 rounded-md px-2 transition-colors',
         'hover:bg-surface-2 hover:text-fg-base',
-        'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/40',
+        'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/85',
         danger ? 'text-status-err' : warn ? 'text-status-warn' : accent && 'text-accent-bright',
       )}
     >

@@ -180,7 +180,7 @@ export function EmptyWorkspace({ onOpenCommandPalette }: Props) {
             <Pencil
               size={11}
               strokeWidth={1.9}
-              className="text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100"
+              className="text-fg-muted opacity-0 transition-opacity group-hover:opacity-100"
             />
           </button>
         )}
@@ -236,7 +236,7 @@ export function EmptyWorkspace({ onOpenCommandPalette }: Props) {
                         <span className="shrink-0 font-display text-sm text-fg-base">
                           {basename(path)}
                         </span>
-                        <span className="truncate font-mono text-2xs text-fg-subtle">
+                        <span className="truncate font-mono text-2xs text-fg-muted">
                           {shortPath(path)}
                         </span>
                       </button>
@@ -244,7 +244,7 @@ export function EmptyWorkspace({ onOpenCommandPalette }: Props) {
                         onClick={() => useFiles.getState().removeRecentRoot(path)}
                         aria-label={`Remove ${basename(path)} from recent folders`}
                         title="Remove from list"
-                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded text-fg-subtle opacity-0 transition-opacity hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100"
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded text-fg-muted opacity-0 transition-opacity hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100"
                       >
                         <X size={12} strokeWidth={2} />
                       </button>
@@ -253,7 +253,7 @@ export function EmptyWorkspace({ onOpenCommandPalette }: Props) {
                 </ul>
               </section>
             )}
-            <p className="mt-10 max-w-md font-display text-sm leading-relaxed text-fg-subtle">
+            <p className="mt-10 max-w-md font-display text-sm leading-relaxed text-fg-muted">
               Arc has two modes, switched at the top right.{' '}
               <span className="text-fg-muted">Agent</span>: describe a change and review what the
               agent writes. <span className="text-fg-muted">Editor</span>: files, panes and a
@@ -409,10 +409,10 @@ function BuildComposer({ agentReady }: { agentReady: boolean }) {
           rows={2}
           placeholder="Describe what you want to build or change"
           aria-label="Prompt for your agent"
-          className="w-full resize-none bg-transparent text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
+          className="w-full resize-none bg-transparent text-sm text-fg-base placeholder:text-fg-muted focus:outline-none"
         />
         <div className="mt-2 flex items-center gap-2">
-          <span className="text-xs text-fg-subtle">
+          <span className="text-xs text-fg-muted">
             {agentReady
               ? 'Enter sends it to a running agent, or to Claude Code'
               : 'No agent found. Install Claude Code or start an agent CLI; until then, Enter copies the prompt.'}
@@ -463,7 +463,7 @@ function Start({
     >
       <Icon size={16} strokeWidth={1.8} className="shrink-0 text-fg-muted" />
       <span className="flex-1 truncate">{title}</span>
-      {kbd && <kbd className="text-2xs font-normal text-fg-subtle">{kbd}</kbd>}
+      {kbd && <kbd className="text-2xs font-normal text-fg-muted">{kbd}</kbd>}
     </button>
   );
 }

@@ -16,6 +16,7 @@ import {
 import { splitRepoKey, useGitHub } from '../../state/github';
 import { askConfirm } from '../../state/confirm';
 import { cn } from '../../lib/cn';
+import { Input } from '../ui';
 import { Select } from '../Select';
 import { ListRow, laneEnds } from './ListRow';
 import { issueGlyph } from './stateGlyph';
@@ -214,7 +215,7 @@ export function IssuesView() {
 function EmptyDetail() {
   return (
     <div className="flex h-full items-center justify-center px-8">
-      <p className="max-w-xs text-center font-display text-xs text-fg-subtle">
+      <p className="max-w-xs text-center font-display text-xs text-fg-muted">
         Pick an issue to read it and its comments.
       </p>
     </div>
@@ -363,23 +364,25 @@ function NewIssueForm({
   return (
     <div className="flex h-full flex-col p-5">
       <h2 className="font-display text-lg font-semibold tracking-tight text-fg-base">New issue</h2>
-      <p className="mt-0.5 font-display text-2xs text-fg-subtle">
+      <p className="mt-0.5 font-display text-2xs text-fg-muted">
         {owner}/{name}
       </p>
 
-      <input
+      <Input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Title"
+        aria-label="Issue title"
         autoFocus
-        className="mt-3 h-8 rounded-lg bg-surface-1 px-2.5 font-display text-sm text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle/70 focus:outline-none focus:shadow-focus"
+        className="mt-3"
       />
 
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder="Describe the problem, and what you expected instead."
-        className="mt-2 min-h-0 flex-1 resize-none rounded-lg bg-surface-1 p-2.5 font-display text-xs leading-relaxed text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle/70 focus:outline-none focus:shadow-focus"
+        aria-label="Issue description"
+        className="mt-2 min-h-0 flex-1 resize-none rounded-lg bg-surface-1 p-2.5 font-display text-xs leading-relaxed text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-muted focus:outline-none focus:shadow-focus"
       />
 
       {labels.length > 0 && (
@@ -423,7 +426,7 @@ function NewIssueForm({
         <div className="flex-1" />
         <button
           onClick={() => void shellOpenExternal(`https://github.com/${owner}/${name}/issues/new`)}
-          className="flex items-center gap-1 font-display text-2xs text-fg-subtle transition-colors hover:text-fg-muted focus-visible:outline-none focus-visible:shadow-focus"
+          className="flex items-center gap-1 font-display text-2xs text-fg-muted transition-colors hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
         >
           <ExternalLink size={10} strokeWidth={2} />
           Open on github.com

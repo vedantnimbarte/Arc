@@ -16,6 +16,7 @@ import { askConfirm } from '../state/confirm';
 import { Tooltip } from './Tooltip';
 import { EmptyState } from './ui';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 
 const PANEL_W = 340;
 /** Approximate rendered height, used only to keep the panel on screen. */
@@ -64,6 +65,7 @@ export function NotificationCenter() {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, open && !!pos);
   const unread = unreadCount(items);
 
   useLayoutEffect(() => {
@@ -144,7 +146,8 @@ export function NotificationCenter() {
         <button
           ref={btnRef}
           onClick={() => setOpen((o) => !o)}
-          aria-label="Notifications"
+          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+          aria-haspopup="dialog"
           aria-expanded={open}
           className={cn(
             'group relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md',
@@ -159,6 +162,7 @@ export function NotificationCenter() {
             // A count past nine stops being a number you read and becomes a
             // shape you notice, so it caps.
             <span
+              aria-hidden
               className={cn(
                 'absolute -right-0.5 -top-0.5 flex h-[13px] min-w-[13px] items-center justify-center',
                 'rounded-full bg-accent px-[3px] font-display text-[9px] font-bold leading-none',
@@ -170,6 +174,10 @@ export function NotificationCenter() {
           )}
         </button>
       </Tooltip>
+      {/* Spoken when the count changes; mounted always so the first one is. */}
+      <span role="status" className="sr-only">
+        {unread > 0 ? `${unread} unread notification${unread === 1 ? '' : 's'}` : ''}
+      </span>
 
       {open &&
         pos &&
@@ -177,6 +185,8 @@ export function NotificationCenter() {
         createPortal(
           <div
             ref={panelRef}
+            role="dialog"
+            aria-label="Notifications"
             style={{ position: 'fixed', top: pos.top, left: pos.left, width: PANEL_W }}
             className="z-50 flex max-h-[calc(100vh-16px)] animate-popover-in flex-col overflow-hidden rounded-lg bg-bg-panel shadow-sheet"
           >
@@ -193,7 +203,7 @@ export function NotificationCenter() {
                   'flex h-7 w-7 items-center justify-center rounded-md transition-colors',
                   managing
                     ? 'bg-surface-3 text-fg-base'
-                    : 'text-fg-subtle hover:bg-surface-2 hover:text-fg-base',
+                    : 'text-fg-muted hover:bg-surface-2 hover:text-fg-base',
                 )}
               >
                 <Settings2 size={12} strokeWidth={2} />
@@ -245,7 +255,7 @@ function Row({
     <div
       className={cn(
         'group/row flex items-start gap-2 px-3 py-2 transition-colors',
-        clickable && 'cursor-pointer hover:bg-surface-2',
+        clickable && 'cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2',
       )}
       onClick={clickable ? () => onGo(n) : undefined}
       role={clickable ? 'button' : undefined}
@@ -284,7 +294,7 @@ function Row({
           {n.title}
         </div>
         {n.body && (
-          <div className="truncate font-display text-2xs text-fg-subtle" title={n.body}>
+          <div className="truncate font-display text-2xs text-fg-muted" title={n.body}>
             {n.body}
           </div>
         )}
@@ -292,7 +302,7 @@ function Row({
       {/* Dismiss swaps in over the time on hover or focus. It stays in the
           layout (opacity, not display) so Tab can always reach it. */}
       <span className="relative flex shrink-0 justify-end pt-0.5">
-        <span className="font-display text-2xs tabular-nums text-fg-subtle transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0">
+        <span className="font-display text-2xs tabular-nums text-fg-muted transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0">
           {relativeTime(n.at)}
         </span>
         <button
@@ -321,11 +331,11 @@ function SourceSettings() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-      <p className="pb-2 font-display text-2xs leading-relaxed text-fg-subtle">
+      <p className="pb-2 font-display text-2xs leading-relaxed text-fg-muted">
         Choose what shows up here. Sources with Alert on also pop up a system
         notification, but only while Arc is in the background.
       </p>
-      <div className="flex items-center gap-2 pb-1 font-display text-2xs text-fg-subtle">
+      <div className="flex items-center gap-2 pb-1 font-display text-2xs text-fg-muted">
         <span className="flex-1">Source</span>
         <span className="w-10 text-center">Show</span>
         <span className="w-10 text-center">Alert</span>
@@ -385,7 +395,7 @@ function Toggle({
         'disabled:opacity-30',
         on
           ? 'bg-accent text-[#0d1a26] hover:bg-accent-bright'
-          : 'bg-surface-2 text-fg-subtle hover:bg-surface-3 hover:text-fg-muted',
+          : 'bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg-base',
       )}
     >
       {icon}

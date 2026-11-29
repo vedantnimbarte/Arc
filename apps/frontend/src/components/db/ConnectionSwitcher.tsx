@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronsUpDown, Loader2, Pencil, Plug, PlugZap, Plus, Trash2 } from 'lucide-react';
 import type { DbConnection } from '../../lib/tauri';
 import { cn } from '../../lib/cn';
+import { rovingKeyDown } from '../../lib/focus';
 import { EnvBadge, EnvDot, envOf } from './chrome';
 
 const BACKEND_LABEL = { postgres: 'PostgreSQL', mysql: 'MySQL', sqlite: 'SQLite' } as const;
@@ -48,13 +49,25 @@ export function ConnectionSwitcher({
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    // Land on the active connection (or the first) so arrows can move from it.
+    (
+      list.current?.querySelector<HTMLElement>('[data-conn][aria-current="true"]') ??
+      list.current?.querySelector<HTMLElement>('[data-conn]')
+    )?.focus();
     const away = (e: MouseEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const inside = list.current?.contains(document.activeElement);
+      setOpen(false);
+      if (inside) trigger.current?.focus();
+    };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc);
     return () => {
@@ -69,10 +82,12 @@ export function ConnectionSwitcher({
     <div ref={root} className="relative shrink-0 p-2">
       <div className="flex items-center gap-1">
         <button
+          ref={trigger}
           type="button"
           onClick={() => setOpen((o) => !o)}
-          aria-haspopup="listbox"
           aria-expanded={open}
+          aria-controls="db-connection-list"
+          aria-label={active ? `Connection: ${active.name}. Switch connection` : 'Choose a connection'}
           className={cn(
             'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors',
             'focus-visible:outline-none focus-visible:shadow-focus',
@@ -87,7 +102,7 @@ export function ConnectionSwitcher({
                 <span className="block truncate font-display text-xs font-semibold text-fg-base">
                   {active.name}
                 </span>
-                <span className="block truncate font-display text-2xs text-fg-subtle">
+                <span className="block truncate font-display text-2xs text-fg-muted">
                   {BACKEND_LABEL[active.backend]} · {shortUrl(active.url)}
                 </span>
               </span>
@@ -95,7 +110,7 @@ export function ConnectionSwitcher({
           ) : (
             <span className="min-w-0 flex-1 font-display text-xs text-fg-muted">Choose a connection</span>
           )}
-          <ChevronsUpDown size={12} className="shrink-0 text-fg-subtle" />
+          <ChevronsUpDown size={12} className="shrink-0 text-fg-subtle" aria-hidden />
         </button>
 
         {active && (
@@ -114,7 +129,7 @@ export function ConnectionSwitcher({
             )}
           >
             {connecting ? (
-              <Loader2 size={13} className="animate-spin" />
+              <Loader2 size={13} className="animate-spin motion-reduce:animate-none" />
             ) : connected ? (
               <PlugZap size={13} />
             ) : (
@@ -126,8 +141,11 @@ export function ConnectionSwitcher({
 
       {open && (
         <div
-          role="listbox"
+          ref={list}
+          id="db-connection-list"
+          role="group"
           aria-label="Connections"
+          onKeyDown={(e) => rovingKeyDown(e, '[data-conn]')}
           className="absolute inset-x-2 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-lg bg-bg-panel p-1 shadow-sheet ring-1 ring-edge-2"
         >
           {connections.map((c) => {
@@ -136,8 +154,6 @@ export function ConnectionSwitcher({
             return (
               <div
                 key={c.id}
-                role="option"
-                aria-selected={isActive}
                 className={cn(
                   'group flex items-center gap-2 rounded-md px-2 py-1.5',
                   isActive ? 'bg-surface-2' : 'hover:bg-surface-1',
@@ -145,8 +161,11 @@ export function ConnectionSwitcher({
               >
                 <button
                   type="button"
+                  data-conn
+                  aria-current={isActive}
                   onClick={() => {
                     setOpen(false);
+                    trigger.current?.focus();
                     if (!isActive) onSelect(c);
                   }}
                   className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none"
@@ -158,14 +177,14 @@ export function ConnectionSwitcher({
                       {e && <EnvBadge env={e} />}
                       {c.ssh && (
                         <span
-                          className="shrink-0 rounded bg-surface-2 px-1 font-display text-[10px] leading-4 text-fg-subtle"
+                          className="shrink-0 rounded bg-surface-2 px-1 font-display text-[10px] leading-4 text-fg-muted"
                           title={`Through SSH ${c.ssh.user}@${c.ssh.host}`}
                         >
                           SSH
                         </span>
                       )}
                     </span>
-                    <span className="block truncate font-display text-2xs text-fg-subtle">
+                    <span className="block truncate font-display text-2xs text-fg-muted">
                       {BACKEND_LABEL[c.backend]} · {shortUrl(c.url)}
                     </span>
                   </span>
@@ -198,7 +217,7 @@ export function ConnectionSwitcher({
               </div>
             );
           })}
-          <div className="my-1 h-px bg-edge-1" />
+          <div aria-hidden className="my-1 h-px bg-edge-1" />
           <button
             type="button"
             onClick={() => {

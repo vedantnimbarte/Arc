@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -17,6 +17,7 @@ import {
 } from '../lib/tauri';
 import { useFiles } from '../state/files';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 
 /** Where the popover hangs off its trigger, in viewport coordinates. */
 export interface BranchPickerAnchor {
@@ -83,6 +84,9 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
   const [switching, setSwitching] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  useFocusTrap(dialogRef);
 
   // Fetch on open + after a successful checkout (which closes & re-opens
   // the modal via the parent).
@@ -180,6 +184,9 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
   return createPortal(
     <div className="fixed inset-0 z-[60]" onMouseDown={onClose}>
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-label="Switch branch"
         onMouseDown={(e) => e.stopPropagation()}
         style={{ position: 'fixed', width: WIDTH, ...pos }}
         className="material-sheet flex max-w-[92vw] animate-popover-in flex-col overflow-hidden rounded-md shadow-sheet ring-1 ring-edge-2"
@@ -192,28 +199,34 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={flat.length ? `${listId}-${selected}` : undefined}
+            aria-label="Switch branch"
             placeholder="switch branch…"
-            className="flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            className="flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-muted focus:outline-none"
             autoComplete="off"
             spellCheck={false}
             disabled={!!switching}
           />
           {loading && (
-            <Loader2 size={11} className="animate-spin text-fg-subtle" />
+            <Loader2 size={11} className="animate-spin text-fg-subtle" role="status" aria-label="Loading branches" />
           )}
-          <kbd className="font-mono text-2xs text-fg-subtle">esc</kbd>
+          <kbd className="font-mono text-2xs text-fg-muted">esc</kbd>
         </div>
 
         {/* Error tray (only visible on a failed checkout) */}
         {error && (
-          <div className="flex items-start gap-2 border-b border-border-hairline bg-status-err/[0.08] px-3.5 py-2 font-display text-xs text-status-err/90">
+          <div role="alert" className="flex items-start gap-2 border-b border-border-hairline bg-status-err/[0.08] px-3.5 py-2 font-display text-xs text-status-err/90">
             <AlertTriangle size={11} strokeWidth={2.1} className="mt-[1px] shrink-0" />
             <span className="line-clamp-2 break-words">{error}</span>
           </div>
         )}
 
         {/* Body — sectioned branch list */}
-        <div className="max-h-[min(400px,50vh)] overflow-y-auto py-1">
+        <div id={listId} role="listbox" aria-label="Branches" className="max-h-[min(400px,50vh)] overflow-y-auto py-1">
           {!isTauri && (
             <EmptyState text="branch list is unavailable in web preview" />
           )}
@@ -239,6 +252,7 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
               <SectionLabel label="Current" />
               <BranchRow
                 branch={current}
+                id={`${listId}-${indexOf(current)}`}
                 isSelected={indexOf(current) === selected}
                 switching={switching === current.name}
                 onHover={() => setSelected(indexOf(current))}
@@ -254,7 +268,8 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
                 <BranchRow
                   key={b.name}
                   branch={b}
-                  isSelected={indexOf(b) === selected}
+                  id={`${listId}-${indexOf(b)}`}
+                isSelected={indexOf(b) === selected}
                   switching={switching === b.name}
                   onHover={() => setSelected(indexOf(b))}
                   onPick={() => void doCheckout(b)}
@@ -270,7 +285,8 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
                 <BranchRow
                   key={b.name}
                   branch={b}
-                  isSelected={indexOf(b) === selected}
+                  id={`${listId}-${indexOf(b)}`}
+                isSelected={indexOf(b) === selected}
                   switching={switching === b.name}
                   onHover={() => setSelected(indexOf(b))}
                   onPick={() => void doCheckout(b)}
@@ -281,7 +297,7 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
         </div>
 
         {/* Footer — kbd hints + total count */}
-        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-subtle">
+        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-muted">
           <span>
             <kbd className="font-mono">↑↓</kbd> select ·{' '}
             <kbd className="font-mono">return</kbd> checkout ·{' '}
@@ -301,11 +317,11 @@ export function BranchPicker({ anchor, root: rootProp, onClose, onCheckedOut }: 
 
 function SectionLabel({ label, count }: { label: string; count?: number }) {
   return (
-    <div className="flex items-center gap-1.5 px-3.5 pb-1 pt-2 font-display text-2xs text-fg-subtle/80">
+    <div className="flex items-center gap-1.5 px-3.5 pb-1 pt-2 font-display text-2xs text-fg-muted">
       <span className="h-px flex-1 bg-border-hairline/60" />
       <span>{label}</span>
       {count !== undefined && (
-        <span className="tabular-nums text-fg-subtle/60">· {count}</span>
+        <span className="tabular-nums text-fg-muted">· {count}</span>
       )}
       <span className="h-px w-3 bg-border-hairline/60" />
     </div>
@@ -318,9 +334,10 @@ interface RowProps {
   switching: boolean;
   onHover: () => void;
   onPick: () => void;
+  id: string;
 }
 
-function BranchRow({ branch, isSelected, switching, onHover, onPick }: RowProps) {
+function BranchRow({ branch, isSelected, switching, onHover, onPick, id }: RowProps) {
   const Icon = branch.remote ? Cloud : GitBranch;
   const remotePrefix = branch.remote ? branch.name.split('/')[0] : null;
   const localName = branch.remote
@@ -329,6 +346,10 @@ function BranchRow({ branch, isSelected, switching, onHover, onPick }: RowProps)
 
   return (
     <button
+      id={id}
+      role="option"
+      aria-selected={isSelected}
+      tabIndex={-1}
       onMouseEnter={onHover}
       onClick={onPick}
       disabled={switching || branch.current}
@@ -346,7 +367,7 @@ function BranchRow({ branch, isSelected, switching, onHover, onPick }: RowProps)
           'relative inline-flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full',
           branch.current
             ? 'bg-accent-soft text-fg-base shadow-[inset_0_0_0_1px_theme(colors.edge.2)]'
-            : 'text-fg-subtle',
+            : 'text-fg-muted',
         )}
       >
         <Icon size={11} strokeWidth={2.1} />
@@ -362,7 +383,7 @@ function BranchRow({ branch, isSelected, switching, onHover, onPick }: RowProps)
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-1.5">
           {remotePrefix && (
-            <span className="font-mono text-xs text-fg-subtle">
+            <span className="font-mono text-xs text-fg-muted">
               {remotePrefix}/
             </span>
           )}
@@ -381,20 +402,20 @@ function BranchRow({ branch, isSelected, switching, onHover, onPick }: RowProps)
             </span>
           )}
           {branch.upstream && !branch.remote && !branch.current && (
-            <span className="truncate font-mono text-2xs text-fg-subtle/80">
+            <span className="truncate font-mono text-2xs text-fg-muted">
               → {branch.upstream}
             </span>
           )}
         </div>
         {branch.subject && (
-          <div className="mt-0.5 truncate font-display text-2xs text-fg-subtle">
+          <div className="mt-0.5 truncate font-display text-2xs text-fg-muted">
             {branch.subject}
           </div>
         )}
       </div>
 
       {/* Trailing meta column */}
-      <div className="flex shrink-0 items-center gap-2.5 font-mono text-2xs text-fg-subtle tabular-nums">
+      <div className="flex shrink-0 items-center gap-2.5 font-mono text-2xs text-fg-muted tabular-nums">
         {branch.head_short && <span>{branch.head_short}</span>}
         <span className="w-[36px] text-right">{formatAge(branch.time * 1000)}</span>
         {isSelected && !switching && !branch.current && (
@@ -410,7 +431,7 @@ function BranchRow({ branch, isSelected, switching, onHover, onPick }: RowProps)
 
 function EmptyState({ text, icon }: { text: string; icon?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-center gap-1.5 px-4 py-8 font-display text-xs italic text-fg-subtle">
+    <div className="flex items-center justify-center gap-1.5 px-4 py-8 font-display text-xs italic text-fg-muted">
       {icon}
       {text}
     </div>

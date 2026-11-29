@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bot, X } from 'lucide-react';
 import { useWorkspace } from '../state/workspace';
 import { Button } from './ui';
+import { useFocusTrap } from '../lib/focus';
 
 /**
  * Collects the one argument Wingman's pilot/headless modes need before
@@ -17,6 +18,9 @@ export function WingmanPromptDialog() {
 
   const [text, setText] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Tab stays inside, and focus goes back to the launcher on close.
+  useFocusTrap(dialogRef, !!prompt);
 
   useEffect(() => {
     if (!prompt) return;
@@ -46,15 +50,26 @@ export function WingmanPromptDialog() {
       onClick={cancel}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wingman-prompt-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') cancel();
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            cancel();
+          }
         }}
-        className="material-sheet mt-[18vh] flex w-[520px] max-w-[92vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
+        className="material-sheet mt-[18vh] flex w-[520px] max-w-[92vw] animate-sheet-in flex-col motion-reduce:animate-none overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
         <div className="flex items-center justify-between px-4 pt-3">
-          <div className="flex items-center gap-2 font-display text-sm font-medium tracking-tight text-fg-base">
-            <Bot size={13} strokeWidth={2} className="text-fg-subtle" />
+          <div
+            id="wingman-prompt-title"
+            className="flex items-center gap-2 font-display text-sm font-medium tracking-tight text-fg-base"
+          >
+            <Bot size={13} strokeWidth={2} className="text-fg-subtle" aria-hidden />
             {title}
           </div>
           <button
@@ -63,7 +78,7 @@ export function WingmanPromptDialog() {
             title="Close (Esc)"
             className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
           >
-            <X size={11} strokeWidth={2.2} />
+            <X size={11} strokeWidth={2.2} aria-hidden />
           </button>
         </div>
 
@@ -97,7 +112,7 @@ export function WingmanPromptDialog() {
           </Button>
           <Button size="sm" variant="primary" onClick={submit} disabled={!text.trim()}>
             Start
-            <ArrowRight size={11} strokeWidth={2.4} />
+            <ArrowRight size={11} strokeWidth={2.4} aria-hidden />
           </Button>
         </div>
       </div>

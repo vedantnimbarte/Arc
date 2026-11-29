@@ -14,6 +14,7 @@ import {
 } from '../lib/tauri';
 import { useWorkspace } from '../state/workspace';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 
 interface Props {
   open: boolean;
@@ -31,6 +32,8 @@ export function CommandBlocks({ open, onClose }: Props) {
   const [rows, setRows] = useState<CommandRecord[]>([]);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, open);
 
   useEffect(() => {
     if (!open || !isTauri) {
@@ -85,27 +88,38 @@ export function CommandBlocks({ open, onClose }: Props) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command blocks"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="material-sheet mt-[10vh] flex max-h-[80vh] w-[720px] max-w-[94vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        className="material-sheet mt-[10vh] flex max-h-[80vh] w-[720px] max-w-[94vw] animate-sheet-in motion-reduce:animate-none flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
         <div className="flex items-center gap-2 border-b border-border-hairline px-3.5 py-2.5">
-          <SquareTerminal size={13} strokeWidth={2.1} className="text-fg-subtle" />
+          <SquareTerminal size={13} strokeWidth={2.1} className="text-fg-subtle" aria-hidden />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && onClose()}
+            aria-label="Filter command blocks"
             placeholder="filter command blocks…"
             className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-subtle focus:outline-none"
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="font-mono text-2xs text-fg-subtle">esc</kbd>
+          <kbd className="font-mono text-2xs text-fg-subtle" aria-hidden>esc</kbd>
         </div>
 
         <div className="flex-1 overflow-y-auto p-2">
           {rows.length === 0 && (
-            <div className="flex items-center justify-center gap-1.5 px-4 py-8 font-display text-xs italic text-fg-subtle">
+            <div className="flex items-center justify-center gap-1.5 px-4 py-8 font-display text-xs italic text-fg-muted">
               {isTauri ? (
                 <>
                   <Search size={11} strokeWidth={2} />
@@ -131,9 +145,12 @@ export function CommandBlocks({ open, onClose }: Props) {
               >
                 <div className="flex items-center gap-2 px-2.5 py-1.5">
                   <button
+                    type="button"
                     onClick={() => (hasOutput ? toggle(row.id) : undefined)}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left"
                     title={hasOutput ? 'Toggle output' : undefined}
+                    aria-expanded={hasOutput ? isOpen : undefined}
+                    aria-controls={hasOutput && isOpen ? `cmd-block-out-${row.id}` : undefined}
                   >
                     {hasOutput ? (
                       isOpen ? (
@@ -149,10 +166,11 @@ export function CommandBlocks({ open, onClose }: Props) {
                       {row.command}
                     </span>
                   </button>
-                  <span className="shrink-0 font-display text-2xs text-fg-subtle">
+                  <span className="shrink-0 font-display text-2xs text-fg-muted">
                     {formatAge(row.started_at)}
                   </span>
                   <button
+                    type="button"
                     onClick={() => void pasteInto(row.command)}
                     className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border-subtle px-1.5 py-0.5 font-display text-2xs text-fg-muted transition-colors hover:border-border-strong hover:text-fg-base"
                     title="Paste into the active terminal"
@@ -163,7 +181,7 @@ export function CommandBlocks({ open, onClose }: Props) {
                 </div>
 
                 {isOpen && hasOutput && (
-                  <div className="border-t border-border-hairline px-2.5 py-2">
+                  <div id={`cmd-block-out-${row.id}`} className="border-t border-border-hairline px-2.5 py-2">
                     <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-fg-muted">
                       {row.output_excerpt}
                     </pre>
@@ -174,11 +192,14 @@ export function CommandBlocks({ open, onClose }: Props) {
           })}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-subtle">
+        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-muted">
           <span>
             <kbd className="font-mono">esc</kbd> close · click a block to expand output
           </span>
           <span className="tabular-nums">{rows.length} blocks</span>
+        </div>
+        <div role="status" aria-live="polite" className="sr-only">
+          {rows.length} command {rows.length === 1 ? 'block' : 'blocks'}
         </div>
       </div>
     </div>
@@ -188,7 +209,7 @@ export function CommandBlocks({ open, onClose }: Props) {
 function StatusBadge({ ok, failed, code }: { ok: boolean; failed: boolean; code: number | null }) {
   if (ok)
     return (
-      <span className="shrink-0 rounded px-1 font-mono text-2xs text-status-ok" title="exit 0">
+      <span className="shrink-0 rounded px-1 font-mono text-2xs text-status-ok" title="exit 0" role="img" aria-label="exit 0">
         ✓
       </span>
     );
@@ -197,12 +218,13 @@ function StatusBadge({ ok, failed, code }: { ok: boolean; failed: boolean; code:
       <span
         className="shrink-0 rounded bg-status-err/15 px-1 font-mono text-2xs text-status-err"
         title={`exit ${code}`}
+        aria-label={`exit ${code}`}
       >
         {code}
       </span>
     );
   return (
-    <span className="shrink-0 rounded px-1 font-mono text-2xs text-fg-subtle" title="no exit code (no shell integration)">
+    <span className="shrink-0 rounded px-1 font-mono text-2xs text-fg-subtle" title="no exit code (no shell integration)" role="img" aria-label="no exit code">
       ·
     </span>
   );

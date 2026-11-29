@@ -105,11 +105,11 @@ export function SchemaDiff({ active, schemas, connections, onSendToEditor, onClo
     <div className="flex h-full min-h-0 flex-col">
       <ToolWindowHeader actions={<ToolButton icon={X} label="Back to results" onClick={onClose} />}>
         <span className="flex min-w-0 items-center gap-1.5 px-1">
-          <GitCompareArrows size={12} className="shrink-0 text-fg-subtle" />
+          <GitCompareArrows size={12} className="shrink-0 text-fg-subtle" aria-hidden />
           <span className="font-display text-xs font-medium text-fg-base">Compare schemas</span>
         </span>
         {others.length === 0 ? (
-          <span className="px-1 font-display text-xs text-fg-subtle">
+          <span className="px-1 font-display text-xs text-fg-muted">
             Save another {active.backend} connection to compare against.
           </span>
         ) : (
@@ -137,19 +137,28 @@ export function SchemaDiff({ active, schemas, connections, onSendToEditor, onClo
               <span className="font-mono text-fg-base">{source}</span>
             </button>
             <button type="button" onClick={() => void compare()} disabled={loading || !other} className={primaryBtn}>
-              {loading && <Loader2 size={11} className="animate-spin" />}
+              {loading && <Loader2 size={11} className="animate-spin motion-reduce:animate-none" aria-hidden />}
               {loaded ? 'Compare again' : 'Compare'}
             </button>
           </>
         )}
       </ToolWindowHeader>
 
-      {error && <p className="border-b border-status-err/25 bg-status-err/[0.08] px-3 py-1.5 font-mono text-xs text-status-err">{error}</p>}
+      <span role="status" aria-live="polite" className="sr-only">
+        {loading
+          ? 'Comparing schemas'
+          : diffs
+            ? diffs.length === 0
+              ? 'The schemas match.'
+              : `${diffs.length} table${diffs.length === 1 ? '' : 's'} differ`
+            : ''}
+      </span>
+      {error && <p role="alert" className="border-b border-status-err/25 bg-status-err/[0.08] px-3 py-1.5 font-mono text-xs text-status-err">{error}</p>}
 
       {diffs && (
         <div className="flex min-h-0 flex-1">
           <div className="w-72 shrink-0 overflow-auto border-r border-edge-1">
-            <div className="flex h-7 items-center gap-2 border-b border-edge-1 px-3 font-display text-2xs text-fg-subtle">
+            <div className="flex h-7 items-center gap-2 border-b border-edge-1 px-3 font-display text-2xs text-fg-muted">
               {diffs.length === 0 ? 'The schemas match.' : `${diffs.length} table${diffs.length === 1 ? '' : 's'} differ`}
             </div>
             {diffs.map((d) => {
@@ -169,7 +178,7 @@ export function SchemaDiff({ active, schemas, connections, onSendToEditor, onClo
                         key={i}
                         className={cn(
                           'flex gap-1 font-mono text-2xs',
-                          c.unsupported ? 'text-status-warn' : 'text-fg-subtle',
+                          c.unsupported ? 'text-status-warn' : 'text-fg-muted',
                         )}
                         title={c.unsupported ? c.sql.join('\n') : undefined}
                       >
@@ -185,7 +194,7 @@ export function SchemaDiff({ active, schemas, connections, onSendToEditor, onClo
           </div>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex h-7 shrink-0 items-center gap-1 border-b border-edge-1 px-3">
-              <span className="font-display text-2xs text-fg-subtle">
+              <span className="font-display text-2xs text-fg-muted">
                 SQL to run on <span className="font-mono text-fg-muted">{target}</span>
               </span>
               <span className="flex-1" />

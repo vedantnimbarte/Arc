@@ -65,7 +65,7 @@ export function FloatingLayout({ leaf, hostsRef, stageRef }: Props) {
             onClick={() => setCollapsed(false)}
             aria-label={`Show ${hidden} minimized ${hidden === 1 ? 'window' : 'windows'}`}
             title="Show stack"
-            className="flex w-7 shrink-0 flex-col items-center gap-1 self-start rounded-md py-2 text-fg-muted outline-none transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="flex w-7 shrink-0 flex-col items-center gap-1 self-start rounded-md py-2 text-fg-muted outline-none transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:ring-2 focus-visible:ring-accent/85"
           >
             <PanelLeftOpen size={14} strokeWidth={1.9} />
             <span className="font-display text-2xs tabular-nums">{hidden}</span>
@@ -82,7 +82,7 @@ export function FloatingLayout({ leaf, hostsRef, stageRef }: Props) {
                 onClick={() => setCollapsed(true)}
                 aria-label="Hide stack"
                 title="Hide stack"
-                className="flex h-6 w-6 items-center justify-center rounded text-fg-subtle outline-none transition-colors hover:bg-surface-3 hover:text-fg-base focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="flex h-6 w-6 items-center justify-center rounded text-fg-subtle outline-none transition-colors hover:bg-surface-3 hover:text-fg-base focus-visible:ring-2 focus-visible:ring-accent/85"
               >
                 <PanelLeftClose size={13} strokeWidth={1.9} />
               </button>
@@ -125,7 +125,7 @@ export function FloatingLayout({ leaf, hostsRef, stageRef }: Props) {
 }
 
 const cardAction =
-  'flex h-[22px] w-[22px] items-center justify-center rounded text-fg-muted outline-none hover:bg-surface-3 hover:text-fg-base focus-visible:ring-2 focus-visible:ring-accent/60';
+  'flex h-[22px] w-[22px] items-center justify-center rounded text-fg-muted outline-none hover:bg-surface-3 hover:text-fg-base focus-visible:ring-2 focus-visible:ring-accent/85';
 
 function StackCard({
   tabId,
@@ -245,7 +245,7 @@ function StackCard({
             onFocus={onPeek}
             onClick={() => setActive(tabId)}
             aria-label={`Go to ${tab.title}`}
-            className="absolute inset-0 flex items-center justify-center rounded-lg outline-none transition-colors duration-150 group-hover:bg-scrim-1 focus-visible:bg-scrim-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+            className="absolute inset-0 flex items-center justify-center rounded-lg outline-none transition-colors duration-150 group-hover:bg-scrim-1 focus-visible:bg-scrim-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/85"
           >
             <span className="translate-y-1 rounded-full bg-bg-panel px-3 py-1 font-display text-xs font-medium text-fg-base opacity-0 shadow-sheet ring-1 ring-edge-2 transition-all duration-150 ease-apple group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 motion-reduce:transition-none">
               Go to

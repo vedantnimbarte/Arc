@@ -47,6 +47,7 @@ import { useWorkspace } from '../../state/workspace';
 import { colorForAuthor } from './AuthorsSidebar';
 import { formatRelative } from './CommitList';
 import { cn } from '../../lib/cn';
+import { useMenuFocus } from '../../lib/focus';
 
 /** Commits per request. A sidebar shows ~15 at a time, so a page this size
  *  covers several screens of scrolling without a second round trip. */
@@ -269,10 +270,10 @@ export function CommitHistory({ root, onAmend }: Props) {
         </ul>
 
         {loading && (
-          <p className="px-2.5 py-2 font-display text-2xs text-fg-subtle">Loading…</p>
+          <p className="px-2.5 py-2 font-display text-2xs text-fg-muted">Loading…</p>
         )}
         {done && commits.length > 0 && (
-          <p className="px-2.5 py-2 font-display text-2xs text-fg-subtle/70">
+          <p className="px-2.5 py-2 font-display text-2xs text-fg-muted">
             {commits.length} commit{commits.length === 1 ? '' : 's'} · start of branch
           </p>
         )}
@@ -335,6 +336,7 @@ function CommitRow({
       <div
         role="button"
         tabIndex={0}
+        aria-expanded={expanded}
         onClick={onToggle}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -359,13 +361,13 @@ function CommitRow({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate font-display text-xs text-fg-base">
-              {commit.subject || <span className="italic text-fg-subtle">(no subject)</span>}
+              {commit.subject || <span className="italic text-fg-muted">(no subject)</span>}
             </span>
             {isMerge && (
               <GitMerge size={10} strokeWidth={2.2} className="shrink-0 text-fg-subtle" />
             )}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 font-display text-2xs text-fg-subtle">
+          <span className="mt-0.5 flex items-center gap-1.5 font-display text-2xs text-fg-muted">
             <span className="min-w-0 truncate" title={commit.email}>
               {commit.author}
             </span>
@@ -419,10 +421,10 @@ function CommitFiles({ commit, root }: { commit: GitLogEntry; root: string }) {
     return <p className="px-4 py-1 font-display text-2xs text-status-err/90">{error}</p>;
   }
   if (!files) {
-    return <p className="px-4 py-1 font-display text-2xs text-fg-subtle">Loading files…</p>;
+    return <p className="px-4 py-1 font-display text-2xs text-fg-muted">Loading files…</p>;
   }
   if (files.length === 0) {
-    return <p className="px-4 py-1 font-display text-2xs text-fg-subtle">No file changes.</p>;
+    return <p className="px-4 py-1 font-display text-2xs text-fg-muted">No file changes.</p>;
   }
 
   // The root commit has no parent to diff against; the empty tree stands in.
@@ -456,7 +458,7 @@ function CommitFiles({ commit, root }: { commit: GitLogEntry; root: string }) {
               {basename(f.path)}
             </span>
             {f.binary ? (
-              <span className="shrink-0 font-display text-2xs text-fg-subtle">bin</span>
+              <span className="shrink-0 font-display text-2xs text-fg-muted">bin</span>
             ) : (
               <Stat additions={f.additions} deletions={f.deletions} />
             )}
@@ -478,7 +480,7 @@ function Stat({ additions, deletions }: { additions: number; deletions: number }
 }
 
 function Hint({ children }: { children: React.ReactNode }) {
-  return <p className="px-3 py-2 font-display text-2xs leading-relaxed text-fg-subtle">{children}</p>;
+  return <p className="px-3 py-2 font-display text-2xs leading-relaxed text-fg-muted">{children}</p>;
 }
 
 // ── Menu ────────────────────────────────────────────────────────────────────
@@ -520,6 +522,7 @@ function CommitMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
+  const menuKeys = useMenuFocus(ref);
 
   // Keep the menu on screen — it opens at the pointer, which near the bottom
   // of a sidebar is exactly where a tall menu would run off.
@@ -551,6 +554,8 @@ function CommitMenu({
   const item = (icon: React.ReactNode, label: string, action: () => void, danger = false) => (
     <button
       key={label}
+      type="button"
+      role="menuitem"
       onClick={() => {
         action();
         onClose();
@@ -589,12 +594,13 @@ function CommitMenu({
       className={cn(
         'fixed z-[9999] min-w-[228px] rounded-xl p-1.5',
         'border border-border-strong bg-bg-panel',
-        'shadow-sheet animate-fade-in',
+        'shadow-sheet animate-fade-in motion-reduce:animate-none',
       )}
       role="menu"
       aria-label={`Actions for commit ${commit.short}`}
+      onKeyDown={menuKeys.onKeyDown}
     >
-      <div className="mx-1 mb-1 mt-0.5 truncate font-mono text-2xs tracking-wide text-fg-subtle/80">
+      <div className="mx-1 mb-1 mt-0.5 truncate font-mono text-2xs tracking-wide text-fg-muted">
         {commit.short} · {commit.subject || 'no subject'}
       </div>
       {item(<GitBranch size={12} strokeWidth={2} />, 'Check out commit', onCheckout)}
@@ -652,6 +658,6 @@ function statusColor(status: string): string {
     case 'C':
       return 'text-accent';
     default:
-      return 'text-fg-subtle';
+      return 'text-fg-muted';
   }
 }

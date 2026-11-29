@@ -36,7 +36,7 @@ export function CommitGraph({ commits, emptyHint }: Props) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
         <span className="mb-3 h-10 w-10 rounded-full bg-surface-1 ring-1 ring-edge-1" aria-hidden />
-        <p className="font-display text-sm text-fg-subtle">
+        <p className="font-display text-sm text-fg-muted">
           {emptyHint ?? 'No commits match the current filters.'}
         </p>
       </div>
@@ -145,12 +145,12 @@ export function CommitGraph({ commits, emptyHint }: Props) {
               </span>
               <span className="min-w-0 flex-1 truncate font-display text-sm text-fg-base">
                 {row.commit.subject || (
-                  <span className="italic text-fg-subtle">(no subject)</span>
+                  <span className="italic text-fg-muted">(no subject)</span>
                 )}
               </span>
               <DiffStat additions={row.commit.additions} deletions={row.commit.deletions} />
               {row.commit.parents.length > 1 && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-1 px-2 py-[1px] font-display text-2xs text-fg-subtle ring-1 ring-inset ring-edge-1">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-1 px-2 py-[1px] font-display text-2xs text-fg-muted ring-1 ring-inset ring-edge-1">
                   <GitMerge size={9} strokeWidth={2.2} />
                   Merge
                 </span>
@@ -161,7 +161,7 @@ export function CommitGraph({ commits, emptyHint }: Props) {
               >
                 {row.commit.author}
               </span>
-              <span className="shrink-0 font-display text-2xs tabular-nums text-fg-subtle">
+              <span className="shrink-0 font-display text-2xs tabular-nums text-fg-muted">
                 {formatRelative(row.commit.time)}
               </span>
             </li>

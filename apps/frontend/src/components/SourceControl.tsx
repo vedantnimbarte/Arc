@@ -94,6 +94,7 @@ import { Tooltip } from './Tooltip';
 import { useWorkspace } from '../state/workspace';
 import { fileIcon } from '../lib/fileIcons';
 import { cn } from '../lib/cn';
+import { useFocusTrap, useMenuFocus } from '../lib/focus';
 import { askConfirm, askText } from '../state/confirm';
 import { copyText } from '../lib/clipboard';
 import { toast, toastError } from '../state/toast';
@@ -338,6 +339,11 @@ export function SourceControl() {
   const [tagBusy, setTagBusy] = useState(false);
   const [newTagName, setNewTagName] = useState('');
   const [remotes, setRemotes] = useState<GitRemoteInfo[]>([]);
+  // False until the first `gitRemotes` answer, so "Add a remote first" never
+  // flashes on a repo that has one.
+  const [remotesKnown, setRemotesKnown] = useState(false);
+  const publishRemote =
+    remotes.find((r) => r.name === 'origin')?.name ?? remotes[0]?.name ?? 'origin';
   const [remotesOpen, setRemotesOpen] = useState(false);
   const [remoteBusy, setRemoteBusy] = useState(false);
   const [newRemoteName, setNewRemoteName] = useState('');
@@ -467,9 +473,16 @@ function notifyGitFailure(title: string, err: unknown): void {
       setOpError(null);
       setPushRejected(false);
       try {
-        const hasUpstream = !!info?.upstream;
-        const res = await gitPushRemote(root, undefined, undefined, force, !hasUpstream);
-        setRemoteMsg({ text: 'Pushed your commits.', detail: res.message });
+        // A bare `git push --set-upstream` fails on a new branch ("has no
+        // upstream branch"), so the first push names the remote and branch.
+        const publish = !info?.upstream && !!info?.branch;
+        const res = publish
+          ? await gitPushRemote(root, publishRemote, info?.branch, force, true)
+          : await gitPushRemote(root, undefined, undefined, force, false);
+        setRemoteMsg({
+          text: publish ? `Published ${info?.branch} to ${publishRemote}.` : 'Pushed your commits.',
+          detail: res.message,
+        });
         await refreshStore(root);
       } catch (e) {
         const msg = String(e);
@@ -483,7 +496,7 @@ function notifyGitFailure(title: string, err: unknown): void {
         setRemoteOp(null);
       }
     },
-    [root, remoteOp, info?.upstream, refreshStore],
+    [root, remoteOp, info?.upstream, info?.branch, publishRemote, refreshStore],
   );
 
   const handleForcePush = useCallback(async () => {
@@ -499,7 +512,8 @@ function notifyGitFailure(title: string, err: unknown): void {
 
   /** Pull, then push only if the pull went through. Backs the header's Sync
    *  and the rejected-push banner. With no upstream there is nothing to pull
-   *  yet, so it goes straight to the first push (which sets one). */
+   *  yet, so it goes straight to the first push, which publishes the branch
+   *  and sets its upstream. */
   const handleSync = useCallback(async () => {
     if (!root || remoteOp) return;
     if (info?.upstream) {
@@ -745,11 +759,15 @@ function notifyGitFailure(title: string, err: unknown): void {
     } catch {
       setRemotes([]);
     }
+    setRemotesKnown(true);
   }, [root]);
 
+  // Also needed without the Remotes tool open: an untracked branch's sync
+  // button has to know where it would publish to.
+  const noUpstream = !!info?.branch && !info.upstream;
   useEffect(() => {
-    if (remotesOpen) void loadRemotes();
-  }, [remotesOpen, loadRemotes]);
+    if (remotesOpen || noUpstream) void loadRemotes();
+  }, [remotesOpen, noUpstream, loadRemotes]);
 
   const handleRemoteAdd = useCallback(async () => {
     const name = newRemoteName.trim();
@@ -1137,8 +1155,27 @@ function notifyGitFailure(title: string, err: unknown): void {
   // Ahead only: push. Behind only: pull. Both or neither: pull then push.
   const ahead = info?.ahead ?? 0;
   const behind = info?.behind ?? 0;
-  const sync =
-    ahead > 0 && behind === 0
+  // No upstream yet: the first push publishes the branch (or, with nowhere to
+  // push, the button opens the Remotes tool instead).
+  const sync = noUpstream
+    ? remotesKnown && remotes.length === 0
+      ? {
+          label: 'Add a remote first',
+          title: 'This repository has no remote to publish to. Add one under Remotes.',
+          icon: Cloud,
+          run: () => {
+            setTab('changes');
+            setMoreToolsOpen(true);
+            setRemotesOpen(true);
+          },
+        }
+      : {
+          label: 'Publish branch',
+          title: `Push this branch and track it on ${publishRemote}`,
+          icon: Upload,
+          run: () => handlePush(),
+        }
+    : ahead > 0 && behind === 0
       ? { label: `Push ${ahead}`, title: `Push ${ahead} commit${ahead === 1 ? '' : 's'}`, icon: ArrowUpFromLine, run: () => handlePush() }
       : behind > 0 && ahead === 0
         ? { label: `Pull ${behind}`, title: `Pull ${behind} commit${behind === 1 ? '' : 's'}`, icon: ArrowDownToLine, run: handlePull }
@@ -1160,12 +1197,15 @@ function notifyGitFailure(title: string, err: unknown): void {
           onClick={() => { if (isTauri && root) setBranchPanelOpen((o) => !o); }}
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-accent-soft ring-1 ring-inset ring-accent/15 transition hover:ring-accent/40"
           title="Branch management"
+          aria-label="Branch management"
+          aria-expanded={branchPanelOpen}
         >
           <GitBranch size={10.5} strokeWidth={2.2} className="text-accent-bright/90" />
         </button>
         <button
           onClick={() => { if (isTauri && root) setBranchPanelOpen((o) => !o); }}
           className="min-w-0 flex-1 truncate text-left font-display text-sm font-medium tracking-tight text-fg-base/95 hover:text-fg-base"
+          aria-expanded={branchPanelOpen}
           title={
             info?.branch
               ? `${info.branch}${info.upstream ? ` → ${info.upstream}` : ''} — click to manage branches`
@@ -1328,7 +1368,7 @@ function notifyGitFailure(title: string, err: unknown): void {
               'shrink-0 rounded-md px-1.5 py-0.5 font-display text-2xs transition-colors',
               filtering
                 ? 'bg-surface-3 text-fg-base'
-                : 'text-fg-subtle hover:bg-surface-2 hover:text-fg-base',
+                : 'text-fg-muted hover:bg-surface-2 hover:text-fg-base',
             )}
             title={
               filtering
@@ -1345,7 +1385,7 @@ function notifyGitFailure(title: string, err: unknown): void {
             <button
               onClick={() => void restoreCheckpoint()}
               disabled={restoring}
-              className="shrink-0 rounded-md px-1.5 py-0.5 font-display text-2xs text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-50"
+              className="shrink-0 rounded-md px-1.5 py-0.5 font-display text-2xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-50"
               title={`Put tracked files back as they were before ${baseline.agent} started. Files it created are left in place.`}
             >
               {restoring ? 'Restoring…' : 'Undo run'}
@@ -1353,7 +1393,7 @@ function notifyGitFailure(title: string, err: unknown): void {
           )}
           <button
             onClick={() => root && useAgentRun.getState().clear(root)}
-            className="shrink-0 text-fg-subtle transition-colors hover:text-fg-base"
+            className="shrink-0 text-fg-muted transition-colors hover:text-fg-base"
             aria-label="End agent review"
             title="End agent review"
           >
@@ -1362,6 +1402,18 @@ function notifyGitFailure(title: string, err: unknown): void {
         </div>
       )}
 
+      {/* Always mounted so screen readers hear fetch / pull / push progress
+          and results; errors announce themselves through ErrorNote's alert. */}
+      <span role="status" aria-live="polite" className="sr-only">
+        {remoteOp === 'fetch'
+          ? 'Fetching…'
+          : remoteOp === 'pull'
+            ? 'Pulling…'
+            : remoteOp === 'push'
+              ? 'Pushing…'
+              : (remoteMsg?.text ?? '')}
+      </span>
+
       {/* Remote op result banner */}
       {remoteMsg && (
         <div className="flex shrink-0 items-start gap-2 bg-surface-1 px-3 py-1.5 font-display text-2xs text-fg-muted">
@@ -1369,14 +1421,14 @@ function notifyGitFailure(title: string, err: unknown): void {
             <span className="text-fg-base">{remoteMsg.text}</span>
             {remoteMsg.detail && (
               <details className="mt-0.5">
-                <summary className="cursor-pointer text-fg-subtle hover:text-fg-base">Details</summary>
+                <summary className="cursor-pointer text-fg-muted hover:text-fg-base">Details</summary>
                 <pre className="selectable mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-2xs text-fg-muted">
                   {remoteMsg.detail}
                 </pre>
               </details>
             )}
           </div>
-          <button onClick={() => setRemoteMsg(null)} aria-label="Dismiss" className="shrink-0 text-fg-subtle hover:text-fg-base"><X size={11} /></button>
+          <button onClick={() => setRemoteMsg(null)} aria-label="Dismiss" className="shrink-0 text-fg-muted hover:text-fg-base"><X size={11} /></button>
         </div>
       )}
 
@@ -1410,7 +1462,7 @@ function notifyGitFailure(title: string, err: unknown): void {
           </Button>
           <button
             onClick={() => setPushRejected(false)}
-            className="shrink-0 text-fg-subtle hover:text-fg-base"
+            className="shrink-0 text-fg-muted hover:text-fg-base"
             aria-label="Dismiss"
           >
             <X size={11} />
@@ -1428,7 +1480,8 @@ function notifyGitFailure(title: string, err: unknown): void {
               onChange={(e) => setNewBranchName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void handleBranchCreate(true); }}
               placeholder="new-branch-name"
-              className="flex-1 rounded-md bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle outline-none focus:ring-1 focus:ring-accent/40"
+              aria-label="New branch name"
+              className="flex-1 rounded-md bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-muted outline-none focus:ring-1 focus:ring-accent/40"
             />
             <button
               onClick={() => void handleBranchCreate(true)}
@@ -1441,7 +1494,7 @@ function notifyGitFailure(title: string, err: unknown): void {
           </div>
           {/* Branch list */}
           {branchesLoading ? (
-            <p className="px-1 font-display text-2xs text-fg-subtle">Loading…</p>
+            <p className="px-1 font-display text-2xs text-fg-muted">Loading…</p>
           ) : (
             <ul className="max-h-40 overflow-y-auto space-y-px">
               {branches.filter((b) => !b.remote).map((b) => (
@@ -1454,21 +1507,22 @@ function notifyGitFailure(title: string, err: unknown): void {
                       <input
                         autoFocus
                         value={renameValue}
+                        aria-label={`New name for ${b.name}`}
                         onChange={(e) => setRenameValue(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') void handleBranchRename(b.name); if (e.key === 'Escape') { setRenamingBranch(null); setRenameValue(''); } }}
                         className="w-28 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs outline-none focus:ring-1 focus:ring-accent/40"
                       />
-                      <button onClick={() => void handleBranchRename(b.name)} className="text-accent hover:text-accent-bright"><Check size={10} strokeWidth={2.5} /></button>
-                      <button onClick={() => { setRenamingBranch(null); setRenameValue(''); }} className="text-fg-subtle hover:text-fg-base"><X size={10} /></button>
+                      <button onClick={() => void handleBranchRename(b.name)} aria-label={`Save new name for ${b.name}`} className="text-accent hover:text-accent-bright"><Check size={10} strokeWidth={2.5} /></button>
+                      <button onClick={() => { setRenamingBranch(null); setRenameValue(''); }} aria-label="Cancel rename" className="text-fg-muted hover:text-fg-base"><X size={10} /></button>
                     </>
                   ) : (
-                    <span className="hidden items-center gap-1 group-hover:flex">
+                    <span className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                       {!b.current && (
-                        <button onClick={() => void handleMerge(b.name)} title="Merge into current" className="text-fg-muted hover:text-accent"><GitMerge size={11} strokeWidth={2} /></button>
+                        <button onClick={() => void handleMerge(b.name)} title="Merge into current" aria-label={`Merge ${b.name} into current branch`} className="text-fg-muted hover:text-accent"><GitMerge size={11} strokeWidth={2} /></button>
                       )}
-                      <button onClick={() => { setRenamingBranch(b.name); setRenameValue(b.name); }} title="Rename" className="text-fg-muted hover:text-fg-base"><Pencil size={10} strokeWidth={2} /></button>
+                      <button onClick={() => { setRenamingBranch(b.name); setRenameValue(b.name); }} title="Rename" aria-label={`Rename ${b.name}`} className="text-fg-muted hover:text-fg-base"><Pencil size={10} strokeWidth={2} /></button>
                       {!b.current && (
-                        <button onClick={() => void handleBranchDelete(b.name)} title="Delete" className="text-fg-muted hover:text-status-err"><Trash2 size={10} strokeWidth={2} /></button>
+                        <button onClick={() => void handleBranchDelete(b.name)} title="Delete" aria-label={`Delete branch ${b.name}`} className="text-fg-muted hover:text-status-err"><Trash2 size={10} strokeWidth={2} /></button>
                       )}
                     </span>
                   )}
@@ -1493,6 +1547,7 @@ function notifyGitFailure(title: string, err: unknown): void {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={onMessageKeyDown}
+              aria-label="Commit message"
               placeholder={
                 stagedCount > 0
                   ? `Commit message…  (${stagedCount} file${stagedCount === 1 ? '' : 's'} staged)`
@@ -1502,7 +1557,7 @@ function notifyGitFailure(title: string, err: unknown): void {
               disabled={busy}
               className={cn(
                 'block w-full resize-none rounded-lg bg-transparent px-2.5 py-2',
-                'font-display text-sm leading-snug tracking-tight text-fg-base placeholder:text-fg-subtle/85',
+                'font-display text-sm leading-snug tracking-tight text-fg-base placeholder:text-fg-muted',
                 'outline-none disabled:opacity-60',
               )}
             />
@@ -1511,7 +1566,7 @@ function notifyGitFailure(title: string, err: unknown): void {
               aria-hidden
               className={cn(
                 'pointer-events-none absolute bottom-1.5 right-2 flex items-center gap-1',
-                'font-display text-2xs tabular-nums tracking-tight text-fg-subtle',
+                'font-display text-2xs tabular-nums tracking-tight text-fg-muted',
                 'transition-opacity duration-200',
                 message.length > 0 ? 'opacity-100' : 'opacity-0',
               )}
@@ -1532,7 +1587,7 @@ function notifyGitFailure(title: string, err: unknown): void {
                 'transition-all duration-200 ease-apple',
                 (amendMode ? message.trim() && !busy : canCommit)
                   ? 'bg-accent text-bg-base hover:bg-accent-bright active:scale-[0.985]'
-                  : 'bg-surface-1 text-fg-subtle',
+                  : 'bg-surface-1 text-fg-muted',
               )}
               title={amendMode ? `Amend last commit (${MOD_ENTER})` : (stagedCount === 0 ? 'Stage a file first' : `Commit (${MOD_ENTER})`)}
             >
@@ -1549,7 +1604,7 @@ function notifyGitFailure(title: string, err: unknown): void {
                 'flex h-[28px] items-center gap-1 rounded-lg px-2 font-display text-2xs transition-all',
                 amendMode
                   ? 'bg-accent/15 text-accent'
-                  : 'bg-surface-1 text-fg-subtle hover:text-fg-base hover:bg-surface-2',
+                  : 'bg-surface-1 text-fg-muted hover:text-fg-base hover:bg-surface-2',
               )}
             >
               <Pencil size={9} strokeWidth={2.2} /> Amend
@@ -1563,7 +1618,7 @@ function notifyGitFailure(title: string, err: unknown): void {
                 'flex h-[28px] w-[28px] items-center justify-center rounded-lg transition-all',
                 signCommits || signoffCommits
                   ? 'bg-accent/15 text-accent'
-                  : 'bg-surface-1 text-fg-subtle hover:bg-surface-2 hover:text-fg-base',
+                  : 'bg-surface-1 text-fg-muted hover:bg-surface-2 hover:text-fg-base',
               )}
               width={240}
             >
@@ -1593,7 +1648,7 @@ function notifyGitFailure(title: string, err: unknown): void {
       <div className="selectable flex-1 overflow-auto px-1.5 py-2">
         {!isTauri && (
           <div className="mx-1 mb-2 flex items-start gap-2 rounded-lg border border-status-warn/20 bg-status-warn/[0.06] px-2.5 py-2 font-display text-2xs leading-relaxed">
-            <span className="mt-[3px] inline-flex h-1.5 w-1.5 shrink-0 animate-pulse-soft rounded-full bg-status-warn" />
+            <span className="mt-[3px] inline-flex h-1.5 w-1.5 shrink-0 animate-pulse-soft motion-reduce:animate-none rounded-full bg-status-warn" />
             <span className="min-w-0 text-fg-muted">
               <span className="font-medium text-status-warn">Web preview</span> —
               source control requires the Tauri shell.
@@ -1696,38 +1751,41 @@ function notifyGitFailure(title: string, err: unknown): void {
       {/* Stash section */}
       {isTauri && root && tab === 'changes' && (
         <div className="shrink-0 border-t border-border-hairline">
-          <button
-            onClick={() => setStashOpen((o) => !o)}
-            className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left hover:bg-surface-1"
-          >
-            {stashOpen ? <ChevronDown size={10} strokeWidth={2} className="text-fg-subtle" /> : <ChevronRight size={10} strokeWidth={2} className="text-fg-subtle" />}
-            <Archive size={11} strokeWidth={2} className="text-fg-muted" />
-            <span className="flex-1 font-display text-xs text-fg-muted">Saved for later (stash)</span>
-            {stashes.length > 0 && (
-              <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-subtle">{stashes.length}</span>
-            )}
+          <div className="flex items-center pr-2.5 hover:bg-surface-1">
             <button
-              onClick={(e) => { e.stopPropagation(); void handleStashPush(); }}
+              onClick={() => setStashOpen((o) => !o)}
+              aria-expanded={stashOpen}
+              className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-2.5 text-left"
+            >
+              {stashOpen ? <ChevronDown size={10} strokeWidth={2} className="text-fg-subtle" /> : <ChevronRight size={10} strokeWidth={2} className="text-fg-subtle" />}
+              <Archive size={11} strokeWidth={2} className="text-fg-muted" />
+              <span className="flex-1 font-display text-xs text-fg-muted">Saved for later (stash)</span>
+              {stashes.length > 0 && (
+                <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-muted">{stashes.length}</span>
+              )}
+            </button>
+            <button
+              onClick={() => void handleStashPush()}
               disabled={stashBusy}
               title="Set all changes aside for later"
               className="flex h-5 items-center gap-0.5 rounded px-1.5 font-display text-2xs text-fg-muted hover:bg-surface-2 hover:text-fg-base disabled:opacity-40"
             >
               <Plus size={9} strokeWidth={2.5} /> Stash
             </button>
-          </button>
+          </div>
           {stashOpen && (
             <div className="px-2 pb-1.5">
               {stashes.length === 0 ? (
-                <p className="px-1 font-display text-2xs text-fg-subtle/60">Nothing saved for later</p>
+                <p className="px-1 font-display text-2xs text-fg-muted">Nothing saved for later</p>
               ) : (
                 <ul className="max-h-40 space-y-px overflow-y-auto">
                   {stashes.map((s) => (
                     <li key={s.index} className="group flex items-center gap-1.5 rounded px-1 py-[3px] hover:bg-surface-1">
-                      <span className="w-5 shrink-0 font-mono text-2xs text-fg-subtle/60">{s.index}</span>
+                      <span className="w-5 shrink-0 font-mono text-2xs text-fg-muted">{s.index}</span>
                       <span className="flex-1 truncate font-display text-xs text-fg-base/80">{s.message}</span>
-                      <span className="hidden items-center gap-1 group-hover:flex">
-                        <button onClick={() => void handleStashPop(s.index)} title="Bring back and remove from the list" disabled={stashBusy} className="text-fg-muted hover:text-accent disabled:opacity-40"><ArrowDownToLine size={11} strokeWidth={2} /></button>
-                        <button onClick={() => void handleStashDrop(s.index)} title="Delete stash" disabled={stashBusy} className="text-fg-muted hover:text-status-err disabled:opacity-40"><Trash2 size={11} strokeWidth={2} /></button>
+                      <span className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                        <button onClick={() => void handleStashPop(s.index)} title="Bring back and remove from the list" aria-label={`Pop stash ${s.index}`} disabled={stashBusy} className="text-fg-muted hover:text-accent disabled:opacity-40"><ArrowDownToLine size={11} strokeWidth={2} /></button>
+                        <button onClick={() => void handleStashDrop(s.index)} title="Delete stash" aria-label={`Delete stash ${s.index}`} disabled={stashBusy} className="text-fg-muted hover:text-status-err disabled:opacity-40"><Trash2 size={11} strokeWidth={2} /></button>
                       </span>
                     </li>
                   ))}
@@ -1801,13 +1859,14 @@ function notifyGitFailure(title: string, err: unknown): void {
         <div className="shrink-0 border-t border-border-hairline">
           <button
             onClick={() => setTagsOpen((o) => !o)}
+            aria-expanded={tagsOpen}
             className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left hover:bg-surface-1"
           >
             {tagsOpen ? <ChevronDown size={10} strokeWidth={2} className="text-fg-subtle" /> : <ChevronRight size={10} strokeWidth={2} className="text-fg-subtle" />}
             <Tag size={11} strokeWidth={2} className="text-fg-muted" />
             <span className="flex-1 font-display text-xs text-fg-muted">Tags</span>
             {tags.length > 0 && (
-              <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-subtle">{tags.length}</span>
+              <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-muted">{tags.length}</span>
             )}
           </button>
           {tagsOpen && (
@@ -1819,7 +1878,7 @@ function notifyGitFailure(title: string, err: unknown): void {
                   onKeyDown={(e) => { if (e.key === 'Enter') void handleTagCreate(); }}
                   placeholder="v1.0.0 — tags HEAD"
                   aria-label="New tag name"
-                  className="flex-1 rounded-md bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle outline-none focus:ring-1 focus:ring-accent/40"
+                  className="flex-1 rounded-md bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-muted outline-none focus:ring-1 focus:ring-accent/40"
                 />
                 <button
                   onClick={() => void handleTagCreate()}
@@ -1831,7 +1890,7 @@ function notifyGitFailure(title: string, err: unknown): void {
                 </button>
               </div>
               {tags.length === 0 ? (
-                <p className="px-1 font-display text-2xs text-fg-subtle/60">No tags</p>
+                <p className="px-1 font-display text-2xs text-fg-muted">No tags</p>
               ) : (
                 <ul className="max-h-40 space-y-px overflow-y-auto">
                   {tags.map((t) => (
@@ -1839,10 +1898,10 @@ function notifyGitFailure(title: string, err: unknown): void {
                       <span className="flex-1 truncate font-mono text-xs text-fg-base/85" title={t.subject}>
                         {t.name}
                       </span>
-                      <span className="shrink-0 font-mono text-2xs text-fg-subtle/70">{t.head_short}</span>
-                      <span className="hidden items-center gap-1 group-hover:flex">
-                        <button onClick={() => void handleTagPush(t.name)} title="Push to origin" disabled={tagBusy} className="text-fg-muted hover:text-accent disabled:opacity-40"><Upload size={10} strokeWidth={2} /></button>
-                        <button onClick={() => void handleTagDelete(t.name)} title="Delete" disabled={tagBusy} className="text-fg-muted hover:text-status-err disabled:opacity-40"><Trash2 size={10} strokeWidth={2} /></button>
+                      <span className="shrink-0 font-mono text-2xs text-fg-muted">{t.head_short}</span>
+                      <span className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                        <button onClick={() => void handleTagPush(t.name)} title="Push to origin" aria-label={`Push tag ${t.name} to origin`} disabled={tagBusy} className="text-fg-muted hover:text-accent disabled:opacity-40"><Upload size={10} strokeWidth={2} /></button>
+                        <button onClick={() => void handleTagDelete(t.name)} title="Delete" aria-label={`Delete tag ${t.name}`} disabled={tagBusy} className="text-fg-muted hover:text-status-err disabled:opacity-40"><Trash2 size={10} strokeWidth={2} /></button>
                       </span>
                     </li>
                   ))}
@@ -1858,13 +1917,14 @@ function notifyGitFailure(title: string, err: unknown): void {
         <div className="shrink-0 border-t border-border-hairline">
           <button
             onClick={() => setRemotesOpen((o) => !o)}
+            aria-expanded={remotesOpen}
             className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left hover:bg-surface-1"
           >
             {remotesOpen ? <ChevronDown size={10} strokeWidth={2} className="text-fg-subtle" /> : <ChevronRight size={10} strokeWidth={2} className="text-fg-subtle" />}
             <Cloud size={11} strokeWidth={2} className="text-fg-muted" />
             <span className="flex-1 font-display text-xs text-fg-muted">Remotes</span>
             {remotes.length > 0 && (
-              <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-subtle">{remotes.length}</span>
+              <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-muted">{remotes.length}</span>
             )}
           </button>
           {remotesOpen && (
@@ -1875,7 +1935,7 @@ function notifyGitFailure(title: string, err: unknown): void {
                   onChange={(e) => setNewRemoteName(e.target.value)}
                   placeholder="name"
                   aria-label="New remote name"
-                  className="w-16 shrink-0 rounded-md bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle outline-none focus:ring-1 focus:ring-accent/40"
+                  className="w-16 shrink-0 rounded-md bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-muted outline-none focus:ring-1 focus:ring-accent/40"
                 />
                 <input
                   value={newRemoteUrl}
@@ -1883,7 +1943,7 @@ function notifyGitFailure(title: string, err: unknown): void {
                   onKeyDown={(e) => { if (e.key === 'Enter') void handleRemoteAdd(); }}
                   placeholder="url"
                   aria-label="New remote URL"
-                  className="min-w-0 flex-1 rounded-md bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-subtle outline-none focus:ring-1 focus:ring-accent/40"
+                  className="min-w-0 flex-1 rounded-md bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base placeholder:text-fg-muted outline-none focus:ring-1 focus:ring-accent/40"
                 />
                 <button
                   onClick={() => void handleRemoteAdd()}
@@ -1896,18 +1956,18 @@ function notifyGitFailure(title: string, err: unknown): void {
                 </button>
               </div>
               {remotes.length === 0 ? (
-                <p className="px-1 font-display text-2xs text-fg-subtle/60">No remotes</p>
+                <p className="px-1 font-display text-2xs text-fg-muted">No remotes</p>
               ) : (
                 <ul className="max-h-40 space-y-px overflow-y-auto">
                   {remotes.map((r) => (
                     <li key={r.name} className="group flex items-center gap-1.5 rounded px-1 py-[3px] hover:bg-surface-1">
                       <span className="w-14 shrink-0 truncate font-mono text-xs text-fg-base/85">{r.name}</span>
-                      <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-subtle" title={r.fetch_url}>
+                      <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-muted" title={r.fetch_url}>
                         {r.fetch_url}
                       </span>
-                      <span className="hidden items-center gap-1 group-hover:flex">
-                        <button onClick={() => void handleRemoteSetUrl(r.name, r.fetch_url)} title="Change URL" disabled={remoteBusy} className="text-fg-muted hover:text-fg-base disabled:opacity-40"><Pencil size={10} strokeWidth={2} /></button>
-                        <button onClick={() => void handleRemoteRemove(r.name)} title="Remove" disabled={remoteBusy} className="text-fg-muted hover:text-status-err disabled:opacity-40"><Trash2 size={10} strokeWidth={2} /></button>
+                      <span className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                        <button onClick={() => void handleRemoteSetUrl(r.name, r.fetch_url)} title="Change URL" aria-label={`Change URL of ${r.name}`} disabled={remoteBusy} className="text-fg-muted hover:text-fg-base disabled:opacity-40"><Pencil size={10} strokeWidth={2} /></button>
+                        <button onClick={() => void handleRemoteRemove(r.name)} title="Remove" aria-label={`Remove remote ${r.name}`} disabled={remoteBusy} className="text-fg-muted hover:text-status-err disabled:opacity-40"><Trash2 size={10} strokeWidth={2} /></button>
                       </span>
                     </li>
                   ))}
@@ -1923,12 +1983,13 @@ function notifyGitFailure(title: string, err: unknown): void {
         <div className="shrink-0 border-t border-border-hairline">
           <button
             onClick={() => setSubmodulesOpen((o) => !o)}
+            aria-expanded={submodulesOpen}
             className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left hover:bg-surface-1"
           >
             {submodulesOpen ? <ChevronDown size={10} strokeWidth={2} className="text-fg-subtle" /> : <ChevronRight size={10} strokeWidth={2} className="text-fg-subtle" />}
             <Boxes size={11} strokeWidth={2} className="text-fg-muted" />
             <span className="flex-1 font-display text-xs text-fg-muted">Submodules</span>
-            <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-subtle">{submodules.length}</span>
+            <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-muted">{submodules.length}</span>
           </button>
           {submodulesOpen && (
             <ul className="max-h-40 space-y-px overflow-y-auto px-2 pb-1.5">
@@ -1937,7 +1998,7 @@ function notifyGitFailure(title: string, err: unknown): void {
                   <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-base/85" title={m.describe ?? undefined}>
                     {m.path}
                   </span>
-                  <span className="shrink-0 font-mono text-2xs text-fg-subtle/70">{m.head_short}</span>
+                  <span className="shrink-0 font-mono text-2xs text-fg-muted">{m.head_short}</span>
                   {m.state !== 'ok' && (
                     <span
                       className={cn(
@@ -2047,7 +2108,7 @@ function GitToolRow({
         <span className="shrink-0 text-fg-muted">{icon}</span>
         <span className="flex-1 font-display text-xs text-fg-muted">{label}</span>
         {count !== undefined && count > 0 && (
-          <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-subtle">{count}</span>
+          <span className="rounded-full bg-surface-2 px-1.5 font-display text-2xs tabular-nums text-fg-muted">{count}</span>
         )}
       </button>
     </div>
@@ -2098,7 +2159,7 @@ function CommitOption({
       </span>
       <span className="min-w-0">
         <span className="block">{label}</span>
-        <span className="mt-0.5 block text-2xs text-fg-subtle">{hint}</span>
+        <span className="mt-0.5 block text-2xs text-fg-muted">{hint}</span>
       </span>
     </button>
   );
@@ -2134,7 +2195,7 @@ function SectionBlock({
             className={cn(
               'h-1.5 w-1.5 shrink-0 rounded-full',
               accent.dot,
-              accent.pulse && 'animate-pulse-soft',
+              accent.pulse && 'animate-pulse-soft motion-reduce:animate-none',
             )}
           />
           <span
@@ -2210,7 +2271,7 @@ function SectionAction({
       aria-label={label}
       title={label}
       className={cn(
-        'flex h-[18px] w-[18px] items-center justify-center rounded-md text-fg-subtle transition-all duration-150 ease-apple',
+        'flex h-[18px] w-[18px] items-center justify-center rounded-md text-fg-muted transition-all duration-150 ease-apple',
         'hover:bg-surface-2 hover:text-fg-base',
         'active:scale-[0.9]',
         'disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:shadow-none',
@@ -2259,7 +2320,7 @@ function EmptyState({
         <p className="font-display text-xs font-medium tracking-tight text-fg-base/85">
           {isRepo ? 'Working tree clean' : "This folder isn't tracked yet"}
         </p>
-        <p className="font-display text-2xs leading-relaxed text-fg-subtle">
+        <p className="font-display text-2xs leading-relaxed text-fg-muted">
           {isRepo
             ? 'Every change committed. Make an edit to see it here.'
             : 'Start tracking changes with git to see edits, commit and sync.'}
@@ -2344,7 +2405,7 @@ function ChangeRow({
         </span>
         {folder && (
           <span
-            className="truncate text-2xs text-fg-subtle/85"
+            className="truncate text-2xs text-fg-muted"
             title={folder}
           >
             {folder}
@@ -2479,7 +2540,7 @@ function PanelTab({
         <span
           className={cn(
             'shrink-0 rounded-full px-1.5 font-display text-2xs tabular-nums',
-            active ? 'bg-accent/20 text-accent' : 'bg-surface-2 text-fg-subtle',
+            active ? 'bg-accent/20 text-accent' : 'bg-surface-2 text-fg-muted',
           )}
         >
           {count}
@@ -2520,6 +2581,7 @@ function ChangeContextMenu({
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
+  const menuKeys = useMenuFocus(menuRef);
 
   useLayoutEffect(() => {
     const el = menuRef.current;
@@ -2564,6 +2626,8 @@ function ChangeContextMenu({
   ) => (
     <button
       key={label}
+      type="button"
+      role="menuitem"
       onClick={() => {
         action();
         onClose();
@@ -2602,13 +2666,14 @@ function ChangeContextMenu({
       className={cn(
         'fixed z-[9999] min-w-[212px] rounded-xl p-1.5',
         'border border-border-strong bg-bg-panel',
-        'shadow-sheet animate-fade-in',
+        'shadow-sheet animate-fade-in motion-reduce:animate-none',
       )}
       role="menu"
       aria-label={`Source control actions for ${entry.path}`}
+      onKeyDown={menuKeys.onKeyDown}
     >
       {/* Tiny header strip showing what we're acting on. */}
-      <div className="mx-1 mb-1 mt-0.5 flex items-center gap-1.5 truncate font-display text-2xs text-fg-subtle">
+      <div className="mx-1 mb-1 mt-0.5 flex items-center gap-1.5 truncate font-display text-2xs text-fg-muted">
         <span
           aria-hidden
           className={cn(
@@ -2668,6 +2733,8 @@ function DiffViewer({
   // Untracked rows have no git history — we fall back to the file's contents
   // so the user still gets a visual representation of "what would be added".
   const isUntracked = section === 'untracked';
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(sheetRef);
 
   useEffect(() => {
     let cancelled = false;
@@ -2738,10 +2805,15 @@ function DiffViewer({
       }}
     >
       <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-label={`Changes in ${entry.path}`}
         className={cn(
           'flex h-full max-h-[82vh] w-full max-w-[1000px] flex-col overflow-hidden rounded-window',
           'border border-border-strong bg-bg-panel',
-          'shadow-sheet animate-sheet-in',
+          'shadow-sheet animate-sheet-in motion-reduce:animate-none',
         )}
       >
         {/* Header: scope pill, breadcrumb path, close. */}
@@ -2763,7 +2835,7 @@ function DiffViewer({
             title={entry.path}
           >
             {folderSegments.length > 0 && (
-              <span className="flex min-w-0 items-center gap-1 truncate text-fg-subtle/85">
+              <span className="flex min-w-0 items-center gap-1 truncate text-fg-muted">
                 {folderSegments.map((seg, i) => (
                   <span key={`${seg}-${i}`} className="flex shrink-0 items-center gap-1">
                     <span className="truncate">{seg}</span>
@@ -2810,8 +2882,8 @@ function DiffViewer({
         {/* Body */}
         <div className="selectable min-h-0 flex-1 overflow-auto bg-bg-base font-mono text-xs leading-[1.55]">
           {loading && (
-            <div className="flex items-center gap-2 px-4 py-4 text-fg-subtle">
-              <RefreshCw size={11} strokeWidth={2} className="animate-spin-slow" />
+            <div className="flex items-center gap-2 px-4 py-4 text-fg-muted">
+              <RefreshCw size={11} strokeWidth={2} className="animate-spin-slow motion-reduce:animate-none" />
               <span className="font-display tracking-tight">Loading diff…</span>
             </div>
           )}
@@ -2824,7 +2896,7 @@ function DiffViewer({
               <p className="font-display text-xs font-medium tracking-tight text-fg-base/85">
                 No differences
               </p>
-              <p className="font-display text-2xs text-fg-subtle">
+              <p className="font-display text-2xs text-fg-muted">
                 This file matches the {scopeLabel.toLowerCase()} reference.
               </p>
             </div>
@@ -2835,7 +2907,7 @@ function DiffViewer({
         </div>
 
         {/* Footer hint */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border-hairline bg-bg-chrome px-4 py-2 font-display text-2xs text-fg-subtle">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border-hairline bg-bg-chrome px-4 py-2 font-display text-2xs text-fg-muted">
           <span className="tracking-tight">
             {isUntracked
               ? 'New file — showing contents as additions.'
@@ -2892,7 +2964,7 @@ function DiffLines({ text, untracked }: { text: string; untracked: boolean }) {
               : kind === 'hunk'
                 ? 'bg-accent-soft text-accent-bright ring-1 ring-inset ring-accent/15'
                 : kind === 'meta'
-                  ? 'text-fg-subtle/75'
+                  ? 'text-fg-muted'
                   : kind === 'header'
                     ? 'text-fg-muted'
                     : 'text-fg-base/80';
@@ -2910,7 +2982,7 @@ function DiffLines({ text, untracked }: { text: string; untracked: boolean }) {
               className={cn(
                 'select-none px-3 text-right text-2xs tabular-nums',
                 'border-r border-edge-1',
-                kind === 'hunk' ? 'text-accent/60' : 'text-fg-subtle/45',
+                kind === 'hunk' ? 'text-accent/60' : 'text-fg-muted',
                 kind === 'add' && 'bg-status-ok/[0.04]',
                 kind === 'del' && 'bg-status-err/[0.04]',
                 kind === 'untracked' && 'bg-status-ok/[0.03]',
@@ -2924,7 +2996,7 @@ function DiffLines({ text, untracked }: { text: string; untracked: boolean }) {
                 tone,
               )}
             >
-              <span className="mr-2 inline-block w-[10px] text-fg-subtle/55">
+              <span className="mr-2 inline-block w-[10px] text-fg-muted">
                 {marker}
               </span>
               {kind === 'untracked' ? line || ' ' : line || ' '}
@@ -2952,7 +3024,8 @@ function DiscardDialog({
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
-      if (e.key === 'Enter') onConfirm();
+      // Enter on a focused button is that button's own click (Cancel stays Cancel).
+      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) onConfirm();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -2960,6 +3033,8 @@ function DiscardDialog({
 
   const isUntracked = section === 'untracked';
   const name = basename(entry.path);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(sheetRef);
   const folder = dirname(entry.path);
 
   return createPortal(
@@ -2970,10 +3045,15 @@ function DiscardDialog({
       }}
     >
       <div
+        ref={sheetRef}
+        role="alertdialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-label={`Discard changes to ${name}`}
         className={cn(
           'w-[420px] max-w-full overflow-hidden rounded-window',
           'border border-border-strong bg-bg-panel',
-          'shadow-sheet animate-sheet-in',
+          'shadow-sheet animate-sheet-in motion-reduce:animate-none',
         )}
       >
         <div className="relative px-5 pt-5 pb-4">
@@ -3007,7 +3087,7 @@ function DiscardDialog({
               {/* Path chip — mono, tinted, with directory prefix in subtle text. */}
               <div className="mt-3 flex items-center gap-1 truncate rounded-md bg-bg-base px-2 py-1.5 font-mono text-2xs ring-1 ring-inset ring-edge-1">
                 {folder && (
-                  <span className="shrink truncate text-fg-subtle/85" title={folder}>
+                  <span className="shrink truncate text-fg-muted" title={folder}>
                     {folder}
                   </span>
                 )}

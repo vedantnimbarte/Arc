@@ -104,20 +104,9 @@
     outline: none;
   }
   *:focus-visible {
-    outline: none;
-    box-shadow:
-      0 0 0 1px rgb(var(--accent, 200 202 208) / 0.85),
-      0 0 0 4px rgb(var(--accent, 200 202 208) / 0.22);
     border-radius: inherit;
   }
-  /* Text fields already style their own focus state; a second ring on top
-     of the inset one reads as a double border. */
-  input:focus-visible,
-  textarea:focus-visible,
-  select:focus-visible,
-  [contenteditable]:focus-visible {
-    box-shadow: none;
-  }
+  /* The ring itself is drawn after the utilities (bottom of this file). */
 }
 
 @layer components {
@@ -388,6 +377,40 @@
   .md-chat code.md-path:hover { text-decoration-style: solid; }
 
   /* Light-mode overrides for the accent hues the theme tokens don't cover. */
+}
+
+/* Keyboard focus ring. Unlayered and after `@tailwind utilities` so it beats
+   a plain `ring-1` / `shadow-*` on the same control (same specificity, later
+   in the sheet) — in the base layer those silently erased it. An explicit
+   `focus-visible:*` utility is more specific and still wins. Text fields and
+   dialogs are left out: fields draw their own inset focus ring, and a dialog
+   that takes focus for its trap shouldn't trade its shadow for a ring. */
+:focus-visible:not(:where(input, textarea, select, [contenteditable], [role='dialog'], [role='alertdialog'])) {
+  outline: none;
+  box-shadow:
+    0 0 0 1px rgb(var(--accent, 200 202 208) / 0.85),
+    0 0 0 4px rgb(var(--accent, 200 202 208) / 0.22);
+}
+
+/* Reduced motion: entrances land in their final state and transitions snap.
+   Spinners keep turning — a frozen one reads as "stuck", not "calm". */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-soft,
+  .animate-fade-in,
+  .animate-view-in,
+  .animate-shimmer-cursor,
+  .animate-sheet-in,
+  .animate-popover-in,
+  .animate-pane-in,
+  .animate-pulse {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Fully hide the scrollbar (used by the horizontally-scrolling tab strip). */

@@ -45,12 +45,7 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
       return;
     }
 
-    const path = target.closest<HTMLElement>('code.md-path');
-    if (path?.dataset.path) {
-      const line = Number(path.dataset.line) || undefined;
-      useWorkspace.getState().openFile(path.dataset.path, undefined, line ? { line } : undefined);
-      return;
-    }
+    if (openPath(target)) return;
 
     const anchor = target.closest('a');
     if (anchor) {
@@ -69,14 +64,29 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
     }
   };
 
+  // File chips are made focusable links in `renderInto`; Enter/Space opens one.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.key === 'Enter' || e.key === ' ') && openPath(e.target as HTMLElement)) e.preventDefault();
+  };
+
   return (
     <div
       ref={ref}
       onClick={onClick}
       onAuxClick={onClick}
+      onKeyDown={onKeyDown}
       className={cn('md-preview md-chat selectable', className)}
     />
   );
+}
+
+/** Open the file an inline-code chip names. True when `target` was one. */
+function openPath(target: HTMLElement): boolean {
+  const path = target.closest<HTMLElement>('code.md-path');
+  if (!path?.dataset.path) return false;
+  const line = Number(path.dataset.line) || undefined;
+  useWorkspace.getState().openFile(path.dataset.path, undefined, line ? { line } : undefined);
+  return true;
 }
 
 function renderInto(el: HTMLElement, md: string) {
@@ -118,6 +128,8 @@ function renderInto(el: HTMLElement, md: string) {
         code.dataset.path = target.path;
         if (target.line) code.dataset.line = String(target.line);
         code.title = `Open ${target.path}${target.line ? `:${target.line}` : ''}`;
+        code.setAttribute('role', 'link');
+        code.tabIndex = 0;
       });
     }
   }

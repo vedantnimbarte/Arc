@@ -33,6 +33,7 @@ import { createTableSql } from '../lib/schemaDiff';
 import { formatRowCount } from '../lib/dbFormat';
 import { toast, toastError } from '../state/toast';
 import { cn } from '../lib/cn';
+import { rovingKeyDown } from '../lib/focus';
 import { ObjIcon, Placeholder, ToolButton, ToolSep, ToolTitle, ToolWindowHeader, textBtn } from './db/chrome';
 
 interface Props {
@@ -95,7 +96,7 @@ function TableNode({ data, selected }: NodeProps<Node<TableNodeData>>) {
         <ObjIcon kind="table" size={12} />
         <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold text-fg-base">{data.table}</span>
         {data.rows && (
-          <span className="shrink-0 font-display text-[10px] tabular-nums text-fg-subtle" title="rows">
+          <span className="shrink-0 font-display text-[10px] tabular-nums text-fg-muted" title="rows">
             {data.rows}
           </span>
         )}
@@ -121,7 +122,7 @@ function TableNode({ data, selected }: NodeProps<Node<TableNodeData>>) {
             <span className={cn('min-w-0 flex-1 truncate font-mono text-2xs', c.primary_key ? 'font-semibold text-fg-base' : 'text-fg-base/85')}>
               {c.name}
             </span>
-            <span className="shrink-0 truncate font-mono text-[10px] lowercase text-fg-subtle">{c.data_type}</span>
+            <span className="shrink-0 truncate font-mono text-[10px] lowercase text-fg-muted">{c.data_type}</span>
             <Handle type="source" position={Position.Right} id={`s:${c.name}`} style={handleStyle('right')} />
           </div>
         );
@@ -248,6 +249,9 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
   const [collapseJunctions, setCollapseJunctions] = useState(false);
   const [menu, setMenu] = useState<{ table: string; x: number; y: number } | null>(null);
   const container = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  /** The node the context menu was opened from, to hand focus back to. */
+  const menuTrigger = useRef<HTMLElement | null>(null);
   const flow = useRef<ReactFlowInstance<Node<TableNodeData>, Edge<RelationEdgeData>> | null>(null);
 
   const { relations, junctions } = useMemo(() => buildRelations(schemas), [schemas]);
@@ -278,6 +282,7 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
       .map(([table, s]) => ({
         id: table,
         type: 'table',
+        ariaLabel: `Table ${table}`,
         position: { x: 0, y: 0 },
         width: NODE_W,
         height: HEADER_H + s.columns.length * ROW_H,
@@ -305,7 +310,8 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
   useEffect(() => {
     if (!matches || matches.size === 0) return;
     const ids = [...matches].map((id) => ({ id }));
-    requestAnimationFrame(() => flow.current?.fitView({ nodes: ids, padding: 0.3, duration: 200 }));
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => flow.current?.fitView({ nodes: ids, padding: 0.3, duration: still ? 0 : 200 }));
   }, [matches]);
 
   const neighbors = useMemo(() => {
@@ -419,6 +425,11 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
     );
   }
 
+  const closeMenu = () => {
+    setMenu(null);
+    menuTrigger.current?.focus();
+  };
+
   const selectedSchema = selected ? schemas[selected] : null;
   return (
     <div className="flex h-full">
@@ -440,17 +451,24 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
         <ToolTitle icon={Network} title="Diagram" subtitle={`${Object.keys(schemas).length} tables`} />
         <ToolSep />
         <label className="flex h-6 w-44 shrink-0 items-center gap-1.5 rounded bg-surface-1 px-2 ring-1 ring-inset ring-edge-1 focus-within:ring-accent/50">
-          <Search size={11} className="shrink-0 text-fg-subtle" />
+          <Search size={11} className="shrink-0 text-fg-subtle" aria-hidden />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Find table"
             aria-label="Find table"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent font-mono text-xs text-fg-base placeholder:font-display placeholder:text-fg-subtle/70 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent font-mono text-xs text-fg-base placeholder:font-display placeholder:text-fg-subtle focus:outline-none"
           />
         </label>
-        {matches && <span className="shrink-0 px-1 font-display text-2xs tabular-nums text-fg-subtle">{matches.size}</span>}
+        {matches && (
+          <span className="shrink-0 px-1 font-display text-2xs tabular-nums text-fg-muted" aria-hidden>
+            {matches.size}
+          </span>
+        )}
+        <span role="status" aria-live="polite" className="sr-only">
+          {matches ? `${matches.size} ${matches.size === 1 ? 'table matches' : 'tables match'}` : ''}
+        </span>
         {Object.keys(junctions).length > 0 && (
           <label className={cn(textBtn, 'cursor-pointer')} title="Draw each junction table as one M:N edge">
             <input
@@ -463,7 +481,29 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
           </label>
         )}
       </ToolWindowHeader>
-      <div ref={container} className="relative min-h-0 flex-1" onClick={() => setMenu(null)}>
+      <div
+        ref={container}
+        className="relative min-h-0 flex-1"
+        onClick={() => setMenu(null)}
+        onKeyDown={(e) => {
+          // React Flow's own Enter/Space only selects in its store; route the
+          // keyboard through the same handlers a click and right-click use.
+          const node = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node');
+          const id = node?.dataset.id;
+          if (!node || !id || e.target !== node) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setSelected((prev) => (prev === id ? null : id));
+          } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+            e.preventDefault();
+            const box = container.current!.getBoundingClientRect();
+            const r = node.getBoundingClientRect();
+            menuTrigger.current = node;
+            setMenu({ table: id, x: r.left - box.left + 12, y: r.top - box.top + HEADER_H });
+            requestAnimationFrame(() => menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus());
+          }
+        }}
+      >
         <ReactFlow
           nodes={decoratedNodes}
           edges={decoratedEdges}
@@ -478,6 +518,7 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
           onNodeContextMenu={(e, node) => {
             e.preventDefault();
             const box = container.current!.getBoundingClientRect();
+            menuTrigger.current = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node');
             setMenu({ table: node.id, x: e.clientX - box.left, y: e.clientY - box.top });
           }}
           onPaneClick={() => setSelected(null)}
@@ -503,9 +544,18 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
 
         {menu && (
           <div
+            ref={menuRef}
+            role="menu"
+            aria-label={`${menu.table} actions`}
             className="absolute z-20 min-w-[11rem] rounded-md bg-bg-panel p-1 shadow-sheet ring-1 ring-edge-2"
             style={{ left: menu.x, top: menu.y }}
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                closeMenu();
+              } else rovingKeyDown(e);
+            }}
           >
             {[
               { label: 'Open data', icon: <Table2 size={12} />, run: () => onOpenTable(menu.table) },
@@ -515,13 +565,14 @@ export function SchemaDiagram({ backend, schemas, rowCounts, onOpenTable, render
               <button
                 key={item.label}
                 type="button"
+                role="menuitem"
                 onClick={() => {
-                  setMenu(null);
+                  closeMenu();
                   item.run();
                 }}
                 className="flex h-7 w-full items-center gap-2 rounded px-2 text-left font-display text-xs text-fg-base/90 hover:bg-surface-2 focus-visible:outline-none focus-visible:bg-surface-2"
               >
-                <span className="text-fg-subtle">{item.icon}</span>
+                <span className="text-fg-subtle" aria-hidden>{item.icon}</span>
                 {item.label}
               </button>
             ))}

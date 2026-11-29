@@ -90,6 +90,8 @@ import { CYCLE_MARKDOWN_PREVIEW_EVENT } from './lib/markdownLinks';
 import { PasteWarning } from './components/PasteWarning';
 import { TrustPrompt } from './components/TrustPrompt';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { Button } from './components/ui';
+import { useFocusTrap } from './lib/focus';
 import { Toasts } from './components/Toasts';
 import { UpdateToast } from './components/UpdateToast';
 import { useSettings, type TerminalProfile } from './state/settings';
@@ -337,6 +339,11 @@ export default function App() {
   const vibe = useVibe((s) => s.vibe);
   const floatingAgentOpen = useVibe((s) => s.floatingAgentOpen);
   const sidebarCollapsed = useFiles((s) => s.collapsed);
+  // A collapsed sidebar is 0px wide but still in the DOM; `inert` keeps Tab
+  // from walking into views nobody can see. (React 18 has no `inert` prop.)
+  useEffect(() => {
+    panelAsideRef.current?.toggleAttribute('inert', sidebarCollapsed);
+  }, [sidebarCollapsed]);
   const railLabels = useFiles((s) => s.railLabels);
   // One boolean gates the lazy git-overlay chunk. Each panel still self-gates
   // internally; this only decides whether the chunk is fetched at all.
@@ -927,6 +934,7 @@ export default function App() {
         <div className="flex min-h-0 min-w-0 flex-1">
           <aside
             ref={railAsideRef}
+            aria-label="Activity rail"
             className="shell-rail shrink-0 transition-[width] duration-200 ease-apple"
             style={{ width: railLabels ? SIDEBAR_RAIL_WIDTH_LABELED : SIDEBAR_RAIL_WIDTH }}
           >
@@ -934,6 +942,7 @@ export default function App() {
           </aside>
           <aside
             ref={panelAsideRef}
+            aria-label="Sidebar"
             className="shrink-0 overflow-hidden transition-[width] duration-300 ease-apple"
             style={{ width: sidebarCollapsed ? 0 : sidebarWidth }}
             aria-hidden={sidebarCollapsed}
@@ -1055,6 +1064,8 @@ function LauncherOverlay({
   onClose: () => void;
   onOpenCommandPalette: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -1068,6 +1079,10 @@ function LauncherOverlay({
 
   return (
     <div
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Launcher"
       className="fixed inset-0 z-50 animate-view-in bg-scrim-2 motion-reduce:animate-none"
       // Honour `data-launcher-stay` here too, not just in the capture handler
       // below: every click inside also bubbles up to this one, so without the
@@ -1119,7 +1134,7 @@ class TabErrorBoundary extends Component<
   override render() {
     if (this.state.error) {
       return (
-        <div className="flex h-full w-full items-center justify-center px-6 text-center">
+        <div role="alert" className="flex h-full w-full items-center justify-center px-6 text-center">
           <div className="max-w-sm space-y-2">
             <div className="font-display text-base tracking-tight text-fg-base">
               this tab crashed
@@ -1127,13 +1142,9 @@ class TabErrorBoundary extends Component<
             <div className="text-xs text-fg-muted">
               {this.state.error.message || 'unknown error'}
             </div>
-            <button
-              type="button"
-              onClick={() => this.setState({ error: null })}
-              className="rounded-md border border-border-subtle px-2.5 py-1 text-xs text-fg-base hover:bg-bg-surface"
-            >
+            <Button size="sm" onClick={() => this.setState({ error: null })}>
               retry
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -1157,7 +1168,7 @@ const CATEGORY_TO_GROUP: Record<
 
 function EditorFallback() {
   return (
-    <div className="flex h-full items-center justify-center gap-1.5 text-fg-subtle">
+    <div className="flex h-full items-center justify-center gap-1.5 text-fg-muted">
       <span className="h-1 w-1 animate-pulse-soft rounded-full bg-accent" />
       <span
         className="h-1 w-1 animate-pulse-soft rounded-full bg-accent"

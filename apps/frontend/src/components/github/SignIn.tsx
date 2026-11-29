@@ -10,7 +10,7 @@ import {
 } from '../../lib/tauri';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { cn } from '../../lib/cn';
-import { ErrorNote } from '../ui';
+import { ErrorNote, Input } from '../ui';
 
 interface Props {
   /** Called once a token is stored and confirmed working. */
@@ -158,7 +158,7 @@ export function SignIn({ onSignedIn }: Props) {
           ) : (
             <button
               onClick={() => setShowToken(true)}
-              className="flex items-center gap-1.5 font-display text-xs text-fg-subtle transition-colors hover:text-fg-muted focus-visible:outline-none focus-visible:shadow-focus"
+              className="flex items-center gap-1.5 font-display text-xs text-fg-muted transition-colors hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
             >
               <KeyRound size={11} strokeWidth={2} />
               Paste a personal access token instead
@@ -197,7 +197,7 @@ function DeviceCode({
           onClick={onCopy}
           aria-label="Copy code"
           title="Copy code"
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-subtle transition-all duration-200 ease-apple hover:bg-surface-2 hover:text-fg-base active:scale-90 focus-visible:outline-none focus-visible:shadow-focus"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted transition-all duration-200 ease-apple hover:bg-surface-2 hover:text-fg-base active:scale-90 focus-visible:outline-none focus-visible:shadow-focus"
         >
           {copied ? (
             <Check size={14} strokeWidth={2.2} className="text-status-ok" />
@@ -209,14 +209,14 @@ function DeviceCode({
 
       <button
         onClick={() => void shellOpenExternal(uri)}
-        className="mt-3 flex items-center gap-1.5 font-mono text-xs text-fg-subtle transition-colors hover:text-accent-bright focus-visible:outline-none focus-visible:shadow-focus"
+        className="mt-3 flex items-center gap-1.5 font-mono text-xs text-fg-muted transition-colors hover:text-accent-bright focus-visible:outline-none focus-visible:shadow-focus"
       >
         <ExternalLink size={11} strokeWidth={2} />
         {uri.replace(/^https?:\/\//, '')}
       </button>
 
-      <p className="mt-5 flex items-center gap-2 font-display text-xs text-fg-subtle">
-        <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
+      <p className="mt-5 flex items-center gap-2 font-display text-xs text-fg-muted">
+        <span className="h-1.5 w-1.5 animate-pulse-soft motion-reduce:animate-none rounded-full bg-accent" />
         Waiting for you to approve it
       </p>
     </div>
@@ -270,7 +270,7 @@ function TokenForm({
       >
         Personal access token
       </label>
-      <p className="mt-1 font-display text-xs leading-relaxed text-fg-subtle">
+      <p className="mt-1 font-display text-xs leading-relaxed text-fg-muted">
         Needs the <span className="font-mono">repo</span>,{' '}
         <span className="font-mono">workflow</span>,{' '}
         <span className="font-mono">read:org</span>, and{' '}
@@ -278,7 +278,7 @@ function TokenForm({
         operating system's credential vault, not in Arc.
       </p>
       <div className="mt-2.5 flex gap-2">
-        <input
+        <Input
           id="gh-token"
           type="password"
           value={token}
@@ -287,7 +287,8 @@ function TokenForm({
           placeholder="ghp_…"
           spellCheck={false}
           autoComplete="off"
-          className="h-8 min-w-0 flex-1 rounded-lg bg-surface-1 px-2.5 font-mono text-xs text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle/60 focus:outline-none focus:shadow-focus"
+          mono
+          className="flex-1"
         />
         <button
           onClick={() => void save()}

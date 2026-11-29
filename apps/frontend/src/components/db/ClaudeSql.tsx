@@ -56,17 +56,20 @@ export function AskClaudeBar({
           placeholder="Describe the query, e.g. “ten customers with the most orders this month”"
           spellCheck={false}
           aria-label="Describe the query"
-          className="h-7 min-w-0 flex-1 rounded bg-bg-base px-2 font-display text-xs text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle/70 focus:outline-none focus:ring-accent/60"
+          className="h-7 min-w-0 flex-1 rounded bg-bg-base px-2 font-display text-xs text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle focus:outline-none focus:ring-accent/60"
         />
         {busy ? (
-          <Loader2 size={12} className="shrink-0 animate-spin text-fg-subtle" />
+          <Loader2 size={12} className="shrink-0 animate-spin text-fg-subtle motion-reduce:animate-none" aria-hidden />
         ) : (
           <ToolButton icon={CornerDownLeft} label="Ask Claude (Enter)" onClick={() => void ask()} disabled={!request.trim()} />
         )}
         <ToolButton icon={X} label="Close" onClick={onClose} />
       </div>
+      <span role="status" aria-live="polite" className="sr-only">
+        {busy ? 'Asking Claude' : sql ? 'Claude wrote a query. Read it before using it.' : ''}
+      </span>
       {error && (
-        <p className="mt-1.5 flex items-start gap-1.5 font-display text-xs text-status-err">
+        <p role="alert" className="mt-1.5 flex items-start gap-1.5 font-display text-xs text-status-err">
           <CircleAlert size={12} className="mt-0.5 shrink-0" />
           {error}
         </p>
@@ -84,7 +87,7 @@ export function AskClaudeBar({
             >
               Use in editor
             </button>
-            <span className="font-display text-2xs text-fg-subtle">Read it before running — nothing has run yet.</span>
+            <span className="font-display text-2xs text-fg-muted">Read it before running — nothing has run yet.</span>
           </div>
         </div>
       )}
@@ -128,11 +131,14 @@ export function ClaudeExplain({
         <Sparkles size={13} className="mt-1 shrink-0 text-accent-bright" />
         <div className="min-w-0 flex-1">
           {!result && !error && (
-            <span className="flex items-center gap-1.5 text-fg-subtle">
-              <Loader2 size={11} className="animate-spin" /> Asking Claude…
+            <span className="flex items-center gap-1.5 text-fg-muted">
+              <Loader2 size={11} className="animate-spin motion-reduce:animate-none" aria-hidden /> Asking Claude…
             </span>
           )}
-          {error && <span className="text-status-err">{error}</span>}
+          <span role="status" aria-live="polite" className="sr-only">
+            {result ? 'Claude answered.' : ''}
+          </span>
+          {error && <span role="alert" className="text-status-err">{error}</span>}
           {result && <p className="whitespace-pre-wrap leading-relaxed text-fg-base/90">{result.explanation}</p>}
           {result?.fix && (
             <>

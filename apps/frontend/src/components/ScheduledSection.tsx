@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -27,6 +27,7 @@ import { askConfirm } from '../state/confirm';
 import { useFiles } from '../state/files';
 import { useSchedules } from '../state/schedules';
 import { Select } from './Select';
+import { Button } from './ui';
 
 /**
  * The Sessions view's "Scheduled" section: prompts that run an agent on a
@@ -38,6 +39,7 @@ export function ScheduledSection() {
   const [open, setOpen] = useState(true);
   const [editing, setEditing] = useState<Schedule | 'new' | null>(null);
   const now = useNow();
+  const listId = useId();
 
   // Nothing scheduled: one quiet line that opens the form, not a section.
   if (schedules.length === 0 && editing !== 'new') {
@@ -46,9 +48,9 @@ export function ScheduledSection() {
         type="button"
         onClick={() => setEditing('new')}
         title="Run a prompt on a timer, like a nightly lint fix. Runs only while Arc is open."
-        className="mt-3 flex w-full items-center gap-1.5 rounded-md px-2 py-1 font-display text-2xs text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
+        className="mt-3 flex w-full items-center gap-1.5 rounded-md px-2 py-1 font-display text-2xs text-fg-muted transition-colors hover:bg-bg-hover hover:text-fg-base"
       >
-        <Clock size={11} strokeWidth={2} className="shrink-0" />
+        <Clock size={11} strokeWidth={2} className="shrink-0" aria-hidden />
         Schedule a prompt…
       </button>
     );
@@ -60,11 +62,12 @@ export function ScheduledSection() {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="flex min-w-0 flex-1 items-center gap-1.5 font-display text-2xs text-fg-subtle"
+          className="flex min-w-0 flex-1 items-center gap-1.5 font-display text-2xs text-fg-muted"
           aria-expanded={open}
+          aria-controls={listId}
         >
-          {open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-          <Clock size={11} strokeWidth={2} className="text-accent" />
+          {open ? <ChevronDown size={11} aria-hidden /> : <ChevronRight size={11} aria-hidden />}
+          <Clock size={11} strokeWidth={2} className="text-accent" aria-hidden />
           Scheduled
           <span className="tabular-nums">({schedules.length})</span>
         </button>
@@ -72,10 +75,10 @@ export function ScheduledSection() {
       </div>
 
       {open && (
-        <ul>
+        <ul id={listId}>
           {editing === 'new' && <ScheduleForm onDone={() => setEditing(null)} />}
           {schedules.length === 0 && (
-            <li className="px-3 pb-1 font-display text-2xs leading-relaxed text-fg-subtle">
+            <li className="px-3 pb-1 font-display text-2xs leading-relaxed text-fg-muted">
               Run a prompt on a timer, like a nightly lint fix or a morning summary. Runs only while
               Arc is open; a run missed while it was closed happens when it opens.
             </li>
@@ -100,12 +103,12 @@ function ScheduleRow({ s, now, onEdit }: { s: Schedule; now: number; onEdit: () 
       <div className="flex flex-col gap-0.5 rounded-md px-2 py-1.5 pr-24 hover:bg-bg-hover">
         <span className="flex min-w-0 items-baseline gap-1.5 font-display text-xs">
           <span className="shrink-0 text-fg-muted">{agentLabel(s.agent)}</span>
-          <span className={cn('min-w-0 truncate', s.paused ? 'text-fg-subtle' : 'text-fg-base')}>
+          <span className={cn('min-w-0 truncate', s.paused ? 'text-fg-muted' : 'text-fg-base')}>
             {s.name}
           </span>
         </span>
         <span
-          className="truncate font-display text-2xs text-fg-subtle"
+          className="truncate font-display text-2xs text-fg-muted"
           title={`${describeTiming(s.timing)} in ${s.cwd}`}
         >
           {describeTiming(s.timing)} · {s.paused ? 'paused' : describeNext(nextRun(s), now)}
@@ -116,7 +119,7 @@ function ScheduleRow({ s, now, onEdit }: { s: Schedule; now: number; onEdit: () 
           </span>
         )}
       </div>
-      <div className="absolute right-1.5 top-1.5 hidden items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex">
+      <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
         <IconButton Icon={Play} label="Run now" onClick={() => void runNow(s.id)} />
         <IconButton
           Icon={s.paused ? Clock : Pause}
@@ -229,7 +232,7 @@ function ScheduleForm({ initial, onDone }: { initial?: Schedule; onDone: () => v
           className="w-full"
         />
       ) : (
-        <p className="font-display text-2xs text-fg-subtle">
+        <p className="font-display text-2xs text-fg-muted">
           Schedules need a chat agent such as Claude Code. Install one, then try again.
         </p>
       )}
@@ -247,7 +250,7 @@ function ScheduleForm({ initial, onDone }: { initial?: Schedule; onDone: () => v
           className="w-auto"
         />
         {kind === 'interval' ? (
-          <label className="flex items-center gap-1 font-display text-2xs text-fg-subtle">
+          <label className="flex items-center gap-1 font-display text-2xs text-fg-muted">
             <input
               type="number"
               min={5}
@@ -278,7 +281,7 @@ function ScheduleForm({ initial, onDone }: { initial?: Schedule; onDone: () => v
         title={cwd || 'Choose the folder runs work in'}
         className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-left font-mono text-2xs text-fg-muted hover:bg-bg-hover"
       >
-        <FolderOpen size={11} strokeWidth={2} className="shrink-0" />
+        <FolderOpen size={11} strokeWidth={2} className="shrink-0" aria-hidden />
         <span className="min-w-0 truncate">{cwd || 'Choose folder…'}</span>
       </button>
       <label className="flex items-center gap-1.5 font-display text-2xs text-fg-muted">
@@ -286,21 +289,12 @@ function ScheduleForm({ initial, onDone }: { initial?: Schedule; onDone: () => v
         Give each run its own checkout, leaving this folder alone
       </label>
       <div className="flex justify-end gap-1.5">
-        <button
-          type="button"
-          onClick={onDone}
-          className="rounded px-2 py-1 font-display text-2xs text-fg-muted hover:text-fg-base"
-        >
+        <Button variant="ghost" size="sm" onClick={onDone}>
           Cancel
-        </button>
-        <button
-          type="button"
-          onClick={submit}
-          disabled={!valid}
-          className="rounded bg-accent px-2 py-1 font-display text-2xs font-medium text-[#0d1a26] disabled:opacity-40"
-        >
+        </Button>
+        <Button variant="primary" size="sm" onClick={submit} disabled={!valid}>
           {initial ? 'Save' : 'Schedule'}
-        </button>
+        </Button>
       </div>
     </li>
   );
@@ -328,7 +322,7 @@ function IconButton({
         danger && 'hover:text-status-err',
       )}
     >
-      <Icon size={11} strokeWidth={2.2} />
+      <Icon size={11} strokeWidth={2.2} aria-hidden />
     </button>
   );
 }

@@ -11,7 +11,8 @@ import {
   type DraftColumn,
 } from '../../lib/tableDesign';
 import { cn } from '../../lib/cn';
-import { ObjIcon, ToolButton, ToolWindowHeader, inputCls, primaryBtn, textBtn } from './chrome';
+import { Button } from '../ui';
+import { ObjIcon, ToolButton, ToolWindowHeader, inputCls, textBtn } from './chrome';
 
 interface Props {
   backend: DbBackend;
@@ -24,7 +25,7 @@ interface Props {
 }
 
 const INPUT = cn(inputCls, 'h-6 w-full');
-const TH = 'h-7 border-b border-edge-1 px-1.5 text-left font-display text-2xs font-medium text-fg-subtle';
+const TH = 'h-7 border-b border-edge-1 px-1.5 text-left font-display text-2xs font-medium text-fg-muted';
 
 /**
  * Create or alter a table through a form. It only writes SQL — the statements
@@ -111,15 +112,18 @@ export function TableDesigner({ backend, current, defaultSchema, onSendToEditor,
             </tr>
           </thead>
           <tbody>
-            {draft.columns.map((c, i) => (
+            {draft.columns.map((c, i) => {
+              // Names every control in the row for a screen reader; the headers are visual only.
+              const col = c.name.trim() || `column ${i + 1}`;
+              return (
               <tr key={i} className="align-middle hover:bg-surface-1">
                 <td className="h-8 border-b border-edge-1 px-1">
                   <span className="flex items-center gap-0.5 text-fg-subtle">
                     <ObjIcon kind={c.primary_key ? 'pk' : 'column'} size={11} />
-                    <button type="button" onClick={() => move(i, -1)} title="Move up" aria-label="Move up" className="rounded p-0.5 hover:bg-surface-2 hover:text-fg-base">
+                    <button type="button" onClick={() => move(i, -1)} title="Move up" aria-label={`Move ${col} up`} className="rounded p-0.5 hover:bg-surface-2 hover:text-fg-base">
                       <ArrowUp size={11} />
                     </button>
-                    <button type="button" onClick={() => move(i, 1)} title="Move down" aria-label="Move down" className="rounded p-0.5 hover:bg-surface-2 hover:text-fg-base">
+                    <button type="button" onClick={() => move(i, 1)} title="Move down" aria-label={`Move ${col} down`} className="rounded p-0.5 hover:bg-surface-2 hover:text-fg-base">
                       <ArrowDown size={11} />
                     </button>
                   </span>
@@ -128,6 +132,7 @@ export function TableDesigner({ backend, current, defaultSchema, onSendToEditor,
                   <input
                     value={c.name}
                     onChange={(e) => setCol(i, { name: e.target.value })}
+                    aria-label={`Column ${i + 1} name`}
                     spellCheck={false}
                     className={cn(INPUT, c.original && c.original !== c.name.trim() && 'ring-status-warn/60')}
                     title={c.original && c.original !== c.name.trim() ? `Renamed from ${c.original}` : undefined}
@@ -137,6 +142,7 @@ export function TableDesigner({ backend, current, defaultSchema, onSendToEditor,
                   <input
                     value={c.data_type}
                     onChange={(e) => setCol(i, { data_type: e.target.value })}
+                    aria-label={`Type of ${col}`}
                     list={listId}
                     spellCheck={false}
                     className={INPUT}
@@ -147,6 +153,7 @@ export function TableDesigner({ backend, current, defaultSchema, onSendToEditor,
                     type="checkbox"
                     checked={!c.nullable}
                     onChange={(e) => setCol(i, { nullable: !e.target.checked })}
+                    aria-label={`${col} is not null`}
                     className="h-3 w-3 accent-accent"
                   />
                 </td>
@@ -154,6 +161,7 @@ export function TableDesigner({ backend, current, defaultSchema, onSendToEditor,
                   <input
                     value={c.default ?? ''}
                     onChange={(e) => setCol(i, { default: e.target.value || null })}
+                    aria-label={`Default for ${col}`}
                     placeholder="none"
                     spellCheck={false}
                     className={INPUT}
@@ -164,6 +172,7 @@ export function TableDesigner({ backend, current, defaultSchema, onSendToEditor,
                     type="checkbox"
                     checked={c.primary_key}
                     disabled={!!current}
+                    aria-label={`${col} is in the primary key`}
                     onChange={(e) => setCol(i, { primary_key: e.target.checked, nullable: e.target.checked ? false : c.nullable })}
                     className="h-3 w-3 accent-accent disabled:opacity-40"
                   />
@@ -180,7 +189,8 @@ export function TableDesigner({ backend, current, defaultSchema, onSendToEditor,
                   </button>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         <button
@@ -220,17 +230,12 @@ export function TableDesigner({ backend, current, defaultSchema, onSendToEditor,
       </div>
 
       <div className="flex shrink-0 items-center justify-end gap-2 border-t border-edge-1 px-4 py-2">
-        <button type="button" onClick={onClose} className={textBtn}>
+        <Button variant="ghost" size="sm" onClick={onClose}>
           Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!!problem || !sql}
-          onClick={() => onSendToEditor(sql)}
-          className={primaryBtn}
-        >
+        </Button>
+        <Button variant="primary" size="sm" disabled={!!problem || !sql} onClick={() => onSendToEditor(sql)}>
           Open SQL in editor
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { StoreApi, UseBoundStore } from 'zustand';
 import {
   ArrowUp,
@@ -19,7 +19,7 @@ import { Select, type SelectOption } from '../Select';
 import { MODE_OPTIONS, RISKY_MODES } from './ClaudeSettings';
 import { Button } from '../ui';
 import { modelLabel, relativeTo } from './toolRows';
-import { SlashHints, completeSlash } from './SlashHints';
+import { SlashHints, completeSlash, slashAria, stepSlash } from './SlashHints';
 
 type WindowStore = UseBoundStore<StoreApi<ClaudeWindowSession>>;
 
@@ -114,6 +114,9 @@ export function ClaudeComposer({
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
   const [rows, setRows] = useState<FileItem[]>([]);
   const [sel, setSel] = useState(0);
+  const [slashSel, setSlashSel] = useState(0);
+  const slashId = useId();
+  const filesId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -225,10 +228,10 @@ export function ClaudeComposer({
             void store.getState().respond(false);
           }
         }}
-        className="animate-view-in rounded-window bg-bg-panel p-4 shadow-panel ring-1 ring-status-warn/45"
+        className="animate-view-in rounded-window bg-bg-panel p-4 shadow-panel ring-1 ring-status-warn/45 motion-reduce:animate-none"
       >
         <div className="flex items-start gap-2.5">
-          <ShieldQuestion size={16} strokeWidth={1.9} className="mt-0.5 shrink-0 text-status-warn" />
+          <ShieldQuestion size={16} strokeWidth={1.9} className="mt-0.5 shrink-0 text-status-warn" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="font-display text-base text-fg-base">
               {name} wants to use <span className="font-semibold">{pending.title || pending.tool}</span>
@@ -288,17 +291,22 @@ export function ClaudeComposer({
         dragging ? 'ring-accent/60' : risky ? 'ring-status-warn/40' : 'ring-transparent focus-within:ring-accent/40',
       )}
     >
-      {!mention && <SlashHints text={text} onPick={setText} className="left-3 right-3" />}
+      {!mention && (
+        <SlashHints text={text} onPick={setText} id={slashId} active={slashSel} className="left-3 right-3" />
+      )}
       {mention && rows.length > 0 && (
         <ul
+          id={filesId}
           role="listbox"
           aria-label="Files"
-          className="absolute bottom-full left-3 right-3 mb-2 max-h-64 overflow-y-auto rounded-squircle bg-bg-panel py-1 shadow-sheet ring-1 ring-edge-2 animate-popover-in"
+          className="absolute bottom-full left-3 right-3 mb-2 max-h-64 overflow-y-auto rounded-squircle bg-bg-panel py-1 shadow-sheet ring-1 ring-edge-2 animate-popover-in motion-reduce:animate-none"
         >
           {rows.map((r, i) => (
-            <li key={r.path} role="option" aria-selected={i === sel}>
+            <li key={r.path} id={`${filesId}-${i}`} role="option" aria-selected={i === sel}>
               <button
                 type="button"
+                // The composer keeps focus and drives the list.
+                tabIndex={-1}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertAtCaret(`@${r.rel} `, mention.start)}
                 className={cn(
@@ -307,7 +315,7 @@ export function ClaudeComposer({
                 )}
               >
                 <span className="shrink-0 font-display text-sm text-fg-base">{r.name}</span>
-                <span className="min-w-0 truncate font-mono text-2xs text-fg-subtle">{r.rel}</span>
+                <span className="min-w-0 truncate font-mono text-2xs text-fg-muted">{r.rel}</span>
               </button>
             </li>
           ))}
@@ -322,9 +330,9 @@ export function ClaudeComposer({
               className="flex max-w-[16rem] items-center gap-1.5 rounded-md bg-surface-2 py-1 pl-2 pr-1 font-mono text-2xs text-fg-muted"
             >
               {a.kind === 'image' ? (
-                <ImageIcon size={12} strokeWidth={1.9} className="shrink-0" />
+                <ImageIcon size={12} strokeWidth={1.9} className="shrink-0" aria-hidden />
               ) : (
-                <FileText size={12} strokeWidth={1.9} className="shrink-0" />
+                <FileText size={12} strokeWidth={1.9} className="shrink-0" aria-hidden />
               )}
               <span className="truncate">{a.name}</span>
               <button
@@ -345,8 +353,16 @@ export function ClaudeComposer({
         value={text}
         onChange={(e) => {
           setText(e.target.value);
+          setSlashSel(0);
           syncMention(e.target);
         }}
+        {...(mention && rows.length
+          ? {
+              'aria-autocomplete': 'list' as const,
+              'aria-controls': filesId,
+              'aria-activedescendant': `${filesId}-${sel}`,
+            }
+          : slashAria(mention ? '' : text, slashId, slashSel))}
         onSelect={(e) => syncMention(e.currentTarget)}
         onPaste={(e) => {
           if (e.clipboardData.files.length) {
@@ -373,7 +389,13 @@ export function ClaudeComposer({
               return;
             }
           }
-          const completed = e.key === 'Tab' ? completeSlash(text) : null;
+          const step = mention ? null : stepSlash(text, slashSel, e.key);
+          if (step !== null) {
+            e.preventDefault();
+            setSlashSel(step);
+            return;
+          }
+          const completed = e.key === 'Tab' ? completeSlash(text, slashSel) : null;
           if (completed) {
             e.preventDefault();
             setText(completed);
@@ -391,11 +413,10 @@ export function ClaudeComposer({
         className="block max-h-[40vh] min-h-[4.5rem] w-full resize-none bg-transparent px-4 pb-1 pt-3 font-display text-base text-fg-base placeholder:text-fg-subtle focus:outline-none"
       />
 
-      {notice && (
-        <p className="px-4 pb-1 font-display text-2xs text-status-warn" role="status">
-          {notice}
-        </p>
-      )}
+      {/* Always mounted so the first notice is announced too. */}
+      <p className={notice ? 'px-4 pb-1 font-display text-2xs text-status-warn' : 'sr-only'} role="status">
+        {notice}
+      </p>
 
       <div className="flex items-center gap-1.5 px-2 pb-2">
         <input
@@ -445,7 +466,7 @@ export function ClaudeComposer({
             onClick={() => void cancel()}
             aria-label="Stop this turn"
             title="Stop"
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-2 text-fg-muted transition-all hover:text-status-err active:scale-95"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-2 text-fg-muted transition-all hover:text-status-err active:scale-95 motion-reduce:transform-none"
           >
             <Square size={12} strokeWidth={2.6} />
           </button>
@@ -457,7 +478,7 @@ export function ClaudeComposer({
             aria-label={`Send to ${agent ?? 'Claude Code'}`}
             title="Send (Enter)"
             className={cn(
-              'flex h-8 w-8 items-center justify-center rounded-lg transition-all active:scale-95',
+              'flex h-8 w-8 items-center justify-center rounded-lg transition-all active:scale-95 motion-reduce:transform-none',
               canSend ? 'surface-silver' : 'bg-surface-1 text-fg-subtle',
             )}
           >

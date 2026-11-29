@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, BarChart3, ChevronRight, Code, Loader2, RotateCcw } from 'lucide-react';
 import { popoverPosition, type BranchPickerAnchor } from './BranchPicker';
@@ -11,6 +11,7 @@ import { formatReset, totalCost, type PlanLimit, type UsageSummary } from '../li
 import { friendlyError } from '../lib/friendlyError';
 import { isTauri, settingsWindowOpen } from '../lib/tauri';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 
 /** "1,234,567" (how lib/usage prints counts) → "1.2M"; anything else as-is. */
 const compactValue = (v: string) =>
@@ -37,6 +38,9 @@ export function UsagePopover({ anchor, onClose }: Props) {
   const refresh = useUsage((s) => s.refresh);
   const [showRaw, setShowRaw] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const detailsId = useId();
+  useFocusTrap(panelRef);
 
   const agent = agents.find((a) => a.id === selectedId) ?? agents[0] ?? null;
   const result = agent ? results[agent.id] : undefined;
@@ -64,6 +68,9 @@ export function UsagePopover({ anchor, onClose }: Props) {
   return createPortal(
     <div className="fixed inset-0 z-[60]" onMouseDown={onClose}>
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-label="Agent usage"
         onMouseDown={(e) => e.stopPropagation()}
         style={{ position: 'fixed', width: WIDTH, ...pos }}
         className="flex max-w-[92vw] animate-popover-in flex-col overflow-hidden rounded-md bg-bg-panel shadow-sheet"
@@ -87,7 +94,7 @@ export function UsagePopover({ anchor, onClose }: Props) {
                 size="sm"
                 onClick={() => {
                   onClose();
-                  void settingsWindowOpen().catch(() => {});
+                  void settingsWindowOpen('claude').catch(() => {});
                 }}
               >
                 Open Settings
@@ -124,7 +131,7 @@ export function UsagePopover({ anchor, onClose }: Props) {
 
             {/* Body */}
             <div className="max-h-[min(420px,60vh)] overflow-y-auto px-3.5 pb-3 pt-1">
-              <p className="mb-3 font-display text-2xs leading-relaxed text-fg-subtle">
+              <p className="mb-3 font-display text-2xs leading-relaxed text-fg-muted">
                 {isClaudeAgent(agent) ? (
                   'How much of your Claude plan you have used, and when each limit resets.'
                 ) : (
@@ -143,7 +150,8 @@ export function UsagePopover({ anchor, onClose }: Props) {
                       type="button"
                       onClick={() => setShowDetails(!showDetails)}
                       aria-expanded={showDetails}
-                      className="flex w-full items-center gap-1 font-display text-2xs text-fg-subtle transition-colors hover:text-fg-base"
+                      aria-controls={detailsId}
+                      className="flex w-full items-center gap-1 font-display text-2xs text-fg-muted transition-colors hover:text-fg-base"
                     >
                       <ChevronRight
                         size={11}
@@ -159,7 +167,7 @@ export function UsagePopover({ anchor, onClose }: Props) {
                       </span>
                     </button>
                     {showDetails && (
-                      <div className="pt-2.5">
+                      <div id={detailsId} className="pt-2.5">
                         <CommandOutput
                           agentName={agent.name}
                           loading={isLoading}
@@ -230,8 +238,8 @@ function CommandOutput({
   if (error) return <ErrorNote error={error} className="text-xs" />;
   if (!loading) return null;
   return (
-    <div className="flex items-center justify-center gap-2 py-6 font-display text-xs text-fg-muted">
-      <Loader2 size={13} className="animate-spin" />
+    <div role="status" className="flex items-center justify-center gap-2 py-6 font-display text-xs text-fg-muted">
+      <Loader2 size={13} className="animate-spin" aria-hidden />
       Checking {agentName}…
     </div>
   );
@@ -278,7 +286,7 @@ function Limits({
   }
   if (limits.length === 0) {
     return (
-      <p className="font-display text-xs text-fg-subtle">Your plan reported no usage limits.</p>
+      <p className="font-display text-xs text-fg-muted">Your plan reported no usage limits.</p>
     );
   }
   return (
@@ -347,7 +355,7 @@ function LimitMeter({ limit }: { limit: PlanLimit }) {
         )}
       </div>
       {resetsAt !== null && (
-        <div className="mt-1 font-display text-2xs text-fg-subtle">{formatReset(resetsAt)}</div>
+        <div className="mt-1 font-display text-2xs text-fg-muted">{formatReset(resetsAt)}</div>
       )}
     </div>
   );
@@ -389,7 +397,7 @@ function UsageBody({
       {summary.rows.length > 0 && <RowList rows={summary.rows} />}
       {summary.groups.map((g) => (
         <div key={g.title}>
-          <div className="mb-1 font-display text-2xs font-medium text-fg-subtle">{g.title}</div>
+          <div className="mb-1 font-display text-2xs font-medium text-fg-muted">{g.title}</div>
           <RowList rows={g.rows} />
         </div>
       ))}
@@ -418,7 +426,7 @@ function RawToggle({ showRaw, onToggle }: { showRaw: boolean; onToggle: (v: bool
     <button
       type="button"
       onClick={() => onToggle(!showRaw)}
-      className="flex items-center gap-1.5 font-display text-2xs text-fg-subtle transition-colors hover:text-fg-base"
+      className="flex items-center gap-1.5 font-display text-2xs text-fg-muted transition-colors hover:text-fg-base"
     >
       <Code size={10} strokeWidth={2.2} />
       {showRaw ? 'Hide what the command printed' : 'Show what the command printed'}

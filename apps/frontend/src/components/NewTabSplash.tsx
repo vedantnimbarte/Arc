@@ -89,12 +89,12 @@ function SplashColumn({
 }) {
   return (
     <div className="rounded-xl border border-border-hairline bg-bg-chrome p-3">
-      <div className="mb-2 flex items-center gap-1.5 px-1 font-display text-2xs font-semibold text-fg-subtle">
+      <div className="mb-2 flex items-center gap-1.5 px-1 font-display text-2xs font-semibold text-fg-muted">
         <Icon size={11} strokeWidth={2.2} />
         {title}
       </div>
       {empty ? (
-        <div className="px-1 py-2 font-display text-xs italic text-fg-subtle">nothing yet</div>
+        <div className="px-1 py-2 font-display text-xs italic text-fg-muted">nothing yet</div>
       ) : (
         <div className="flex flex-col gap-0.5">{children}</div>
       )}

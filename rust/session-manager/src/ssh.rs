@@ -44,6 +44,9 @@ pub struct SshHost {
     /// Also start `forwards` when the host is opened as a remote workspace.
     #[serde(default)]
     pub remote_workspace_forwards: bool,
+    /// How it signs in: `key`, `password` or `agent`.
+    #[serde(default = "default_auth")]
+    pub auth: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -78,6 +81,22 @@ pub struct SshHostInput {
     pub forwards: Vec<serde_json::Value>,
     #[serde(default)]
     pub remote_workspace_forwards: bool,
+    #[serde(default = "default_auth")]
+    pub auth: String,
+}
+
+/// Hosts saved before sign-in options existed all used a key file.
+fn default_auth() -> String {
+    "key".to_string()
+}
+
+/// Anything unrecognised is stored as a key-file host rather than rejected.
+fn normalize_auth(auth: &str) -> &'static str {
+    match auth {
+        "password" => "password",
+        "agent" => "agent",
+        _ => "key",
+    }
 }
 
 fn default_port() -> i64 {
@@ -177,7 +196,7 @@ pub async fn key_delete(pool: &SqlitePool, id: &str) -> Result<()> {
 // ---------- ssh_hosts ------------------------------------------------------
 
 const HOST_COLS: &str = "id, workspace_id, name, host, port, username, identity_id, keepalive_secs, \
-                         startup_cmd, created_at, last_used_at, jump_host_id, forwards_json";
+                         startup_cmd, created_at, last_used_at, jump_host_id, forwards_json, auth";
 
 type HostRow = (
     String,
@@ -192,6 +211,7 @@ type HostRow = (
     i64,
     Option<i64>,
     Option<String>,
+    String,
     String,
 );
 
@@ -247,6 +267,7 @@ fn host_from_row(t: HostRow) -> SshHost {
         jump_host_id: t.11,
         forwards,
         remote_workspace_forwards,
+        auth: t.13,
     }
 }
 
@@ -275,11 +296,12 @@ pub async fn host_list(pool: &SqlitePool, workspace_id: Option<&str>) -> Result<
 pub async fn host_upsert(pool: &SqlitePool, input: SshHostInput) -> Result<SshHost> {
     let now = now_ms();
     let forwards_json = encode_forwards(&input.forwards, input.remote_workspace_forwards);
+    let auth = normalize_auth(&input.auth);
     if let Some(id) = input.id {
         sqlx::query(
             "UPDATE ssh_hosts SET workspace_id = ?, name = ?, host = ?, port = ?, username = ?, \
                                   identity_id = ?, keepalive_secs = ?, startup_cmd = ?, \
-                                  jump_host_id = ?, forwards_json = ? \
+                                  jump_host_id = ?, forwards_json = ?, auth = ? \
              WHERE id = ?",
         )
         .bind(&input.workspace_id)
@@ -292,6 +314,7 @@ pub async fn host_upsert(pool: &SqlitePool, input: SshHostInput) -> Result<SshHo
         .bind(&input.startup_cmd)
         .bind(&input.jump_host_id)
         .bind(&forwards_json)
+        .bind(auth)
         .bind(&id)
         .execute(pool)
         .await?;
@@ -305,8 +328,8 @@ pub async fn host_upsert(pool: &SqlitePool, input: SshHostInput) -> Result<SshHo
     sqlx::query(
         "INSERT INTO ssh_hosts (id, workspace_id, name, host, port, username, identity_id, \
                                 keepalive_secs, startup_cmd, created_at, last_used_at, \
-                                jump_host_id, forwards_json) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+                                jump_host_id, forwards_json, auth) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)",
     )
     .bind(&id)
     .bind(&input.workspace_id)
@@ -320,6 +343,7 @@ pub async fn host_upsert(pool: &SqlitePool, input: SshHostInput) -> Result<SshHo
     .bind(now)
     .bind(&input.jump_host_id)
     .bind(&forwards_json)
+    .bind(auth)
     .execute(pool)
     .await?;
 
@@ -338,6 +362,7 @@ pub async fn host_upsert(pool: &SqlitePool, input: SshHostInput) -> Result<SshHo
         jump_host_id: input.jump_host_id,
         forwards: input.forwards,
         remote_workspace_forwards: input.remote_workspace_forwards,
+        auth: auth.to_string(),
     })
 }
 

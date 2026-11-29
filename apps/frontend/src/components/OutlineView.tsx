@@ -137,7 +137,8 @@ export function OutlineView() {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter symbols"
-            className="selectable w-full rounded-md border border-edge-1 bg-scrim-1 px-2 py-1 font-display text-sm tracking-tight text-fg-base placeholder:text-fg-subtle focus:border-accent/40 focus:shadow-focus focus:outline-none"
+            aria-label="Filter symbols"
+            className="selectable w-full rounded-md border border-edge-1 bg-scrim-1 px-2 py-1 font-display text-sm tracking-tight text-fg-base placeholder:text-fg-muted focus:border-accent/40 focus:shadow-focus focus:outline-none"
           />
         </div>
       )}
@@ -145,23 +146,23 @@ export function OutlineView() {
       {/* Symbols */}
       <div className="selectable flex-1 overflow-auto px-1.5 py-1.5">
         {!isTauri && (
-          <p className="px-2 py-1.5 font-display text-2xs leading-relaxed text-fg-subtle">
+          <p className="px-2 py-1.5 font-display text-2xs leading-relaxed text-fg-muted">
             <span className="text-status-warn">web preview</span> — outline needs the
             desktop app.
           </p>
         )}
         {isTauri && !filePath && (
-          <p className="px-2 py-1.5 font-display text-xs leading-relaxed text-fg-subtle">
+          <p className="px-2 py-1.5 font-display text-xs leading-relaxed text-fg-muted">
             Open a file to see its outline.
           </p>
         )}
         {error && (
-          <p className="px-2 py-1.5 font-display text-2xs leading-relaxed text-status-err/90">
+          <p role="alert" className="px-2 py-1.5 font-display text-2xs leading-relaxed text-status-err/90">
             {error}
           </p>
         )}
         {filePath && !error && !loading && symbols.length === 0 && (
-          <p className="px-2 py-1.5 font-display text-xs leading-relaxed text-fg-subtle">
+          <p className="px-2 py-1.5 font-display text-xs leading-relaxed text-fg-muted">
             No symbols found in this file.
           </p>
         )}
@@ -178,7 +179,7 @@ export function OutlineView() {
             >
               <Icon size={12} strokeWidth={1.9} className="shrink-0 text-fg-subtle" />
               <span className="truncate text-fg-base/85 group-hover:text-fg-base">{sym.name}</span>
-              <span className="ml-auto shrink-0 font-mono text-2xs tabular-nums text-fg-subtle/70">
+              <span className="ml-auto shrink-0 font-mono text-2xs tabular-nums text-fg-muted">
                 {sym.line}
               </span>
             </button>

@@ -76,14 +76,14 @@ export function ClaudeSettings() {
       <div className="flex items-start gap-1.5 font-display text-xs">
         {status === 'ready' ? (
           <>
-            <CircleCheck size={12} strokeWidth={2} className="mt-px shrink-0 text-status-ok" />
+            <CircleCheck size={12} strokeWidth={2} className="mt-px shrink-0 text-status-ok" aria-hidden />
             <span className="min-w-0 break-all font-mono text-2xs text-fg-muted">{binary}</span>
           </>
         ) : status === 'checking' ? (
-          <span className="text-fg-subtle">Looking for Claude Code…</span>
+          <span role="status" className="text-fg-muted">Looking for Claude Code…</span>
         ) : (
           <>
-            <CircleAlert size={12} strokeWidth={2} className="mt-px shrink-0 text-fg-subtle" />
+            <CircleAlert size={12} strokeWidth={2} className="mt-px shrink-0 text-fg-subtle" aria-hidden />
             <span className="text-fg-muted">
               <code className="font-mono">claude</code> is not on your PATH. Install Claude
               Code and sign in; Arc needs no key of its own.
@@ -100,14 +100,14 @@ export function ClaudeSettings() {
           ariaLabel="Permission mode"
           options={MODE_OPTIONS}
         />
-        <span className="font-display text-2xs leading-relaxed text-fg-subtle">
+        <span className="font-display text-2xs leading-relaxed text-fg-muted">
           {MODE_HELP[mode]}
         </span>
       </div>
 
       {RISKY_MODES.includes(mode) && (
         <p className="flex items-start gap-1.5 rounded bg-status-warn/10 px-2 py-1.5 font-display text-2xs leading-relaxed text-status-warn">
-          <TriangleAlert size={12} strokeWidth={2} className="mt-px shrink-0" />
+          <TriangleAlert size={12} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
           <span>
             Claude will run commands in your workspace without confirmation. These are the two
             modes that skip the panel&rsquo;s approval prompt entirely, so nothing will stop a
@@ -125,7 +125,7 @@ export function ClaudeSettings() {
           onBlur={() => setModel(modelDraft.trim())}
           placeholder="Default (whatever the CLI is set to)"
         />
-        <span className="font-display text-2xs leading-relaxed text-fg-subtle">
+        <span className="font-display text-2xs leading-relaxed text-fg-muted">
           An alias — <code className="font-mono">opus</code>,{' '}
           <code className="font-mono">sonnet</code>, <code className="font-mono">haiku</code> —
           or a full model id. Leave empty to use your CLI&rsquo;s own default.
@@ -141,7 +141,7 @@ export function ClaudeSettings() {
           inputMode="decimal"
           placeholder="No cap"
         />
-        <span className="font-display text-2xs leading-relaxed text-fg-subtle">
+        <span className="font-display text-2xs leading-relaxed text-fg-muted">
           Stops a turn once it has spent this much. Blank or 0 means no cap.
         </span>
       </label>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   Ban,
   ChevronDown,
@@ -61,7 +61,7 @@ export function WingmanReview() {
           <span className="font-display text-xs font-medium tracking-tight text-fg-base">
             Wingman changes to review
           </span>
-          <span className="font-display text-2xs tabular-nums text-fg-subtle">
+          <span role="status" className="font-display text-2xs tabular-nums text-fg-muted">
             {needsDecision > 0
               ? `${needsDecision} need a decision · ${queue.length} total`
               : `${queue.length} task${queue.length === 1 ? '' : 's'}`}
@@ -74,7 +74,12 @@ export function WingmanReview() {
           aria-label="Refresh review queue"
           className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
-          <RefreshCw size={11} strokeWidth={2} className={cn(loading && 'animate-spin')} />
+          <RefreshCw
+            size={11}
+            strokeWidth={2}
+            aria-hidden
+            className={cn(loading && 'animate-spin motion-reduce:animate-none')}
+          />
         </button>
       </div>
 
@@ -113,6 +118,7 @@ function statusTone(status: string): string {
 
 function ReviewRow({ item }: { item: ReviewItem }) {
   const [open, setOpen] = useState(false);
+  const filesId = useId();
   const changes = useWingman((s) => s.worktreeChanges[item.worktree]);
   const loadChanges = useWingman((s) => s.loadWorktreeChanges);
   const openFile = useWingman((s) => s.openWorktreeFile);
@@ -133,28 +139,31 @@ function ReviewRow({ item }: { item: ReviewItem }) {
           type="button"
           onClick={toggle}
           aria-expanded={open}
+          aria-controls={filesId}
           aria-label={open ? 'Hide changed files' : 'Show changed files'}
           className="mt-0.5 shrink-0 rounded p-0.5 text-fg-subtle hover:bg-bg-hover hover:text-fg-base"
         >
           {open ? (
-            <ChevronDown size={11} strokeWidth={2.2} />
+            <ChevronDown size={11} strokeWidth={2.2} aria-hidden />
           ) : (
-            <ChevronRight size={11} strokeWidth={2.2} />
+            <ChevronRight size={11} strokeWidth={2.2} aria-hidden />
           )}
         </button>
 
         <span
           className={cn('mt-1 shrink-0 text-2xs leading-none', statusTone(task.status))}
           title={task.status}
+          aria-hidden
         >
           ●
         </span>
+        <span className="sr-only">{task.status.replace(/_/g, ' ')}:</span>
 
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-xs text-fg-base" title={task.title}>
             {task.title}
           </p>
-          <p className="truncate font-display text-2xs text-fg-subtle">
+          <p className="truncate font-display text-2xs text-fg-muted">
             {[
               item.cardTitle,
               task.agent_name,
@@ -182,7 +191,7 @@ function ReviewRow({ item }: { item: ReviewItem }) {
             aria-label="Open in Source Control"
             className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
           >
-            <FolderGit2 size={11} strokeWidth={2} />
+            <FolderGit2 size={11} strokeWidth={2} aria-hidden />
           </button>
           {runId && task.status === 'failed' && (
             <button
@@ -192,7 +201,7 @@ function ReviewRow({ item }: { item: ReviewItem }) {
               aria-label="Retry task"
               className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
             >
-              <RotateCcw size={11} strokeWidth={2} />
+              <RotateCcw size={11} strokeWidth={2} aria-hidden />
             </button>
           )}
           {runId && !['done', 'failed'].includes(task.status) && (
@@ -211,13 +220,17 @@ function ReviewRow({ item }: { item: ReviewItem }) {
               aria-label="Abort task"
               className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-status-err"
             >
-              <Ban size={11} strokeWidth={2} />
+              <Ban size={11} strokeWidth={2} aria-hidden />
             </button>
           )}
         </div>
       </div>
 
-      {open && <ChangedFiles changes={changes} onOpen={(p) => openFile(item.worktree, p)} />}
+      {open && (
+        <div id={filesId}>
+          <ChangedFiles changes={changes} onOpen={(p) => openFile(item.worktree, p)} />
+        </div>
+      )}
     </li>
   );
 }
@@ -238,13 +251,17 @@ function ChangedFiles({
   onOpen: (relPath: string) => void;
 }) {
   if (changes === undefined || changes === 'loading') {
-    return <p className="px-8 pb-2 font-display text-2xs text-fg-subtle">Reading changes…</p>;
+    return (
+      <p role="status" className="px-8 pb-2 font-display text-2xs text-fg-muted">
+        Reading changes…
+      </p>
+    );
   }
   if (changes === 'missing') {
     // Wingman removes worktrees when a run ends, so this is the normal state
     // for older tasks — not an error, and pointedly not "no changes".
     return (
-      <p className="px-8 pb-2 font-display text-2xs text-fg-subtle">
+      <p className="px-8 pb-2 font-display text-2xs text-fg-muted">
         Wingman has cleaned up this task&rsquo;s copy, so its changes are no longer on disk.
       </p>
     );
@@ -252,7 +269,7 @@ function ChangedFiles({
   if (changes.length === 0) {
     // A real outcome: the agent ran and changed nothing.
     return (
-      <p className="px-8 pb-2 font-display text-2xs text-fg-subtle">
+      <p className="px-8 pb-2 font-display text-2xs text-fg-muted">
         This task didn&rsquo;t change any files.
       </p>
     );
@@ -267,7 +284,7 @@ function ChangedFiles({
             title={`Open diff for ${c.path}`}
             className="flex w-full items-center gap-1.5 px-8 py-0.5 text-left transition-colors hover:bg-bg-hover"
           >
-            <FileDiff size={10} strokeWidth={2} className="shrink-0 text-fg-subtle" />
+            <FileDiff size={10} strokeWidth={2} className="shrink-0 text-fg-subtle" aria-hidden />
             <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-muted">
               {c.path}
             </span>

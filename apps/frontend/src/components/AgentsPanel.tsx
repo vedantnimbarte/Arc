@@ -6,6 +6,7 @@ import { ClaudePanel, SessionChat } from './claude/ClaudePanel';
 import { AgentConfigPickers } from './claude/AgentConfigPickers';
 import { WingmanPanel } from './wingman/WingmanPanel';
 import { cn } from '../lib/cn';
+import { rovingKeyDown } from '../lib/focus';
 import { PanelTitle } from './PanelTitle';
 import { EmptyState, Button } from './ui';
 import { useClaudeCode } from '../state/claudeCode';
@@ -96,14 +97,23 @@ export function AgentsPanel() {
       <div className="flex shrink-0 items-center px-3 py-2">
         <PanelTitle view="agents" />
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-0.5 px-1.5 pb-1.5">
+      <div
+        role="tablist"
+        aria-label="Agents"
+        onKeyDown={(e) => rovingKeyDown(e, '[role="tab"]', 'horizontal')}
+        className="flex shrink-0 flex-wrap items-center gap-0.5 px-1.5 pb-1.5"
+      >
         {tabs.map(({ id, label, Icon }) => {
           const active = id === tab;
           return (
             <button
               key={id}
+              role="tab"
+              id={`agent-tab-${id}`}
+              aria-selected={active}
+              aria-controls="agent-tabpanel"
+              tabIndex={active ? 0 : -1}
               onClick={() => setTab(id)}
-              aria-pressed={active}
               title={label}
               className={cn(
                 'flex min-w-[5.5rem] flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1',
@@ -111,7 +121,7 @@ export function AgentsPanel() {
                 active ? 'bg-surface-3 text-fg-base' : 'text-fg-muted hover:bg-bg-hover hover:text-fg-base',
               )}
             >
-              <Icon size={12} strokeWidth={2} className="shrink-0" />
+              <Icon size={12} strokeWidth={2} className="shrink-0" aria-hidden />
               <span className="truncate">{label}</span>
             </button>
           );
@@ -121,7 +131,13 @@ export function AgentsPanel() {
       {/* Keyed so each agent's panel remounts on switch, replaying its own
           empty/installing states rather than showing the other's scroll
           position. The conversations live in their stores, not here. */}
-      <div className="flex min-h-0 flex-1 flex-col" key={tab}>
+      <div
+        className="flex min-h-0 flex-1 flex-col"
+        key={tab}
+        role="tabpanel"
+        id="agent-tabpanel"
+        aria-labelledby={`agent-tab-${tab}`}
+      >
         {provider ? (
           <SessionChat
             store={acpSession(provider.id)}

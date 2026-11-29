@@ -29,6 +29,7 @@ import { Tooltip } from './Tooltip';
 import { AgentQueueButton } from './AgentQueue';
 import { MoveIcon, WorkspaceFlyout } from './MoveToWorkspace';
 import { cn } from '../lib/cn';
+import { useMenuFocus } from '../lib/focus';
 
 const BranchPicker = lazy(() =>
   import('./BranchPicker').then((m) => ({ default: m.BranchPicker })),
@@ -161,7 +162,11 @@ export function PaneHeader({ paneId }: Props) {
       }}
       className="flex h-10 shrink-0 items-center gap-2 px-3"
     >
-      {/* Running/idle status dot. */}
+      {/* Running/idle status dot, with its state spoken politely for the
+          focused pane only — every pane announcing would be noise. */}
+      <span role="status" className="sr-only">
+        {isFocused && running ? 'Running' : ''}
+      </span>
       <span
         aria-hidden
         title={running ? 'Running' : 'Idle'}
@@ -328,6 +333,8 @@ function OverflowMenu({
   actions: OverflowAction[];
   onClose: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const menu = useMenuFocus(ref);
   useEffect(() => {
     const onDown = () => onClose();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -346,13 +353,16 @@ function OverflowMenu({
   const left = Math.max(8, x - WIDTH);
   return createPortal(
     <div
+      ref={ref}
       role="menu"
+      aria-label="More pane actions"
+      {...menu}
       style={{ position: 'fixed', top: y, left, width: WIDTH }}
       className="material-sheet z-[60] animate-popover-in overflow-hidden rounded-md py-1 shadow-sheet ring-1 ring-edge-2"
       onMouseDown={(e) => e.stopPropagation()}
     >
       {branch && (
-        <div className="flex items-center gap-1.5 px-3 pb-1 pt-0.5 font-mono text-2xs text-fg-subtle">
+        <div className="flex items-center gap-1.5 px-3 pb-1 pt-0.5 font-mono text-2xs text-fg-muted">
           <GitBranch size={9} strokeWidth={2.2} className="shrink-0" />
           <span className="truncate">{branch}</span>
         </div>
@@ -365,7 +375,7 @@ function OverflowMenu({
             a.run();
             onClose();
           }}
-          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
         >
           <a.Icon size={13} strokeWidth={2} className="shrink-0 text-fg-subtle" />
           <span className="flex-1 truncate">{a.label}</span>

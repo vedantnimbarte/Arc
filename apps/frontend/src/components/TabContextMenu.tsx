@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { useMenuFocus } from '../lib/focus';
 import { groupColorDef, type TabGroupColorId } from '../lib/tabGroups';
 import { MoveToWorkspaceItem, isInFlyout } from './MoveToWorkspace';
 
@@ -76,11 +77,16 @@ function MenuItem({
         e.stopPropagation();
         onSelect();
       }}
+      onKeyDown={(e) => {
+        if (disabled || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        onSelect();
+      }}
       className={cn(
         'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors',
         'font-display text-sm tracking-tight',
         disabled
-          ? 'cursor-not-allowed text-fg-subtle/60'
+          ? 'cursor-not-allowed text-fg-subtle'
           : danger
             ? 'text-fg-base hover:bg-status-err/15 hover:text-status-err'
             : 'text-fg-base hover:bg-surface-2',
@@ -114,6 +120,7 @@ export function TabContextMenu({
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: x, top: y });
+  const menu = useMenuFocus(rootRef);
 
   // Clamp the root menu into the viewport.
   useLayoutEffect(() => {
@@ -158,6 +165,8 @@ export function TabContextMenu({
     <div
       ref={rootRef}
       role="menu"
+      aria-label="Tab actions"
+      {...menu}
       data-tauri-drag-region="false"
       style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 9999 }}
       className={cn(
@@ -181,6 +190,12 @@ export function TabContextMenu({
             if (e.button !== 0) return;
             e.preventDefault();
             e.stopPropagation();
+            onAddToGroup(g.id);
+            onClose();
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
             onAddToGroup(g.id);
             onClose();
           }}

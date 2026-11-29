@@ -437,8 +437,9 @@ impl GitHubHost {
             .map_err(|e| Error::Http(e.to_string()))?;
         let status = resp.status();
         if !status.is_success() {
+            let headers = resp.headers().clone();
             let text = resp.text().await.unwrap_or_default();
-            return Err(api_error(status.as_u16(), &text));
+            return Err(api_error(status.as_u16(), &headers, &text));
         }
         resp.json::<T>().await.map_err(|e| Error::Http(e.to_string()))
     }
@@ -467,8 +468,9 @@ impl GitHubHost {
                 .and_then(|v| v.to_str().ok())
                 .and_then(next_page_url);
             if !status.is_success() {
+                let headers = resp.headers().clone();
                 let text = resp.text().await.unwrap_or_default();
-                return Err(api_error(status.as_u16(), &text));
+                return Err(api_error(status.as_u16(), &headers, &text));
             }
             let page: Vec<T> = resp.json().await.map_err(|e| Error::Http(e.to_string()))?;
             out.extend(page);
@@ -784,8 +786,9 @@ impl GitHubHost {
         if status.is_success() {
             return Ok(());
         }
+        let headers = resp.headers().clone();
         let text = resp.text().await.unwrap_or_default();
-        Err(api_error(status.as_u16(), &text))
+        Err(api_error(status.as_u16(), &headers, &text))
     }
 
     /// Who the stored token belongs to. Also the cheapest way to confirm a
@@ -1477,7 +1480,17 @@ fn next_page_url(link_header: &str) -> Option<String> {
 
 /// Build an [`Error`] from a failed response, preferring GitHub's structured
 /// `message` over the raw body. Shared by `send_json` and `get_all`.
-fn api_error(status: u16, body: &str) -> Error {
+///
+/// A rate-limited 403/429 is checked first: GitHub answers an exhausted budget
+/// with 403, and treating that as `NeedsAuth` would bounce a signed-in user to
+/// the sign-in screen. The message ends in a parseable reset time
+/// (`resets at <RFC 3339>` or `retry after <n>s`) the UI turns into a clock.
+fn api_error(status: u16, headers: &reqwest::header::HeaderMap, body: &str) -> Error {
+    if status == 403 || status == 429 {
+        if let Some(message) = rate_limit_message(headers) {
+            return Error::Api { status, message };
+        }
+    }
     if status == 401 || status == 403 {
         return Error::NeedsAuth;
     }
@@ -1486,6 +1499,26 @@ fn api_error(status: u16, body: &str) -> Error {
         .and_then(|v| v.get("message").and_then(|m| m.as_str().map(|s| s.to_string())))
         .unwrap_or_else(|| body.chars().take(400).collect());
     Error::Api { status, message }
+}
+
+/// `Some` when the response says the rate limit is what failed.
+fn rate_limit_message(headers: &reqwest::header::HeaderMap) -> Option<String> {
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(str::trim);
+    if header("x-ratelimit-remaining") == Some("0") {
+        let reset = header("x-ratelimit-reset")
+            .and_then(|v| v.parse::<i64>().ok())
+            .and_then(|secs| chrono::DateTime::from_timestamp(secs, 0));
+        return Some(match reset {
+            Some(at) => format!(
+                "rate limit exceeded; resets at {}",
+                at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+            ),
+            None => "rate limit exceeded".to_string(),
+        });
+    }
+    // Secondary (abuse) limits send `retry-after` in seconds instead.
+    let secs = header("retry-after")?.parse::<u64>().ok()?;
+    Some(format!("rate limit exceeded; retry after {secs}s"))
 }
 
 /// Percent-encode a query-string value. Only the handful of characters that
@@ -1843,15 +1876,40 @@ mod tests {
 
     #[test]
     fn api_error_maps_auth_statuses() {
-        assert!(matches!(api_error(401, ""), Error::NeedsAuth));
-        assert!(matches!(api_error(403, ""), Error::NeedsAuth));
-        match api_error(422, r#"{"message":"Validation failed"}"#) {
+        let none = reqwest::header::HeaderMap::new();
+        assert!(matches!(api_error(401, &none, ""), Error::NeedsAuth));
+        assert!(matches!(api_error(403, &none, ""), Error::NeedsAuth));
+        match api_error(422, &none, r#"{"message":"Validation failed"}"#) {
             Error::Api { status, message } => {
                 assert_eq!(status, 422);
                 assert_eq!(message, "Validation failed");
             }
             other => panic!("expected Api, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn api_error_reports_rate_limit_reset() {
+        let mut h = reqwest::header::HeaderMap::new();
+        h.insert("x-ratelimit-remaining", "0".parse().unwrap());
+        h.insert("x-ratelimit-reset", "1796035320".parse().unwrap());
+        let e = api_error(403, &h, r#"{"message":"API rate limit exceeded"}"#);
+        assert_eq!(
+            e.to_string(),
+            "api error 403: rate limit exceeded; resets at 2026-11-30T10:42:00Z"
+        );
+
+        let mut h = reqwest::header::HeaderMap::new();
+        h.insert("retry-after", "60".parse().unwrap());
+        match api_error(429, &h, "") {
+            Error::Api { message, .. } => assert_eq!(message, "rate limit exceeded; retry after 60s"),
+            other => panic!("expected Api, got {other:?}"),
+        }
+
+        // Budget left and no retry-after: still an auth problem.
+        let mut h = reqwest::header::HeaderMap::new();
+        h.insert("x-ratelimit-remaining", "4999".parse().unwrap());
+        assert!(matches!(api_error(403, &h, ""), Error::NeedsAuth));
     }
 
     #[test]

@@ -87,7 +87,7 @@ export function ProblemsPanel() {
       <div className="flex shrink-0 items-center gap-1.5 px-3 py-2">
         <PanelTitle view="problems" />
         {ranAnything && (
-          <span className="flex items-center gap-2 font-display text-2xs text-fg-subtle">
+          <span className="flex items-center gap-2 font-display text-2xs text-fg-muted">
             {counts.errors > 0 && (
               <span className="text-status-err">{counts.errors} err</span>
             )}
@@ -143,6 +143,7 @@ export function ProblemsPanel() {
                 type="button"
                 onClick={() => void run(c.id)}
                 disabled={busy}
+                aria-busy={busy}
                 title={result?.command ?? `Run ${c.label}`}
                 className={cn(
                   'flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-2xs transition',
@@ -150,14 +151,14 @@ export function ProblemsPanel() {
                     ? 'border-status-err/30 bg-status-err/[0.07] text-status-err'
                     : result
                       ? 'border-border-hairline bg-surface-1 text-fg-muted hover:text-fg-base'
-                      : 'border-border-hairline text-fg-subtle hover:bg-surface-1 hover:text-fg-base',
+                      : 'border-border-hairline text-fg-muted hover:bg-surface-1 hover:text-fg-base',
                   busy && 'opacity-60',
                 )}
               >
                 {busy && <Loader2 size={9} className="animate-spin" />}
                 {c.label}
                 {result && !result.error && (
-                  <span className="text-fg-subtle/70">{result.problems.length}</span>
+                  <span className="text-fg-muted">{result.problems.length}</span>
                 )}
               </button>
             );
@@ -196,7 +197,7 @@ export function ProblemsPanel() {
           <Empty>Press play to run {checkers.length === 1 ? 'it' : 'them'}.</Empty>
         )}
         {ranAnything && problems.length === 0 && !anyRunning && (
-          <div className="px-3 py-6 text-center font-display text-xs italic text-fg-subtle">
+          <div className="px-3 py-6 text-center font-display text-xs italic text-fg-muted">
             no problems reported
           </div>
         )}
@@ -220,7 +221,7 @@ export function ProblemsPanel() {
                 <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-base/90" title={file}>
                   {file || 'project'}
                 </span>
-                <span className="shrink-0 font-display text-2xs text-fg-subtle">{list.length}</span>
+                <span className="shrink-0 font-display text-2xs text-fg-muted">{list.length}</span>
               </button>
               {!isCollapsed &&
                 list.map((p, i) => (
@@ -236,7 +237,7 @@ export function ProblemsPanel() {
                       <span className="block font-display text-xs leading-snug text-fg-base/90">
                         {p.message}
                       </span>
-                      <span className="block truncate font-mono text-2xs text-fg-subtle">
+                      <span className="block truncate font-mono text-2xs text-fg-muted">
                         {p.line > 0 && `${p.line}:${p.column} · `}
                         {p.source}
                         {p.code && ` · ${p.code}`}
@@ -276,7 +277,7 @@ function SeverityIcon({ severity }: { severity: Severity }) {
 
 function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-4 py-6 text-center font-display text-xs italic leading-relaxed text-fg-subtle">
+    <div className="px-4 py-6 text-center font-display text-xs italic leading-relaxed text-fg-muted">
       {children}
     </div>
   );

@@ -206,7 +206,7 @@ export function DbAnalytics({ connId, backend, safety, onOpenSql }: Props) {
             title={m.title}
             className={cn(textBtn, 'px-1.5 font-mono text-2xs')}
           >
-            {busy && <Loader2 size={10} className="animate-spin" />}
+            {busy && <Loader2 size={10} className="animate-spin motion-reduce:animate-none" aria-hidden />}
             {m.label}
           </button>
         );
@@ -231,7 +231,7 @@ export function DbAnalytics({ connId, backend, safety, onOpenSql }: Props) {
               <>
                 <span className="flex items-center gap-1.5 px-1 font-display text-2xs text-fg-muted">
                   <span
-                    className={cn('h-1.5 w-1.5 rounded-full', paused ? 'bg-fg-subtle' : 'animate-pulse-soft bg-status-ok')}
+                    className={cn('h-1.5 w-1.5 rounded-full', paused ? 'bg-fg-subtle' : 'animate-pulse-soft bg-status-ok motion-reduce:animate-none')}
                     aria-hidden
                   />
                   {paused ? 'Paused' : 'Live'}
@@ -273,7 +273,7 @@ export function DbAnalytics({ connId, backend, safety, onOpenSql }: Props) {
       <dl className="flex flex-wrap border-b border-edge-1">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0 border-r border-edge-1 px-4 py-2">
-            <dt className="font-display text-2xs text-fg-subtle">{label}</dt>
+            <dt className="font-display text-2xs text-fg-muted">{label}</dt>
             <dd className="truncate font-mono text-sm tabular-nums text-fg-base" title={value}>
               {value}
             </dd>
@@ -284,7 +284,7 @@ export function DbAnalytics({ connId, backend, safety, onOpenSql }: Props) {
       {/* Live charts */}
       {d.counters ? (
         pollError ? (
-          <p className="border-b border-edge-1 px-4 py-3 font-mono text-xs text-status-err">
+          <p role="alert" className="border-b border-edge-1 px-4 py-3 font-mono text-xs text-status-err">
             Live stats failed: {pollError}
           </p>
         ) : (
@@ -295,7 +295,7 @@ export function DbAnalytics({ connId, backend, safety, onOpenSql }: Props) {
           </div>
         )
       ) : (
-        <p className="border-b border-edge-1 px-4 py-3 font-display text-xs text-fg-subtle">
+        <p className="border-b border-edge-1 px-4 py-3 font-display text-xs text-fg-muted">
           SQLite runs inside this app, so there are no server counters to chart. Sizes below are
           read from the file.
         </p>
@@ -303,7 +303,7 @@ export function DbAnalytics({ connId, backend, safety, onOpenSql }: Props) {
 
       {/* Detail tables */}
       <ToolWindowHeader>
-        <span role="tablist" className="flex items-center">
+        <span role="tablist" aria-label="Details" className="flex items-center">
           {tabs.map((k) => (
             <ToolTab key={k} active={tab === k} onClick={() => setTab(k)} count={sections[k]?.rows?.length}>
               {TAB_LABELS[k]}
@@ -393,7 +393,7 @@ function LiveChart({ spec, samples }: { spec: ChartSpec; samples: Sample[] }) {
         <span className="flex items-center gap-1.5 font-display text-xs font-medium text-fg-base">
           <Activity size={12} className="text-fg-subtle" aria-hidden />
           {spec.title}
-          {spec.unit && <span className="font-normal text-fg-subtle">per second</span>}
+          {spec.unit && <span className="font-normal text-fg-muted">per second</span>}
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-x-2.5">
           {spec.series.map((s, si) => (
@@ -435,7 +435,7 @@ function LiveChart({ spec, samples }: { spec: ChartSpec; samples: Sample[] }) {
           <text
             x={0}
             y={PAD_TOP - 1}
-            className="fill-fg-subtle font-mono text-[10px]"
+            className="fill-fg-muted font-mono text-[10px]"
             dominantBaseline="auto"
           >
             {formatNumber(max)}
@@ -476,12 +476,12 @@ function LiveChart({ spec, samples }: { spec: ChartSpec; samples: Sample[] }) {
           )}
         </svg>
         {hover !== null && (
-          <span className="pointer-events-none absolute bottom-1 right-0 font-display text-[10px] text-fg-subtle">
+          <span className="pointer-events-none absolute bottom-1 right-0 font-display text-[10px] text-fg-muted">
             {Math.round((Date.now() - samples[hover]!.t) / 1000)}s ago
           </span>
         )}
         {points.filter(Boolean).length < 2 && (
-          <span className="absolute inset-0 flex items-center justify-center font-display text-2xs text-fg-subtle">
+          <span className="absolute inset-0 flex items-center justify-center font-display text-2xs text-fg-muted">
             Collecting…
           </span>
         )}
@@ -509,15 +509,15 @@ function SectionTable({
   /** Buttons shown on row hover. */
   actions?: (row: Row) => ReactNode;
 }) {
-  if (!loaded) return <p className="px-4 py-4 font-display text-xs text-fg-subtle">Loading…</p>;
+  if (!loaded) return <p className="px-4 py-4 font-display text-xs text-fg-muted">Loading…</p>;
   if (loaded.rows === null)
-    return <p className="px-4 py-4 font-display text-xs text-fg-subtle">{loaded.error}</p>;
+    return <p className="px-4 py-4 font-display text-xs text-fg-muted">{loaded.error}</p>;
   if (loaded.rows.length === 0)
-    return <p className="px-4 py-4 font-display text-xs text-fg-subtle">Nothing to show.</p>;
+    return <p className="px-4 py-4 font-display text-xs text-fg-muted">Nothing to show.</p>;
   return (
     <div className="overflow-x-auto pb-4">
       {section.hint && (
-        <p className="border-b border-edge-1 px-3 py-1.5 font-display text-2xs text-fg-subtle">{section.hint}</p>
+        <p className="border-b border-edge-1 px-3 py-1.5 font-display text-2xs text-fg-muted">{section.hint}</p>
       )}
       <table className="w-full border-separate border-spacing-0 font-mono text-xs">
         <thead className="sticky top-0 z-[1] bg-bg-chrome">
@@ -560,7 +560,7 @@ function SectionTable({
                     )}
                     {formatCell(r[c.key] ?? null, c.format)}
                     {c.key === 'pid' && self && (
-                      <span className="ml-1.5 rounded bg-surface-2 px-1.5 font-display text-[10px] text-fg-subtle">
+                      <span className="ml-1.5 rounded bg-surface-2 px-1.5 font-display text-[10px] text-fg-muted">
                         this view
                       </span>
                     )}
@@ -568,7 +568,7 @@ function SectionTable({
                 ))}
                 {actions && (
                   <td className="h-6 whitespace-nowrap border-b border-edge-1 px-1 text-right">
-                    <span className="invisible flex justify-end gap-0.5 group-focus-within:visible group-hover:visible">
+                    <span className="flex justify-end gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
                       {actions(r)}
                     </span>
                   </td>

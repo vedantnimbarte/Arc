@@ -74,7 +74,7 @@ export function FilterBar({
       {/* Row 1 — author chips + view toggle */}
       <div className="flex flex-wrap items-center gap-1.5">
         {selectedAuthors.length === 0 ? (
-          <span className="inline-flex items-center gap-1.5 font-display text-2xs text-fg-subtle">
+          <span className="inline-flex items-center gap-1.5 font-display text-2xs text-fg-muted">
             <span className="h-1 w-1 rounded-full bg-fg-subtle/50" />
             All authors
           </span>
@@ -82,14 +82,14 @@ export function FilterBar({
           selectedAuthors.map((a) => (
             <span
               key={authorKey(a)}
-              className="group inline-flex items-center gap-1.5 rounded-full bg-surface-2 py-[3px] pl-2.5 pr-1 font-display text-xs text-fg-base ring-1 ring-inset ring-edge-1 shadow-control animate-fade-in"
+              className="group inline-flex items-center gap-1.5 rounded-full bg-surface-2 py-[3px] pl-2.5 pr-1 font-display text-xs text-fg-base ring-1 ring-inset ring-edge-1 shadow-control animate-fade-in motion-reduce:animate-none"
               title={`${a.name} <${a.email}>`}
             >
               <span className="max-w-[160px] truncate">{a.name || a.email}</span>
-              <span className="font-display text-2xs text-fg-subtle">{a.commits}</span>
+              <span className="font-display text-2xs text-fg-muted">{a.commits}</span>
               <button
                 onClick={() => onRemoveAuthor(a)}
-                className="flex h-4 w-4 items-center justify-center rounded-full text-fg-subtle transition-all duration-150 hover:bg-surface-3 hover:text-fg-base active:scale-90"
+                className="flex h-4 w-4 items-center justify-center rounded-full text-fg-muted transition-all duration-150 hover:bg-surface-3 hover:text-fg-base active:scale-90"
                 aria-label={`Remove filter ${a.name}`}
               >
                 <X size={9} strokeWidth={2.4} />
@@ -136,24 +136,24 @@ export function FilterBar({
         <span className="mx-1 h-3 w-px bg-border-subtle" />
 
         <DateInput value={range.from ?? ''} onChange={setCustomFrom} label="from" />
-        <span className="font-display text-2xs text-fg-subtle">→</span>
+        <span className="font-display text-2xs text-fg-muted">→</span>
         <DateInput value={range.to ?? ''} onChange={setCustomTo} label="to" />
 
         <span
           className={cn(
             'ml-auto inline-flex items-center gap-1.5 rounded-full bg-surface-1 px-2.5 py-[2px] font-display text-2xs tabular-nums text-fg-muted ring-1 ring-inset ring-edge-1',
-            loading && 'animate-pulse-soft',
+            loading && 'animate-pulse-soft motion-reduce:animate-none',
           )}
         >
           {loading ? (
             <>
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-bright" />
+              <span className="h-1.5 w-1.5 animate-pulse motion-reduce:animate-none rounded-full bg-accent-bright" />
               <span>loading…</span>
             </>
           ) : (
             <>
               <span className="font-display text-fg-base">{count}</span>
-              <span className="text-fg-subtle">{count === 1 ? 'commit' : 'commits'}</span>
+              <span className="text-fg-muted">{count === 1 ? 'commit' : 'commits'}</span>
             </>
           )}
         </span>
@@ -206,7 +206,7 @@ function DateInput({
       aria-label={label}
       className={cn(
         'h-[24px] rounded-full bg-scrim-1 px-2.5 font-display text-2xs text-fg-base ring-1 ring-inset ring-edge-1 transition-all duration-200',
-        'placeholder:text-fg-subtle/70 hover:bg-scrim-1 focus:ring-accent/40 focus:outline-none',
+        'placeholder:text-fg-muted hover:bg-scrim-1 focus:ring-accent/40 focus:outline-none',
       )}
     />
   );
