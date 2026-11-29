@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   CircleCheck,
@@ -32,7 +32,7 @@ import { useWingman } from '../state/wingman';
 import { useWorkspace } from '../state/workspace';
 import { PanelTitle } from './PanelTitle';
 
-/** "This app session" for history: rows that finished before ARC started are
+/** "This app session" for history: rows that finished before Arc started are
  *  left to each agent's own history list. */
 const APP_STARTED = Date.now();
 
@@ -95,26 +95,33 @@ export function SessionsPanel() {
         <button
           type="button"
           onClick={() => void loadRaces()}
-          title="Refresh worktree runs"
-          aria-label="Refresh worktree runs"
-          className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+          title="Check for new agent runs"
+          aria-label="Refresh sessions"
+          className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
-          <RefreshCw size={12} strokeWidth={2} />
+          <RefreshCw size={12} strokeWidth={2} aria-hidden />
         </button>
       </div>
+      {/* Changes as agents start, stop and wait — not on every token. */}
+      <span role="status" className="sr-only">
+        {empty
+          ? 'No agents running'
+          : GROUPS.filter((g) => groups[g.status].length > 0)
+              .map((g) => `${g.label}: ${groups[g.status].length}`)
+              .join(', ')}
+      </span>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
-        <ScheduledSection />
         {empty ? (
-          <p className="px-3 py-6 text-center font-display text-2xs leading-relaxed text-fg-subtle">
-            No agents yet. Start one from the Agents view or the agent launcher; it shows up here
-            wherever it runs.
+          <p className="px-3 py-6 text-center font-display text-xs leading-relaxed text-fg-muted">
+            No agents running. Start one from the Agents view, or choose New &rarr; Agents in the
+            title bar. Whatever you start shows up here.
           </p>
         ) : (
           GROUPS.map((g) =>
             groups[g.status].length === 0 ? null : (
               <section key={g.status} className="mt-2 first:mt-0">
-                <h3 className="flex items-center gap-1.5 px-2 py-1 font-display text-2xs text-fg-subtle">
-                  <g.Icon size={11} strokeWidth={2} className={g.tone} />
+                <h3 className="flex items-center gap-1.5 px-2 py-1 font-display text-2xs text-fg-muted">
+                  <g.Icon size={11} strokeWidth={2} className={g.tone} aria-hidden />
                   {g.label}
                   <span className="tabular-nums">({groups[g.status].length})</span>
                 </h3>
@@ -127,6 +134,9 @@ export function SessionsPanel() {
             ),
           )
         )}
+        {/* Rarely needed, so it sits below the live list and stays a single
+            line until there is something scheduled. */}
+        <ScheduledSection />
       </div>
     </div>
   );
@@ -202,6 +212,8 @@ function actionsFor(row: SessionRow) {
 function SessionItem({ row }: { row: SessionRow }) {
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
+  const openRef = useRef<HTMLButtonElement>(null);
+  const followUpId = useId();
   const a = actionsFor(row);
   // A helper another agent started (agent orchestration) names its parent.
   const parent = useOrchestrator((st) => {
@@ -224,39 +236,41 @@ function SessionItem({ row }: { row: SessionRow }) {
     a.followUp(t);
     setText('');
     setAsking(false);
+    openRef.current?.focus();
   };
 
   return (
     <li className="group/row relative">
       <button
+        ref={openRef}
         type="button"
         onClick={a.open}
         title={row.detail ?? row.title}
-        className="flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 pr-20 text-left transition-colors hover:bg-surface-2"
+        className="flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 pr-20 text-left transition-colors hover:bg-bg-hover"
       >
         <span className="flex min-w-0 items-baseline gap-1.5 font-display text-xs">
           <span className="shrink-0 text-fg-muted">{row.agent}</span>
           <span className="min-w-0 truncate text-fg-base">{row.title}</span>
         </span>
-        <span className="flex min-w-0 items-baseline gap-1.5 font-mono text-2xs text-fg-subtle">
-          {row.where && <span className="min-w-0 truncate">{row.where}</span>}
+        <span className="flex min-w-0 items-baseline gap-1.5 font-display text-2xs text-fg-muted">
+          {row.where && <span className="min-w-0 truncate font-mono">{row.where}</span>}
           {row.at > 0 && <span className="shrink-0">{ago(row.at)}</span>}
           {row.costUsd !== undefined && (
             <span className="shrink-0 tabular-nums">${row.costUsd.toFixed(2)}</span>
           )}
         </span>
         {scheduled && (
-          <span className="truncate font-display text-2xs text-fg-subtle">
+          <span className="truncate font-display text-2xs text-fg-muted">
             ↳ scheduled run of {scheduled}
           </span>
         )}
         {parent && (
-          <span className="truncate font-display text-2xs text-fg-subtle">
+          <span className="truncate font-display text-2xs text-fg-muted">
             ↳ helper started by {parentAgent ?? 'another agent'}
           </span>
         )}
         {row.detail && row.status !== 'done' && (
-          <span className="truncate font-display text-2xs text-status-warn/90">{row.detail}</span>
+          <span className="truncate font-display text-2xs text-status-warn">{row.detail}</span>
         )}
       </button>
 
@@ -266,6 +280,8 @@ function SessionItem({ row }: { row: SessionRow }) {
             Icon={MessageSquare}
             label="Send a follow-up"
             onClick={() => setAsking((v) => !v)}
+            expanded={asking}
+            controls={followUpId}
           />
         )}
         {a.diff && <RowAction Icon={FileDiff} label="Review changes" onClick={a.diff} />}
@@ -273,7 +289,9 @@ function SessionItem({ row }: { row: SessionRow }) {
       </div>
 
       {asking && a.followUp && (
-        <div className="mx-2 mb-1.5 flex items-end gap-1 rounded-md bg-surface-1 px-1.5 py-1 ring-1 ring-edge-1 focus-within:ring-accent/40">
+        <div
+          id={followUpId}
+          className="mx-2 mb-1.5 flex items-end gap-1 rounded-md bg-bg-base px-1.5 py-1 focus-within:ring-1 focus-within:ring-accent/50">
           <textarea
             autoFocus
             rows={1}
@@ -285,6 +303,7 @@ function SessionItem({ row }: { row: SessionRow }) {
                 send();
               } else if (e.key === 'Escape') {
                 setAsking(false);
+                openRef.current?.focus();
               }
             }}
             placeholder={`Tell ${row.agent}…`}
@@ -296,9 +315,9 @@ function SessionItem({ row }: { row: SessionRow }) {
             onClick={send}
             disabled={!text.trim()}
             aria-label="Send follow-up"
-            className="mb-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-accent-soft text-fg-base ring-1 ring-accent/45 disabled:opacity-40"
+            className="mb-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-accent text-[#0d1a26] disabled:opacity-40"
           >
-            <ArrowUp size={11} strokeWidth={2.3} />
+            <ArrowUp size={11} strokeWidth={2.3} aria-hidden />
           </button>
         </div>
       )}
@@ -311,11 +330,15 @@ function RowAction({
   label,
   onClick,
   danger,
+  expanded,
+  controls,
 }: {
   Icon: LucideIcon;
   label: string;
   onClick: () => void;
   danger?: boolean;
+  expanded?: boolean;
+  controls?: string;
 }) {
   return (
     <button
@@ -323,12 +346,14 @@ function RowAction({
       onClick={onClick}
       title={label}
       aria-label={label}
+      aria-expanded={expanded}
+      aria-controls={expanded ? controls : undefined}
       className={cn(
-        'flex h-6 w-6 items-center justify-center rounded bg-bg-panel text-fg-subtle ring-1 ring-edge-1 transition-colors hover:text-fg-base',
+        'flex h-6 w-6 items-center justify-center rounded bg-bg-panel text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base',
         danger && 'hover:text-status-err',
       )}
     >
-      <Icon size={11} strokeWidth={2.2} />
+      <Icon size={11} strokeWidth={2.2} aria-hidden />
     </button>
   );
 }

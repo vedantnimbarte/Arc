@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useConfirm } from '../state/confirm';
-import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
+import { Button, Input, Textarea } from './ui';
 
 /**
- * The single dialog behind `askConfirm` / `askText`. Renders in ARC's own
+ * The single dialog behind `askConfirm` / `askText`. Renders in Arc's own
  * sheet material instead of dropping to the OS dialog the way
  * `window.confirm` did, so a destructive git action looks like part of the
  * app rather than an escape hatch out of it.
@@ -16,6 +17,8 @@ export function ConfirmDialog() {
   const [text, setText] = useState('');
   const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const okRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, !!pending);
 
   useEffect(() => {
     if (!pending) return;
@@ -44,13 +47,15 @@ export function ConfirmDialog() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2"
       onClick={cancel}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby={body ? 'confirm-dialog-body' : undefined}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           // Swallow both keys: an Escape that reached the pane behind this
@@ -78,63 +83,53 @@ export function ConfirmDialog() {
             />
           )}
           <div className="flex min-w-0 flex-col gap-1">
-            <div className="font-display text-sm font-medium tracking-tight text-fg-base">
+            <div id="confirm-dialog-title" className="font-display text-sm font-medium tracking-tight text-fg-base">
               {title}
             </div>
             {body && (
-              <p className="m-0 font-display text-xs leading-relaxed text-fg-muted">{body}</p>
+              <p id="confirm-dialog-body" className="m-0 font-display text-xs leading-relaxed text-fg-muted">{body}</p>
             )}
           </div>
         </div>
 
         {input && (
           <label className="flex flex-col gap-1 px-4 pb-4">
-            <span className="font-display text-2xs uppercase tracking-wider text-fg-subtle">
+            <span className="font-display text-xs text-fg-muted">
               {input.label}
             </span>
             {input.multiline ? (
-              <textarea
+              <Textarea
                 ref={inputRef}
+                mono
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={input.placeholder}
-                spellCheck={false}
                 rows={8}
-                className="min-w-0 resize-y rounded-md border border-edge-1 bg-scrim-1 px-2.5 py-1.5 font-mono text-xs text-fg-base placeholder:text-fg-subtle focus:border-accent/40 focus:bg-scrim-2 focus:shadow-focus focus:outline-none"
               />
             ) : (
-              <input
+              <Input
                 ref={inputRef}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={input.placeholder}
-                spellCheck={false}
-                className="min-w-0 rounded-md border border-edge-1 bg-scrim-1 px-2.5 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/40 focus:bg-scrim-2 focus:shadow-focus focus:outline-none"
               />
             )}
           </label>
         )}
 
-        <div className="flex items-center justify-end gap-2 border-t border-border-hairline bg-bg-base/30 px-4 py-2">
-          <button
-            onClick={cancel}
-            className="rounded px-2.5 py-1 font-display text-xs text-fg-muted hover:bg-surface-1 hover:text-fg-base"
-          >
+        <div className="flex items-center justify-end gap-2 border-t border-border-hairline bg-bg-base px-4 py-2">
+          <Button variant="ghost" size="sm" onClick={cancel}>
             cancel
-          </button>
-          <button
+          </Button>
+          <Button
             ref={okRef}
+            variant={destructive ? 'danger' : 'primary'}
+            size="sm"
             onClick={accept}
             disabled={!!input && !text.trim()}
-            className={cn(
-              'rounded px-3 py-1 font-display text-xs font-medium ring-1 transition-colors disabled:opacity-50',
-              destructive
-                ? 'bg-status-err/15 text-status-err ring-status-err/45 hover:bg-status-err/25'
-                : 'bg-accent-soft text-fg-base ring-accent/45 hover:bg-accent/20',
-            )}
           >
             {confirmLabel ?? 'confirm'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

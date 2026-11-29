@@ -1,3 +1,4 @@
+import { registerTerminal } from '../../lib/terminalRegistry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
@@ -12,7 +13,12 @@ import {
 import { useSettings } from '../../state/settings';
 import { useSsh } from '../../state/ssh';
 import { useWorkspace } from '../../state/workspace';
-import { getFont, resolveActiveTheme } from '../../themes';
+import { CODE_FONT_STACK, XTERM_THEME } from '../../themes';
+import { askConfirm } from '../../state/confirm';
+import { cn } from '../../lib/cn';
+import { Button, EmptyState } from '../ui';
+import { passwordNeeded, statusDotClass } from './common';
+import { PasswordPrompt } from './PasswordPrompt';
 import { SshConnectingOverlay } from './SshConnectingOverlay';
 import { SshErrorCard } from './SshErrorCard';
 import { LogDrawerToggle, SshSessionLogDrawer } from './SshSessionLogDrawer';
@@ -32,6 +38,7 @@ interface SshTabProps {
 export function SshTab({ sessionKey, hostId }: SshTabProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const host = useSsh((s) => s.hosts.find((h) => h.id === hostId) ?? null);
+  const hosts = useSsh((s) => s.hosts);
   const connect = useSsh((s) => s.connect);
   const disconnect = useSsh((s) => s.disconnect);
 
@@ -47,6 +54,11 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
+  // The handshake runs inside `connect`, so auth, timeout and host-key
+  // failures throw before a session exists — this is where they land.
+  const [connectError, setConnectError] = useState<string | null>(null);
+  // Cancelling the password prompt leaves the error card to retry from.
+  const [promptDismissed, setPromptDismissed] = useState(false);
 
   // Stable host meta for the connecting overlay.
   const hostLine = useMemo(
@@ -66,11 +78,9 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
     let currentSessionId: string | null = null;
 
     const initialSettings = useSettings.getState();
-    const initialFont = getFont(initialSettings.fontId);
-    const initialTheme = resolveActiveTheme(initialSettings.appearance, initialSettings.themeId);
 
     const term = new XTerm({
-      fontFamily: initialFont.stack,
+      fontFamily: CODE_FONT_STACK,
       fontSize: initialSettings.fontSize,
       fontWeight: '400',
       fontWeightBold: '600',
@@ -82,7 +92,7 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
       scrollback: 10_000,
       allowTransparency: true,
       smoothScrollDuration: 80,
-      theme: { ...initialTheme.xterm, background: '#00000000' }, // transparent: wallpaper shows through the frosted pane
+      theme: { ...XTERM_THEME, background: '#00000000' }, // transparent: the pane colour shows through
     });
 
     const fit = new FitAddon();
@@ -90,6 +100,13 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
     term.loadAddon(new WebLinksAddon());
     while (container.firstChild) container.removeChild(container.firstChild);
     term.open(container);
+    // Lets the app-wide right-click menu copy from and paste into this shell.
+    const unregister = registerTerminal(sessionKey, {
+      paste: (text) => term.paste(text),
+      selection: () => term.getSelection(),
+      focus: () => term.focus(),
+      text: () => '',
+    });
 
     const safeFit = () => {
       try {
@@ -137,7 +154,7 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
           if (currentSessionId) sshResize(currentSessionId, cols, rows).catch(() => {});
         });
       } catch (err) {
-        term.writeln(`\x1b[38;2;255;69;58m  failed to connect: ${err}\x1b[0m`);
+        if (!disposed) setConnectError(String(err));
       }
     };
 
@@ -145,16 +162,9 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
 
     // Live-update font + theme when the user changes them in Settings.
     const unsubAppearance = useSettings.subscribe((s, prev) => {
-      if (
-        s.fontId !== prev.fontId ||
-        s.fontSize !== prev.fontSize ||
-        s.appearance !== prev.appearance ||
-        s.themeId !== prev.themeId
-      ) {
+      if (s.fontSize !== prev.fontSize) {
         try {
-          term.options.fontFamily = getFont(s.fontId).stack;
           term.options.fontSize = s.fontSize;
-          term.options.theme = { ...resolveActiveTheme(s.appearance, s.themeId).xterm, background: '#00000000' };
           safeFit();
         } catch {
           /* term may be disposed */
@@ -183,6 +193,7 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
 
     return () => {
       disposed = true;
+      unregister();
       ro.disconnect();
       hostEl?.removeEventListener('arc:host-shown', onHostShown);
       unsubAppearance();
@@ -199,28 +210,64 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
 
   if (!host) {
     return (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="font-mono text-xs text-fg-subtle">
-          host not found — open the SSH panel to add or pick one
-        </div>
-      </div>
+      <EmptyState
+        title="This host was removed"
+        body="Its saved details are gone. Add it again under SSH hosts to reconnect."
+      >
+        <Button onClick={() => removeTab(sessionKey)}>Close tab</Button>
+      </EmptyState>
     );
   }
 
+  const failure = connectError ?? (status === 'error' ? session?.error ?? null : null);
+  const needsPassword = passwordNeeded(failure, host);
+  const passwordHost = needsPassword
+    ? hosts.find((h) => h.id === needsPassword.hostId) ?? null
+    : null;
+
+  const retry = () => {
+    if (sessionId) void disconnect(sessionId);
+    setConnectError(null);
+    setPromptDismissed(false);
+    setTabSshSessionId(sessionKey, undefined);
+    setRetryNonce((n) => n + 1);
+  };
+
+  const announcement = failure
+    ? `Couldn't connect to ${hostName}`
+    : status === 'connected'
+      ? `Connected to ${hostName}`
+      : status === 'closed'
+        ? `Disconnected from ${hostName}`
+        : isTauri
+          ? `Connecting to ${hostName}`
+          : '';
+
+  const confirmDisconnect = async (id: string) => {
+    const ok =
+      status !== 'connected' ||
+      (await askConfirm({
+        title: `Disconnect from ${hostName}?`,
+        body: 'Anything still running in this terminal stops.',
+        confirmLabel: 'Disconnect',
+        destructive: true,
+      }));
+    if (ok) void disconnect(id);
+  };
+
   return (
     <div className="relative flex h-full w-full flex-col">
-      <div className="flex items-center justify-between border-b border-border-subtle bg-bg-chrome/40 px-3 py-1">
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
+      <div className="flex items-center justify-between bg-bg-chrome px-3 py-1">
         <div className="flex items-center gap-2">
           <span
-            className="inline-block h-1.5 w-1.5 rounded-full"
-            style={{
-              backgroundColor:
-                status === 'connected'
-                  ? 'rgb(58 210 138)'
-                  : status === 'error'
-                    ? 'rgb(255 82 82)'
-                    : 'rgb(200 202 208)',
-            }}
+            aria-hidden
+            className={cn(
+              'inline-block h-1.5 w-1.5 rounded-full',
+              statusDotClass(failure ? 'error' : status),
+            )}
           />
           <span className="font-display text-xs text-fg-base">{hostName}</span>
           <span className="font-mono text-2xs text-fg-subtle">{hostLine}</span>
@@ -228,13 +275,9 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
         <div className="flex items-center gap-1">
           <LogDrawerToggle open={drawerOpen} onToggle={() => setDrawerOpen((v) => !v)} />
           {(status === 'connected' || status === 'connecting') && sessionId && (
-            <button
-              type="button"
-              onClick={() => disconnect(sessionId)}
-              className="rounded px-1.5 py-1 font-mono text-2xs uppercase tracking-widest2 text-status-err transition hover:bg-bg-hover"
-            >
+            <Button size="sm" variant="ghost" onClick={() => void confirmDisconnect(sessionId)}>
               Disconnect
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -246,7 +289,9 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
           data-session={sessionKey}
         />
 
-        {status === 'connecting' && sessionId && (
+        {/* Also while `connect` is still in flight (no session yet): the
+            handshake, host-key prompt included, happens inside it. */}
+        {isTauri && !failure && (sessionId ? status === 'connecting' : true) && (
           <SshConnectingOverlay
             sessionId={sessionId}
             hostName={hostName}
@@ -258,16 +303,20 @@ export function SshTab({ sessionKey, hostId }: SshTabProps) {
           />
         )}
 
-        {status === 'error' && session?.error && (
+        {failure && (
           <SshErrorCard
             hostName={hostName}
-            message={session.error}
-            onRetry={() => {
-              if (sessionId) void disconnect(sessionId);
-              setTabSshSessionId(sessionKey, undefined);
-              setRetryNonce((n) => n + 1);
-            }}
+            error={failure}
+            onRetry={retry}
             onClose={() => removeTab(sessionKey)}
+          />
+        )}
+        {needsPassword && passwordHost && !promptDismissed && (
+          <PasswordPrompt
+            host={passwordHost}
+            rejected={needsPassword.rejected}
+            onDone={retry}
+            onCancel={() => setPromptDismissed(true)}
           />
         )}
       </div>

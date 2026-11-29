@@ -74,7 +74,7 @@ export function Tooltip({
         )}
       >
         {label}
-        {kbd && <kbd className="font-mono text-fg-subtle">{kbd}</kbd>}
+        {kbd && <kbd className="font-mono text-fg-muted">{kbd}</kbd>}
       </span>
     </span>
   );

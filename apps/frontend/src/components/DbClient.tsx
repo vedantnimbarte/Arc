@@ -6,17 +6,15 @@ import {
   Bookmark,
   Check,
   ChevronRight,
-  CircleAlert,
   Columns3,
   Copy,
+  Database,
   Download,
+  Ellipsis,
   FileCode2,
   FileUp,
-  Gauge,
+  FolderOpen,
   GitCompareArrows,
-  Hand,
-  HardDriveDownload,
-  HardDriveUpload,
   History,
   ListTree,
   Loader2,
@@ -30,7 +28,6 @@ import {
   TableProperties,
   Undo2,
   X,
-  Zap,
 } from 'lucide-react';
 import {
   dbApply,
@@ -75,8 +72,12 @@ import {
 } from '../lib/tauri';
 import { useWorkspace } from '../state/workspace';
 import { askConfirm } from '../state/confirm';
+import { MOD_ENTER } from '../state/shortcuts';
+import { Button, EmptyState, ErrorNote, Input } from './ui';
+import { maskPassword, sqliteUrl } from './db/connectionUrl';
 import { toast, toastError } from '../state/toast';
 import { cn } from '../lib/cn';
+import { rovingKeyDown } from '../lib/focus';
 import { toCsv, toJson } from '../lib/dbExport';
 import { isReadOnlySql, isSelectLike, unsafeStatements } from '../lib/sqlSafety';
 import { explainSql, hotNodes, parsePlan, planText, type PlanNode } from '../lib/explainPlan';
@@ -108,6 +109,7 @@ import {
   Placeholder,
   StatusBar,
   ToolButton,
+  ToolMenu,
   ToolSep,
   ToolTab,
   Toolbar,
@@ -197,6 +199,13 @@ const DDL = /\b(create|alter|drop|rename|truncate)\b/i;
 
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+/** What the polite live region says when a statement finishes. */
+function resultMessage(r: DbQueryResult): string {
+  const n = r.columns.length > 0 ? r.rows.length : r.rows_affected;
+  const rows = `${n.toLocaleString()} row${n === 1 ? '' : 's'}`;
+  return `${r.columns.length > 0 ? `Query returned ${rows}` : `${rows} affected`} in ${r.duration_ms} ms`;
+}
+
 /** What the area under the editor shows. */
 type Pane = 'grid' | 'schema' | 'plan' | 'diagram' | 'diff' | 'design';
 
@@ -272,10 +281,11 @@ export function DbClient({ tabId }: Props) {
   /** Query id of the statement running now; `dbCancel` stops it. */
   const [runningId, setRunningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The live region's line: a query started or finished. Errors announce themselves. */
+  const [status, setStatus] = useState('');
   const [form, setForm] = useState<{ editing: DbConnection | null } | null>(null);
   /** The statement behind `result`, re-run by the full export. */
   const [resultSql, setResultSql] = useState('');
-  const [analyze, setAnalyze] = useState(false);
   const [exporting, setExporting] = useState<{ id: string; rows: number } | null>(null);
   const [panel, setPanel] = useState<QueryPanelTab | null>(null);
   const [history, setHistory] = useState<DbQueryHistoryEntry[]>([]);
@@ -409,14 +419,17 @@ export function DbClient({ tabId }: Props) {
     if (!activeId || connecting) return;
     setConnecting(true);
     setError(null);
+    setStatus('Connecting');
     try {
       await dbConnect(activeId);
       setConnected(true);
+      setStatus('Connected');
       setInTx(false);
       await refreshCatalog(activeId);
       await reloadConnections(); // refresh last-used ordering
     } catch (e) {
       setConnected(false);
+      setStatus('');
       setError(String(e));
     } finally {
       setConnecting(false);
@@ -532,9 +545,12 @@ export function DbClient({ tabId }: Props) {
       setFailedSql(null);
       setAiExplain(null);
       setPane('grid');
+      setStatus('Running query');
       try {
         await ensureTransaction();
-        setResult(await dbQuery(activeId, trimmed, queryId));
+        const res = await dbQuery(activeId, trimmed, queryId);
+        setResult(res);
+        setStatus(resultMessage(res));
         setResultSql(trimmed);
         setResultTable(null);
         setBrowse(null);
@@ -543,6 +559,7 @@ export function DbClient({ tabId }: Props) {
         if (DDL.test(trimmed)) void refreshCatalog(activeId);
       } catch (e) {
         setResult(null);
+        setStatus('');
         setError(String(e));
         setFailedSql(trimmed);
       } finally {
@@ -557,7 +574,7 @@ export function DbClient({ tabId }: Props) {
   /** EXPLAIN the editor's statement and show the plan tree. ANALYZE executes
    *  the statement, so the destructive-statement check applies to it. */
   const explain = useCallback(
-    async (text: string) => {
+    async (text: string, analyze = false) => {
       if (!activeId || !active || !connected || running) return;
       const trimmed = text.trim();
       if (!trimmed) return;
@@ -570,6 +587,7 @@ export function DbClient({ tabId }: Props) {
         const res = await dbQuery(activeId, explainSql(active.backend, trimmed, withAnalyze), queryId);
         setPlan({ roots: parsePlan(active.backend, res), analyze: withAnalyze });
         setPane('plan');
+        setStatus('Query plan ready');
         setAiExplain(null);
       } catch (e) {
         setError(String(e));
@@ -579,7 +597,7 @@ export function DbClient({ tabId }: Props) {
         if (panel === 'history') void reloadHistory();
       }
     },
-    [activeId, active, analyze, confirmSafe, connected, running, panel, reloadHistory],
+    [activeId, active, confirmSafe, connected, running, panel, reloadHistory],
   );
 
   /** Re-run the result's statement in Rust and stream every row to a file. */
@@ -667,6 +685,7 @@ export function DbClient({ tabId }: Props) {
         const res = await dbQuery(activeId, fetchSql, undefined, { history: false });
         const more = res.rows.length > b.pageSize;
         setResult(more ? { ...res, rows: res.rows.slice(0, b.pageSize) } : res);
+        setStatus(`${b.table}: showing ${more ? b.pageSize : res.rows.length} rows`);
         setHasNext(more);
         setBrowse(b);
         setResultTable(b.table);
@@ -1076,29 +1095,36 @@ export function DbClient({ tabId }: Props) {
 
   if (!isTauri) {
     return (
-      <div className="flex h-full items-center justify-center font-sans text-xs text-fg-subtle">
-        The database client needs the desktop app.
-      </div>
+      <EmptyState icon={Database} title="The database client needs the desktop app." />
     );
   }
 
   const nEdits = editCount(edits);
 
   const env = envOf(safety);
+  // Result and Schema stay in the strip; the rarer views get a tab only while
+  // they're open, and are opened from the More menu beside it.
   const resultTabs: Array<{ id: Pane; label: string; icon: typeof Rows3; show: boolean }> = [
     { id: 'grid', label: 'Result', icon: Rows3, show: true },
     { id: 'schema', label: schema ? `Schema: ${schema.table}` : 'Schema', icon: Columns3, show: !!schema },
     { id: 'plan', label: 'Plan', icon: ListTree, show: !!plan },
-    { id: 'diagram', label: 'Diagram', icon: Network, show: connected && tables.length > 0 },
-    { id: 'diff', label: 'Compare', icon: GitCompareArrows, show: connected && tables.length > 0 },
-    { id: 'design', label: design?.table ? `Alter ${design.table}` : 'New table', icon: TableProperties, show: !!design },
+    { id: 'diagram', label: 'Diagram', icon: Network, show: pane === 'diagram' },
+    { id: 'diff', label: 'Compare', icon: GitCompareArrows, show: pane === 'diff' },
+    { id: 'design', label: design?.table ? `Alter ${design.table}` : 'New table', icon: TableProperties, show: !!design && pane === 'design' },
   ];
+  const hasTables = connected && tables.length > 0;
   const showExport = !exporting && result && result.columns.length > 0 && pane === 'grid';
+  const currentSql = () => editor.current?.selectionOrAll() ?? sql;
+  const newConnection = () => setForm({ editing: null });
 
   return (
-    <div className="flex h-full overflow-hidden text-sm">
-      {/* ── Explorer: the connection, then its tables ── */}
-      <div className="flex w-60 shrink-0 flex-col border-r border-edge-1 bg-bg-panel/40">
+    <div className="flex h-full overflow-hidden bg-bg-base text-sm">
+      <div role="status" aria-live="polite" className="sr-only">
+        {status}
+      </div>
+      {/* ── Explorer: the connection, then its tables. Hidden until there's one to show. ── */}
+      {connections.length > 0 && (
+      <div className="flex w-60 shrink-0 flex-col bg-bg-chrome">
         <ConnectionSwitcher
           connections={connections}
           active={active}
@@ -1151,21 +1177,15 @@ export function DbClient({ tabId }: Props) {
               )}
             </Placeholder>
           )}
-          {!active && connections.length === 0 && !form && (
-            <Placeholder>
-              No saved connections yet.
-              <button type="button" onClick={() => setForm({ editing: null })} className={primaryBtn}>
-                <Plus size={12} /> New connection
-              </button>
-            </Placeholder>
-          )}
         </div>
       </div>
+      )}
 
       {/* ── Workspace ── */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Main toolbar. The stripe along its top is the environment colour. */}
-        <Toolbar env={connected ? env : null}>
+        {connected && (
+        <Toolbar env={env}>
           {view === 'query' && (
             <>
               {running ? (
@@ -1181,68 +1201,18 @@ export function DbClient({ tabId }: Props) {
                 <ToolButton
                   icon={Play}
                   tone="run"
-                  label="Run the selection, or everything (⌘/Ctrl + Enter)"
-                  onClick={() => void run(editor.current?.selectionOrAll() ?? sql)}
-                  disabled={!connected || !sql.trim()}
+                  label={`Run the selection, or everything (${MOD_ENTER})`}
+                  onClick={() => void run(currentSql())}
+                  disabled={!sql.trim()}
                 >
                   Run
                 </ToolButton>
               )}
               <ToolButton
-                icon={ListTree}
-                label="Show the query plan"
-                onClick={() => void explain(editor.current?.selectionOrAll() ?? sql)}
-                disabled={!connected || running || !sql.trim()}
-              >
-                Explain
-              </ToolButton>
-              {active?.backend === 'postgres' && (
-                <ToolButton
-                  icon={Gauge}
-                  label={
-                    analyze
-                      ? 'Analyze is on: Explain executes the statement (writes included) to measure real rows and timings'
-                      : 'Explain with ANALYZE — executes the statement to measure real rows and timings'
-                  }
-                  active={analyze}
-                  onClick={() => setAnalyze((a) => !a)}
-                >
-                  {analyze ? <span className="text-status-warn">Analyze</span> : 'Analyze'}
-                </ToolButton>
-              )}
-              <ToolSep />
-              <ToolButton
-                icon={autoCommit ? Zap : Hand}
-                label={
-                  inTx
-                    ? 'Commit or roll back the open transaction first'
-                    : autoCommit
-                      ? 'Auto-commit: each statement commits on its own. Click for manual transactions'
-                      : 'Manual: statements run inside a transaction you commit or roll back. Click for auto-commit'
-                }
-                onClick={() => setAutoCommit((a) => !a)}
-                disabled={inTx || !connected}
-              >
-                Tx: {autoCommit ? 'Auto' : 'Manual'}
-              </ToolButton>
-              {inTx && (
-                <>
-                  <span className="ml-1 shrink-0 font-display text-2xs font-medium text-status-warn">Transaction open</span>
-                  <ToolButton icon={Check} label="Commit the open transaction" onClick={() => void finishTx(true)}>
-                    Commit
-                  </ToolButton>
-                  <ToolButton icon={Undo2} label="Roll back the open transaction" onClick={() => void finishTx(false)}>
-                    Rollback
-                  </ToolButton>
-                </>
-              )}
-              <ToolSep />
-              <ToolButton
                 icon={Sparkles}
                 label="Describe a query and let Claude write it"
                 active={askOpen}
                 onClick={() => setAskOpen((o) => !o)}
-                disabled={!connected}
               >
                 Ask Claude
               </ToolButton>
@@ -1270,44 +1240,98 @@ export function DbClient({ tabId }: Props) {
               )}
             </>
           )}
-          {active && (
-            <ToolButton
-              icon={History}
-              label="History and saved queries"
-              active={!!panel}
-              onClick={() => setPanel((p) => (p ? null : 'history'))}
-            />
+          <ToolButton
+            icon={History}
+            label="History and saved queries"
+            active={!!panel}
+            onClick={() => setPanel((p) => (p ? null : 'history'))}
+          />
+          {inTx && (
+            <>
+              <ToolSep />
+              <span className="ml-1 shrink-0 font-display text-2xs font-medium text-status-warn">Transaction open</span>
+              <ToolButton icon={Check} label="Commit the open transaction" onClick={() => void finishTx(true)}>
+                Commit
+              </ToolButton>
+              <ToolButton icon={Undo2} label="Roll back the open transaction" onClick={() => void finishTx(false)}>
+                Rollback
+              </ToolButton>
+            </>
           )}
 
           <span className="flex-1" />
 
-          {connected && env && (
+          {backingUp && (
+            <span className="mr-1 flex shrink-0 items-center gap-1.5 font-display text-2xs text-fg-muted">
+              <Loader2 size={11} className="animate-spin motion-reduce:animate-none" aria-hidden />
+              {backingUp === 'dump' ? 'Backing up…' : 'Restoring…'}
+            </span>
+          )}
+          {env && (
             <span title={safety === 'production' ? 'Production: every write asks for confirmation' : 'Read-only: writes are refused here and by the server'}>
               <EnvBadge env={env} />
             </span>
           )}
-          {connected && (
-            <>
-              <ToolSep />
-              <ToolButton
-                icon={backingUp === 'dump' ? Loader2 : HardDriveDownload}
-                spin={backingUp === 'dump'}
-                label={active?.backend === 'sqlite' ? 'Back up: save a copy of the database file' : 'Back up: dump the database to a SQL file'}
-                onClick={() => void backup()}
-                disabled={backingUp !== null}
-              />
-              {!readOnly && (
-                <ToolButton
-                  icon={backingUp === 'restore' ? Loader2 : HardDriveUpload}
-                  spin={backingUp === 'restore'}
-                  label="Restore: run a SQL script or dump file against this database"
-                  onClick={() => void restore()}
-                  disabled={backingUp !== null}
-                />
-              )}
-            </>
-          )}
+          <ToolMenu
+            icon={Ellipsis}
+            label="More"
+            items={[
+              ...(view === 'query'
+                ? [
+                    {
+                      label: 'Explain query plan',
+                      hint: 'Show how the database would run the statement, without running it',
+                      onClick: () => void explain(currentSql()),
+                      disabled: running || !sql.trim(),
+                    },
+                    ...(active?.backend === 'postgres'
+                      ? [
+                          {
+                            label: 'Analyze query',
+                            hint: 'Runs the statement (writes included) to measure real rows and timings',
+                            onClick: () => void explain(currentSql(), true),
+                            disabled: running || !sql.trim(),
+                          },
+                        ]
+                      : []),
+                    'separator' as const,
+                  ]
+                : []),
+              {
+                label: 'Transactions: commit automatically',
+                hint: inTx ? 'Commit or roll back the open transaction first' : 'Each statement commits on its own',
+                checked: autoCommit,
+                onClick: () => setAutoCommit(true),
+                disabled: inTx,
+              },
+              {
+                label: 'Transactions: commit manually',
+                hint: inTx ? 'Commit or roll back the open transaction first' : 'Statements run inside a transaction you commit or roll back',
+                checked: !autoCommit,
+                onClick: () => setAutoCommit(false),
+                disabled: inTx,
+              },
+              'separator',
+              {
+                label: 'Back up…',
+                hint: active?.backend === 'sqlite' ? 'Save a copy of the database file' : 'Dump the database to a SQL file',
+                onClick: () => void backup(),
+                disabled: backingUp !== null,
+              },
+              ...(readOnly
+                ? []
+                : [
+                    {
+                      label: 'Restore…',
+                      hint: 'Run a SQL script or dump file against this database',
+                      onClick: () => void restore(),
+                      disabled: backingUp !== null,
+                    },
+                  ]),
+            ]}
+          />
         </Toolbar>
+        )}
 
         {form && (
           <ConnectionForm
@@ -1324,22 +1348,35 @@ export function DbClient({ tabId }: Props) {
         )}
 
         {error && (
-          <div className="flex shrink-0 items-start gap-2 border-b border-status-err/25 bg-status-err/[0.08] px-3 py-1.5 font-display text-xs text-status-err">
-            <CircleAlert size={13} className="mt-px shrink-0" />
-            <span className="min-w-0 flex-1 whitespace-pre-wrap break-words font-mono">{error}</span>
+          <div className="flex shrink-0 items-start gap-2 px-3 py-2">
+            <ErrorNote error={error} onDismiss={() => setError(null)} className="min-w-0 flex-1" />
             {failedSql && aiContext && (
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={Sparkles}
                 onClick={() => setAiExplain((x) => ({ n: (x?.n ?? 0) + 1, sql: failedSql, problem: { error } }))}
-                className={cn(textBtn, 'text-status-err hover:text-status-err')}
               >
-                <Sparkles size={11} /> Explain with Claude
-              </button>
+                Explain with Claude
+              </Button>
             )}
-            <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="shrink-0 rounded p-0.5 hover:bg-status-err/15">
-              <X size={12} />
-            </button>
           </div>
+        )}
+
+        {!connected && !form && (
+          <EmptyState
+            icon={Database}
+            title="Connect a database to get started"
+            body={
+              connections.length === 0
+                ? 'Paste a connection URL for Postgres, MySQL or SQLite.'
+                : 'Pick a saved connection on the left, or add a new one.'
+            }
+          >
+            <Button variant="primary" icon={Plus} onClick={newConnection}>
+              New connection
+            </Button>
+          </EmptyState>
         )}
 
         {aiExplain && aiContext && view === 'query' && (
@@ -1358,9 +1395,16 @@ export function DbClient({ tabId }: Props) {
 
         {/* Console tabs, and the switch between consoles and analytics. */}
         {connected && (
-          <div className="flex h-8 shrink-0 items-end gap-0.5 border-b border-edge-1 bg-surface-1/60 pl-1 pr-2">
+          <div className="flex h-8 shrink-0 items-end gap-0.5 bg-bg-chrome pl-1 pr-2">
             {view === 'query' ? (
-              <div className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto">
+              <div
+                role="tablist"
+                aria-label="Consoles"
+                onKeyDown={(e) =>
+                  (e.target as HTMLElement).getAttribute('role') === 'tab' && rovingKeyDown(e, '[role="tab"]', 'horizontal')
+                }
+                className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto"
+              >
                 {queryTabs.map((t) => {
                   const isActive = t.id === activeTabId;
                   const label = (isActive ? resultTable : t.resultTable) ?? t.name;
@@ -1368,14 +1412,16 @@ export function DbClient({ tabId }: Props) {
                     <div
                       key={t.id}
                       className={cn(
-                        'group relative flex h-7 shrink-0 items-center gap-1.5 rounded-t-md pl-2.5 pr-1.5 font-mono text-xs',
-                        isActive ? 'bg-bg-base text-fg-base' : 'text-fg-muted hover:bg-surface-2 hover:text-fg-base',
+                        'group relative flex h-7 shrink-0 items-center gap-1.5 rounded-t-md pl-2.5 pr-1.5 font-display text-xs',
+                        isActive ? 'bg-bg-base text-fg-base' : 'text-fg-muted hover:bg-bg-hover hover:text-fg-base',
+                        isActive && env && cn(env.stripeTop, env.tint),
                       )}
-                      style={isActive && env ? { boxShadow: `inset 0 2px 0 ${env.color}`, backgroundColor: `${env.color}12` } : undefined}
                     >
-                      <FileCode2 size={12} className={cn('shrink-0', isActive ? 'text-accent-bright' : 'text-fg-subtle')} />
+                      <FileCode2 size={12} aria-hidden className={cn('shrink-0', isActive ? 'text-accent-bright' : 'text-fg-subtle')} />
                       <button
                         type="button"
+                        role="tab"
+                        aria-selected={isActive}
                         onClick={() => void switchTab(t.id)}
                         disabled={running}
                         className="max-w-[12rem] truncate focus-visible:outline-none disabled:cursor-not-allowed"
@@ -1413,7 +1459,11 @@ export function DbClient({ tabId }: Props) {
                 <BarChart3 size={12} className="text-accent-bright" /> Analytics
               </span>
             )}
-            <div role="tablist" aria-label="View" className="mb-1 flex shrink-0 rounded bg-surface-1 p-0.5 ring-1 ring-inset ring-edge-1">
+            <div
+              role="tablist"
+              aria-label="View"
+              onKeyDown={(e) => rovingKeyDown(e, '[role="tab"]', 'horizontal')}
+              className="mb-1 flex shrink-0 rounded bg-surface-1 p-0.5 ring-1 ring-inset ring-edge-1">
               {(['query', 'analytics'] as const).map((v) => (
                 <button
                   key={v}
@@ -1426,7 +1476,7 @@ export function DbClient({ tabId }: Props) {
                     view === v ? 'bg-surface-3 text-fg-base' : 'text-fg-muted hover:text-fg-base',
                   )}
                 >
-                  {v === 'query' ? 'Console' : 'Analytics'}
+                  {v === 'query' ? 'Query' : 'Analytics'}
                 </button>
               ))}
             </div>
@@ -1443,9 +1493,9 @@ export function DbClient({ tabId }: Props) {
               onOpenSql={(text) => sendToEditor(text, 'Query from the analytics view is in the editor')}
             />
           </div>
-        ) : (
+        ) : connected ? (
           <>
-            {askOpen && aiContext && connected && (
+            {askOpen && aiContext && (
               <AskClaudeBar
                 ctx={aiContext}
                 onUse={(text) => {
@@ -1457,7 +1507,7 @@ export function DbClient({ tabId }: Props) {
             )}
 
             {/* SQL console */}
-            <div className="shrink-0 border-b border-edge-1 bg-bg-base">
+            <div className="shrink-0 bg-bg-base">
               <div className="h-40 min-h-[64px] resize-y overflow-hidden">
                 <SqlEditor
                   ref={editor}
@@ -1466,8 +1516,8 @@ export function DbClient({ tabId }: Props) {
                   onRun={(text) => void run(text)}
                   backend={active?.backend ?? null}
                   completion={completion}
-                  disabled={!connected}
-                  placeholder={connected ? 'SELECT …    (⌘/Ctrl + Enter runs the selection or everything)' : 'Connect first'}
+                  disabled={false}
+                  placeholder={`SELECT …    (${MOD_ENTER} runs the selection, or everything)`}
                 />
               </div>
             </div>
@@ -1476,12 +1526,22 @@ export function DbClient({ tabId }: Props) {
             {pane === 'grid' && nEdits > 0 && (
               <div className="shrink-0 border-b border-status-warn/25 bg-status-warn/[0.07]">
                 <div className="flex h-8 items-center gap-2 px-3 font-display text-xs">
-                  <span className="h-1.5 w-1.5 rounded-full bg-status-warn" />
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-status-warn" />
                   <span className="text-status-warn">
                     {nEdits} pending change{nEdits === 1 ? '' : 's'} to <span className="font-mono">{resultTable}</span>
                   </span>
-                  <button type="button" onClick={() => setShowEditSql((v) => !v)} className={textBtn}>
-                    <ChevronRight size={11} className={cn('transition-transform', showEditSql && 'rotate-90')} />
+                  <button
+                    type="button"
+                    onClick={() => setShowEditSql((v) => !v)}
+                    aria-expanded={showEditSql}
+                    aria-controls={`db-edit-sql-${tabId}`}
+                    className={textBtn}
+                  >
+                    <ChevronRight
+                      size={11}
+                      aria-hidden
+                      className={cn('transition-transform motion-reduce:transition-none', showEditSql && 'rotate-90')}
+                    />
                     Preview SQL
                   </button>
                   <span className="flex-1" />
@@ -1493,7 +1553,7 @@ export function DbClient({ tabId }: Props) {
                   </button>
                 </div>
                 {showEditSql && (
-                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all border-t border-status-warn/15 px-3 py-2 font-mono text-2xs text-fg-base/80">
+                  <pre id={`db-edit-sql-${tabId}`} className="max-h-40 overflow-auto whitespace-pre-wrap break-all border-t border-status-warn/15 px-3 py-2 font-mono text-2xs text-fg-base/80">
                     {statements.map((s) => `${s};`).join('\n')}
                   </pre>
                 )}
@@ -1502,59 +1562,60 @@ export function DbClient({ tabId }: Props) {
 
             {/* ── Results tool window ── */}
             <ToolWindowHeader
+              tabsLabel="Result views"
               actions={
                 exporting ? (
-                  <span className="flex items-center gap-1.5 font-display text-2xs text-fg-subtle">
-                    <Loader2 size={11} className="animate-spin" />
+                  <span className="flex items-center gap-1.5 font-display text-2xs text-fg-muted">
+                    <Loader2 size={11} className="animate-spin motion-reduce:animate-none" aria-hidden />
                     Exporting {exporting.rows.toLocaleString()} rows
                     <button type="button" onClick={() => void dbJobCancel(exporting.id)} className={textBtn}>
                       Cancel
                     </button>
                   </span>
-                ) : showExport ? (
+                ) : (
                   <>
-                    <span className="mr-0.5 font-display text-2xs text-fg-subtle">Export</span>
-                    {(['csv', 'json'] as const).map((format) => (
-                      <button
-                        key={format}
-                        type="button"
-                        onClick={() => void exportResult(format)}
-                        title={`Export the rows shown as ${format.toUpperCase()}`}
-                        className={cn(textBtn, 'h-6 px-1.5 font-mono text-2xs')}
+                    {showExport && (
+                      <ToolMenu
+                        icon={Download}
+                        label="Export"
+                        items={[
+                          { label: 'Visible rows as CSV', onClick: () => void exportResult('csv') },
+                          { label: 'Visible rows as JSON', onClick: () => void exportResult('json') },
+                          'separator',
+                          {
+                            label: 'All rows as CSV',
+                            hint: 'Runs the query again and saves every row, past the grid’s limit',
+                            onClick: () => void exportFull('csv'),
+                          },
+                          {
+                            label: 'All rows as JSON',
+                            hint: 'Runs the query again and saves every row, past the grid’s limit',
+                            onClick: () => void exportFull('json'),
+                          },
+                        ]}
                       >
-                        <Download size={11} />
-                        {format.toUpperCase()}
-                      </button>
-                    ))}
-                    <span aria-hidden className="mx-0.5 h-3.5 w-px bg-edge-2" />
-                    {(['csv', 'json'] as const).map((format) => (
-                      <button
-                        key={format}
-                        type="button"
-                        onClick={() => void exportFull(format)}
-                        title={`Export the full result as ${format.toUpperCase()}: re-runs the query and streams every row to the file, past the grid's cap`}
-                        className={cn(textBtn, 'h-6 px-1.5 font-mono text-2xs')}
-                      >
-                        <Download size={11} />
-                        All {format.toUpperCase()}
-                      </button>
-                    ))}
+                        Export
+                      </ToolMenu>
+                    )}
+                    {hasTables && (
+                      <ToolMenu
+                        icon={Ellipsis}
+                        label="More views"
+                        items={[
+                          { label: 'Schema diagram', onClick: () => setPane('diagram') },
+                          { label: 'Compare schemas', onClick: () => setPane('diff') },
+                          ...(readOnly ? [] : [{ label: 'New table', onClick: () => openDesigner(null) }]),
+                        ]}
+                      />
+                    )}
                   </>
-                ) : undefined
+                )
               }
             >
               {resultTabs
                 .filter((t) => t.show)
                 .map((t) => (
-                  <ToolTab
-                    key={t.id}
-                    icon={t.icon}
-                    active={pane === t.id}
-                    onClick={() => {
-                      if (t.id === 'design') return setPane('design');
-                      setPane(t.id);
-                    }}
-                  >
+                  <ToolTab key={t.id} icon={t.icon} active={pane === t.id} onClick={() => setPane(t.id)}>
                     {t.label}
                   </ToolTab>
                 ))}
@@ -1647,7 +1708,7 @@ export function DbClient({ tabId }: Props) {
               ) : result && result.columns.length > 0 ? (
                 <div className="flex h-full flex-col">
                   {trail.length > 0 && (
-                    <div className="flex h-7 shrink-0 items-center gap-2 border-b border-edge-1 px-2 font-mono text-2xs text-fg-subtle">
+                    <div className="flex h-7 shrink-0 items-center gap-2 px-2 font-display text-2xs text-fg-muted">
                       <button type="button" onClick={() => void goBack()} disabled={running} className={textBtn}>
                         <ArrowLeft size={11} /> Back
                       </button>
@@ -1677,7 +1738,7 @@ export function DbClient({ tabId }: Props) {
               ) : (
                 <Placeholder>
                   {running ? (
-                    <Loader2 size={14} className="animate-spin" />
+                    <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-label="Running" />
                   ) : browse ? (
                     <>
                       {Object.values(browse.filters).some((f) => f.trim())
@@ -1697,43 +1758,39 @@ export function DbClient({ tabId }: Props) {
                       </span>
                     </>
                   ) : result ? (
-                    'Statement ran. It returned no rows.'
-                  ) : connected ? (
-                    'Run a query, or open a table from the explorer.'
+                    'Done. No rows returned.'
                   ) : (
-                    'Not connected.'
+                    'Pick a table on the left, or write a query and press Run.'
                   )}
                 </Placeholder>
               )}
             </div>
           </>
-        )}
+        ) : null}
 
         {/* Status bar */}
+        {active && (
         <StatusBar>
-          {active ? (
-            <span className="flex min-w-0 items-center gap-1.5">
-              <EnvDot env={env} on={connected} />
-              <span className="truncate text-fg-muted">{active.name}</span>
-              <span className="truncate font-mono">{connecting ? 'connecting…' : connected ? active.backend : 'disconnected'}</span>
-            </span>
-          ) : (
-            <span>No connection</span>
-          )}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <EnvDot env={env} on={connected} />
+            <span className="truncate text-fg-muted">{active.name}</span>
+            <span className="truncate">{connecting ? 'Connecting…' : connected ? active.backend : 'Disconnected'}</span>
+          </span>
           {connected && (
             <span className="shrink-0">{inTx ? <span className="text-status-warn">Transaction open</span> : autoCommit ? 'Auto-commit' : 'Manual commit'}</span>
           )}
           <span className="flex-1" />
           {result && view === 'query' && (
-            <span className="shrink-0 font-mono tabular-nums">
+            <span className="shrink-0 tabular-nums">
               {result.columns.length > 0
                 ? `${result.rows.length.toLocaleString()} row${result.rows.length === 1 ? '' : 's'}`
                 : `${result.rows_affected.toLocaleString()} row${result.rows_affected === 1 ? '' : 's'} affected`}
               {result.truncated && <span className="text-status-warn"> (truncated)</span>}
             </span>
           )}
-          {result && view === 'query' && <span className="shrink-0 font-mono tabular-nums">{result.duration_ms} ms</span>}
+          {result && view === 'query' && <span className="shrink-0 tabular-nums">{result.duration_ms} ms</span>}
         </StatusBar>
+        )}
       </div>
 
       {panel && activeId && (
@@ -1832,7 +1889,7 @@ export function DbClient({ tabId }: Props) {
 function Waiting({ label }: { label: string }) {
   return (
     <Placeholder>
-      <Loader2 size={14} className="animate-spin" />
+      <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden />
       {label}
     </Placeholder>
   );
@@ -1891,12 +1948,12 @@ function PlanView({
     <div className="pb-3">
       <ToolWindowHeader actions={<ToolButton icon={X} label="Back to results" onClick={onClose} />}>
         <span className="flex min-w-0 items-center gap-1.5 px-1">
-          <ListTree size={12} className="shrink-0 text-fg-subtle" />
+          <ListTree size={12} className="shrink-0 text-fg-subtle" aria-hidden />
           <span className="font-display text-xs font-medium text-fg-base">
             {analyze ? 'Query plan (analyzed)' : 'Query plan'}
           </span>
-          <span className="ml-2 flex items-center gap-1 font-display text-2xs text-fg-subtle">
-            <span className="h-2 w-2 rounded-sm bg-status-warn/70" /> most expensive
+          <span className="ml-2 flex items-center gap-1 font-display text-2xs text-fg-muted">
+            <span aria-hidden className="h-2 w-2 rounded-sm bg-status-warn/70" /> most expensive
           </span>
         </span>
       </ToolWindowHeader>
@@ -1935,14 +1992,14 @@ function PlanNodeRow({ node, depth, hot }: { node: PlanNode; depth: number; hot:
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          aria-label={open ? 'Collapse' : 'Expand'}
+          aria-label={`${open ? 'Collapse' : 'Expand'} ${node.label}`}
           aria-expanded={open}
           className={cn(
             'flex h-4 w-4 shrink-0 items-center justify-center rounded text-fg-subtle hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus',
             node.children.length === 0 && 'invisible',
           )}
         >
-          <ChevronRight size={11} className={cn('transition-transform', open && 'rotate-90')} />
+          <ChevronRight size={11} className={cn('transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
         </button>
         <span className={cn('shrink-0 font-mono text-xs font-medium', isHot ? 'text-status-warn' : 'text-fg-base')}>
           {node.label}
@@ -1954,7 +2011,7 @@ function PlanNodeRow({ node, depth, hot }: { node: PlanNode; depth: number; hot:
           </span>
         )}
         {node.detail && (
-          <span className="min-w-0 truncate font-mono text-2xs text-fg-subtle" title={node.detail}>
+          <span className="min-w-0 truncate font-mono text-2xs text-fg-muted" title={node.detail}>
             {node.detail}
           </span>
         )}
@@ -1963,7 +2020,7 @@ function PlanNodeRow({ node, depth, hot }: { node: PlanNode; depth: number; hot:
             (s) =>
               s && (
                 <span key={s[0]} className="flex items-baseline gap-1 font-mono text-2xs tabular-nums" title={s[0]}>
-                  <span className="text-fg-subtle/70">{s[0]}</span>
+                  <span className="text-fg-muted">{s[0]}</span>
                   <span className={cn('min-w-[3.5rem] text-right', isHot ? 'text-status-warn' : 'text-fg-muted')}>{s[1]}</span>
                 </span>
               ),
@@ -2008,11 +2065,8 @@ function ConnectionForm({
   const [safety, setSafety] = useState<DbSafety>(editing?.safety ?? 'normal');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    nameRef.current?.focus();
-  }, []);
+  /** The URL shows its password only while you're editing it. */
+  const [urlFocused, setUrlFocused] = useState(false);
 
   const backend = backendFromUrl(url);
   const placeholder =
@@ -2069,13 +2123,10 @@ function ConnectionForm({
   const env = envOf(safety);
 
   return (
-    <div
-      className="shrink-0 border-b border-edge-1 bg-bg-panel/60"
-      style={env ? { boxShadow: `inset 3px 0 0 ${env.color}` } : undefined}
-    >
+    <div className={cn('shrink-0 bg-bg-panel', env?.stripeLeft)}>
       <ToolWindowHeader>
         <span className="flex items-center gap-1.5 px-1">
-          <Plug size={12} className="shrink-0 text-fg-subtle" />
+          <Plug size={12} className="shrink-0 text-fg-subtle" aria-hidden />
           <span className="font-display text-xs font-medium text-fg-base">
             {editing ? `Edit ${editing.name}` : 'New connection'}
           </span>
@@ -2085,32 +2136,39 @@ function ConnectionForm({
 
       <div className="space-y-3 px-3 py-3">
         <div className="flex items-end gap-2">
-          <Field label="Name" className="w-44 shrink-0">
-            <input
-              ref={nameRef}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Optional"
-              spellCheck={false}
-              className={cn(inputCls, 'font-display')}
-            />
-          </Field>
-          <Field label="URL" className="flex-1">
-            <input
-              value={url}
+          <Field label="Connection URL" className="flex-1">
+            <Input
+              mono
+              autoFocus
+              value={urlFocused ? url : maskPassword(url)}
               onChange={(e) => setUrl(e.target.value)}
+              onFocus={() => setUrlFocused(true)}
+              onBlur={() => setUrlFocused(false)}
               onKeyDown={keys}
               placeholder={placeholder}
-              spellCheck={false}
-              autoComplete="off"
-              className={inputCls}
             />
           </Field>
+          {backend === 'sqlite' && (
+            <Button
+              icon={FolderOpen}
+              onClick={() => void fsPickFiles().then(([f]) => f && setUrl(sqliteUrl(f)), (e) => toastError(String(e)))}
+            >
+              Choose file…
+            </Button>
+          )}
         </div>
+        <Field label="Name (optional)" className="w-64">
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={keys}
+            placeholder="Defaults to the URL"
+          />
+        </Field>
 
         <div className="flex items-end gap-2">
           <Field label="Password" className="flex-1">
-            <input
+            <Input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -2120,11 +2178,9 @@ function ConnectionForm({
                   ? 'Leave blank to keep the saved one'
                   : 'Optional — or paste it in the URL'
               }
-              autoComplete="off"
-              className={cn(inputCls, 'placeholder:font-display')}
             />
           </Field>
-          <label className="flex h-7 shrink-0 items-center gap-1.5 font-display text-xs text-fg-muted">
+          <label className="flex h-8 shrink-0 items-center gap-1.5 font-display text-xs text-fg-muted">
             <input
               type="checkbox"
               checked={useSsh}
@@ -2140,68 +2196,57 @@ function ConnectionForm({
           <div className="space-y-2 rounded-md bg-surface-1 p-2.5 ring-1 ring-inset ring-edge-1">
             <div className="flex items-end gap-2">
               <Field label="SSH user" className="w-32 shrink-0">
-                <input
+                <Input
+                  mono
                   value={sshUser}
                   onChange={(e) => setSshUser(e.target.value)}
                   onKeyDown={keys}
                   placeholder="deploy"
-                  spellCheck={false}
-                  className={inputCls}
                 />
               </Field>
-              <span className="pb-1.5 font-mono text-xs text-fg-subtle">@</span>
+              <span aria-hidden className="pb-2 font-mono text-xs text-fg-subtle">@</span>
               <Field label="Host" className="flex-1">
-                <input
+                <Input
+                  mono
                   value={sshHost}
                   onChange={(e) => setSshHost(e.target.value)}
                   onKeyDown={keys}
                   placeholder="bastion.example.com"
-                  spellCheck={false}
-                  className={inputCls}
                 />
               </Field>
-              <span className="pb-1.5 font-mono text-xs text-fg-subtle">:</span>
+              <span aria-hidden className="pb-2 font-mono text-xs text-fg-subtle">:</span>
               <Field label="Port" className="w-16 shrink-0">
-                <input
+                <Input
+                  mono
                   value={sshPort}
                   onChange={(e) => setSshPort(e.target.value)}
                   onKeyDown={keys}
                   inputMode="numeric"
-                  className={inputCls}
                 />
               </Field>
             </div>
             <div className="flex items-end gap-2">
               <Field label="Private key" className="flex-1">
-                <input
+                <Input
+                  mono
                   value={sshKey}
                   onChange={(e) => setSshKey(e.target.value)}
                   onKeyDown={keys}
                   placeholder="~/.ssh/id_ed25519"
-                  spellCheck={false}
-                  className={inputCls}
                 />
               </Field>
-              <button
-                type="button"
-                onClick={() => void fsPickFiles().then(([f]) => f && setSshKey(f))}
-                className={cn(textBtn, 'h-7 ring-1 ring-inset ring-edge-2')}
-              >
-                Browse…
-              </button>
+              <Button onClick={() => void fsPickFiles().then(([f]) => f && setSshKey(f))}>Browse…</Button>
               <Field label="Key passphrase" className="w-48 shrink-0">
-                <input
+                <Input
                   type="password"
                   value={sshPassphrase}
                   onChange={(e) => setSshPassphrase(e.target.value)}
                   onKeyDown={keys}
                   placeholder={editing?.ssh ? 'Blank keeps it' : 'If any'}
-                  autoComplete="off"
-                  className={cn(inputCls, 'placeholder:font-display')}
                 />
               </Field>
             </div>
-            <p className="font-display text-2xs leading-relaxed text-fg-subtle">
+            <p className="font-display text-2xs leading-relaxed text-fg-muted">
               The URL&apos;s host and port are as seen from the SSH server — often{' '}
               <span className="font-mono">localhost</span>. Public-key auth only; the host key is
               checked against <span className="font-mono">~/.ssh/known_hosts</span>. TLS modes that
@@ -2213,7 +2258,15 @@ function ConnectionForm({
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-display text-2xs text-fg-muted">Safety</span>
-          <div role="radiogroup" aria-label="Safety" className="flex rounded bg-surface-1 p-0.5 ring-1 ring-inset ring-edge-1">
+          <div
+            role="radiogroup"
+            aria-label="Safety"
+            onKeyDown={(e) => {
+              // Arrows move the choice, as in any radio group.
+              rovingKeyDown(e, '[role="radio"]', e.key === 'ArrowUp' || e.key === 'ArrowDown' ? 'vertical' : 'horizontal');
+              if (e.defaultPrevented) (document.activeElement as HTMLElement | null)?.click();
+            }}
+            className="flex rounded bg-surface-1 p-0.5 ring-1 ring-inset ring-edge-1">
             {SAFETY_LEVELS.map((s) => {
               const e = envOf(s.id);
               const on = safety === s.id;
@@ -2223,6 +2276,7 @@ function ConnectionForm({
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  tabIndex={on ? 0 : -1}
                   onClick={() => setSafety(s.id)}
                   title={s.hint}
                   className={cn(
@@ -2233,30 +2287,29 @@ function ConnectionForm({
                 >
                   <span
                     aria-hidden
-                    className={cn('h-2 w-2 rounded-full', !e && 'bg-fg-subtle')}
-                    style={e ? { backgroundColor: e.color } : undefined}
+                    className={cn('h-2 w-2 rounded-full', e ? e.dot : 'bg-fg-subtle')}
                   />
                   {s.label}
                 </button>
               );
             })}
           </div>
-          <span className="font-display text-2xs text-fg-subtle">
+          <span className="font-display text-2xs text-fg-muted">
             {SAFETY_LEVELS.find((s) => s.id === safety)!.hint}
           </span>
         </div>
 
-        {error && <p className="font-mono text-xs text-status-err">{error}</p>}
+        {error && <ErrorNote error={error} onDismiss={() => setError(null)} />}
 
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void save()} disabled={saving || !url.trim()} className={primaryBtn}>
+          <Button variant="primary" size="sm" onClick={() => void save()} disabled={saving || !url.trim()}>
             {saving ? 'Saving…' : 'Save'}
-          </button>
-          <button type="button" onClick={onCancel} className={textBtn}>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onCancel}>
             Cancel
-          </button>
-          <p className="ml-auto font-display text-2xs leading-relaxed text-fg-subtle">
-            Passwords and passphrases are stored in your OS credential vault, never in ARC&apos;s
+          </Button>
+          <p className="ml-auto font-display text-2xs leading-relaxed text-fg-muted">
+            Passwords and passphrases are stored in your OS credential vault, never in Arc&apos;s
             database — the saved URL keeps only <span className="font-mono">user@host</span>.
           </p>
         </div>

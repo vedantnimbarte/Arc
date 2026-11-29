@@ -12,7 +12,7 @@ function Section({ kind, label, count, children }: { kind: ObjKind; label: strin
       <h3 className="flex h-7 items-center gap-1.5 border-b border-edge-1 px-3 font-display text-xs font-medium text-fg-muted">
         <ObjIcon kind={kind} />
         {label}
-        <span className="font-mono text-2xs tabular-nums text-fg-subtle">{count}</span>
+        <span className="font-display text-2xs tabular-nums text-fg-muted">{count}</span>
       </h3>
       <table className="w-max min-w-full border-separate border-spacing-0 text-left">
         <tbody>{children}</tbody>
@@ -50,7 +50,7 @@ export function SchemaView({
         <span className="flex min-w-0 items-center gap-1.5 px-1">
           <ObjIcon kind="table" />
           <span className="truncate font-mono text-xs font-medium text-fg-base">{table}</span>
-          <span className="truncate font-display text-2xs text-fg-subtle">
+          <span className="truncate font-display text-2xs text-fg-muted">
             {schema.columns.length} column{schema.columns.length === 1 ? '' : 's'}
           </span>
         </span>
@@ -68,8 +68,8 @@ export function SchemaView({
               </span>
             </td>
             <td className={`${TD} lowercase text-fg-muted`}>{c.data_type}</td>
-            <td className={`${TD} font-display text-2xs text-fg-subtle`}>{c.nullable ? 'nullable' : 'not null'}</td>
-            <td className={`${TD} text-2xs text-fg-subtle`} title={c.default ?? ''}>
+            <td className={`${TD} font-display text-2xs text-fg-muted`}>{c.nullable ? 'nullable' : 'not null'}</td>
+            <td className={`${TD} text-2xs text-fg-muted`} title={c.default ?? ''}>
               {c.default !== null && <>default <span className="text-fg-muted">{c.default}</span></>}
             </td>
           </tr>
@@ -88,7 +88,7 @@ export function SchemaView({
               </td>
               <td className={`${TD} text-fg-muted`}>({ix.columns})</td>
               <td
-                className={`${TD} font-display text-2xs text-fg-subtle`}
+                className={`${TD} font-display text-2xs text-fg-muted`}
                 title={ix.implicit && !ix.primary ? 'Created by a UNIQUE constraint' : undefined}
               >
                 {ix.primary ? 'primary key' : ix.implicit ? 'unique constraint' : ix.unique ? 'unique' : ''}
@@ -111,7 +111,7 @@ export function SchemaView({
                 </td>
               )}
               <td className={`${TD} text-fg-muted`}>
-                ({fk.columns}) <span className="text-fg-subtle">→</span> {fk.references}
+                ({fk.columns}) <span aria-hidden className="text-fg-subtle">→</span> {fk.references}
               </td>
             </tr>
           ))}

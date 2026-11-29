@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, Command as CommandIcon, Search } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 import {
+  browseList,
+  loadRecentCommands,
+  recordRecentCommand,
   scoreAction,
   useCommands,
   type CommandAction,
-  type CommandGroup,
 } from '../state/commands';
 import { withAskAiFallback } from '../lib/askAi';
 import { sendToAgent } from '../lib/sendToAgent';
@@ -26,6 +29,9 @@ export function CommandPalette({ open, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  useFocusTrap(dialogRef, open);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,23 +43,25 @@ export function CommandPalette({ open, onClose }: Props) {
     }
   }, [open]);
 
-  const visible = useMemo(() => {
+  // Read once per opening: running a command closes the palette, so the list
+  // can't go stale while it's on screen.
+  const recentIds = useMemo(() => (open ? loadRecentCommands() : []), [open]);
+
+  // With no query the palette is a short menu (recent, suggested, then
+  // everything by group); with one it's a flat ranked list.
+  const { visible, sections } = useMemo(() => {
     const all = Array.from(actions.values()).filter((a) => !a.when || a.when());
-    if (!query.trim()) {
-      // Sort by group then title when there's no query — gives a stable
-      // browse order on first open.
-      return [...all].sort((a, b) => {
-        if (a.group !== b.group) return GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
-        return a.title.localeCompare(b.title);
-      });
-    }
+    if (!query.trim()) return browseList(all, recentIds);
     const matches = all
       .map((a) => [a, scoreAction(a, query)] as const)
       .filter(([, s]) => s >= 0)
       .sort((a, b) => b[1] - a[1])
       .map(([a]) => a);
-    return withAskAiFallback(matches, query, (prompt) => sendToAgent(prompt, 'Ask AI prompt'));
-  }, [actions, query]);
+    return {
+      visible: withAskAiFallback(matches, query, (prompt) => sendToAgent(prompt, 'Ask AI prompt')),
+      sections: null,
+    };
+  }, [actions, query, recentIds]);
 
   // Clamp the selected index whenever the visible list shrinks.
   useEffect(() => {
@@ -70,6 +78,8 @@ export function CommandPalette({ open, onClose }: Props) {
 
   const pick = async (action: CommandAction) => {
     onClose();
+    // Only registered commands: the Ask AI fallback is rebuilt per query.
+    if (actions.has(action.id)) recordRecentCommand(action.id);
     if (action.when && !action.when()) return;
     try {
       await action.run();
@@ -97,21 +107,13 @@ export function CommandPalette({ open, onClose }: Props) {
 
   if (!open) return null;
 
-  // Build group headers when no query — when filtering we just show a flat
-  // ranked list, headers would shuffle distractingly.
-  const groupedRows: Array<{ kind: 'header'; group: CommandGroup } | { kind: 'row'; action: CommandAction; index: number }> = [];
-  if (!query.trim()) {
-    let lastGroup: CommandGroup | null = null;
-    visible.forEach((action, index) => {
-      if (action.group !== lastGroup) {
-        groupedRows.push({ kind: 'header', group: action.group });
-        lastGroup = action.group;
-      }
-      groupedRows.push({ kind: 'row', action, index });
-    });
-  } else {
-    visible.forEach((action, index) => groupedRows.push({ kind: 'row', action, index }));
-  }
+  // Headers only when browsing — when filtering they'd shuffle distractingly.
+  const groupedRows: Array<{ kind: 'header'; label: string } | { kind: 'row'; action: CommandAction; index: number }> = [];
+  visible.forEach((action, index) => {
+    const label = sections?.[index];
+    if (label && label !== sections?.[index - 1]) groupedRows.push({ kind: 'header', label });
+    groupedRows.push({ kind: 'row', action, index });
+  });
 
   return (
     <div
@@ -119,6 +121,10 @@ export function CommandPalette({ open, onClose }: Props) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
         onClick={(e) => e.stopPropagation()}
         className="material-sheet mt-[14vh] flex w-[640px] max-w-[92vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
@@ -132,19 +138,25 @@ export function CommandPalette({ open, onClose }: Props) {
               setSelected(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="run a command…"
-            className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={visible.length ? `${listId}-${selected}` : undefined}
+            aria-label="Run a command"
+            placeholder="Run a command…"
+            className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-muted focus:outline-none"
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="font-mono text-2xs text-fg-subtle">esc</kbd>
+          <kbd className="font-mono text-2xs text-fg-muted">esc</kbd>
         </div>
 
-        <div ref={listRef} className="max-h-[420px] overflow-y-auto py-1">
+        <div ref={listRef} id={listId} role="listbox" aria-label="Commands" className="max-h-[420px] overflow-y-auto py-1">
           {visible.length === 0 && (
-            <div className="flex items-center justify-center gap-1.5 px-4 py-6 font-display text-xs italic text-fg-subtle">
+            <div className="flex items-center justify-center gap-1.5 px-4 py-6 font-display text-xs text-fg-muted">
               <Search size={11} strokeWidth={2} />
-              no commands {query ? `match “${query}”` : 'registered'}
+              {query ? `No commands match “${query}”` : 'No commands yet'}
             </div>
           )}
 
@@ -152,10 +164,10 @@ export function CommandPalette({ open, onClose }: Props) {
             if (entry.kind === 'header') {
               return (
                 <div
-                  key={`h-${entry.group}-${i}`}
-                  className="px-3.5 pb-0.5 pt-1.5 font-display text-2xs uppercase tracking-wider text-fg-subtle"
+                  key={`h-${entry.label}-${i}`}
+                  className="px-3.5 pb-0.5 pt-2 font-display text-xs font-medium text-fg-muted"
                 >
-                  {entry.group}
+                  {entry.label}
                 </div>
               );
             }
@@ -166,6 +178,10 @@ export function CommandPalette({ open, onClose }: Props) {
               <button
                 key={action.id}
                 data-row={index}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === selected}
+                tabIndex={-1}
                 onMouseEnter={() => setSelected(index)}
                 onClick={() => void pick(action)}
                 className={cn(
@@ -185,13 +201,13 @@ export function CommandPalette({ open, onClose }: Props) {
                     {action.title}
                   </span>
                   {action.description && (
-                    <span className="truncate font-display text-2xs text-fg-subtle">
+                    <span className="truncate font-display text-2xs text-fg-muted">
                       {action.description}
                     </span>
                   )}
                 </span>
                 {action.shortcut && (
-                  <kbd className="shrink-0 font-mono text-2xs text-fg-subtle">
+                  <kbd className="shrink-0 font-mono text-2xs text-fg-muted">
                     {action.shortcut}
                   </kbd>
                 )}
@@ -203,7 +219,7 @@ export function CommandPalette({ open, onClose }: Props) {
           })}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-subtle">
+        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-muted">
           <span>
             <kbd className="font-mono">↑↓</kbd> select · <kbd className="font-mono">return</kbd> run · <kbd className="font-mono">esc</kbd> close
           </span>
@@ -213,18 +229,3 @@ export function CommandPalette({ open, onClose }: Props) {
     </div>
   );
 }
-
-const GROUP_ORDER: CommandGroup[] = [
-  'Workspace',
-  'Terminal',
-  'Tasks',
-  'Editor',
-  'View',
-  'Git',
-  'SSH',
-  'AI CLIs',
-  'Claude Code',
-  'Wingman',
-  'GitHub',
-  'Help',
-];

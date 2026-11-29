@@ -16,6 +16,8 @@ export interface Toast {
 
 /** Matches the Source Control flash so the two read as one behaviour. */
 const TTL_MS = 2400;
+/** An error has to be read and acted on, which takes longer than a glance. */
+const ERROR_TTL_MS = 8000;
 /** A burst of copies shouldn't wall off the corner of the window. */
 const MAX_VISIBLE = 3;
 
@@ -32,7 +34,7 @@ export const useToasts = create<ToastState>((set, get) => ({
   push: (text, tone = 'info') => {
     const id = nextId++;
     set((s) => ({ toasts: [...s.toasts, { id, text, tone }].slice(-MAX_VISIBLE) }));
-    setTimeout(() => get().dismiss(id), TTL_MS);
+    setTimeout(() => get().dismiss(id), tone === 'error' ? ERROR_TTL_MS : TTL_MS);
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));

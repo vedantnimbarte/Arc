@@ -36,7 +36,7 @@ interface Props {
  */
 export function ListRow({
   glyph: Glyph,
-  glyphClass = 'text-fg-subtle',
+  glyphClass = 'text-fg-muted',
   title,
   number,
   meta,
@@ -83,7 +83,7 @@ export function ListRow({
             {title}
           </span>
           {number != null && (
-            <span className="shrink-0 font-mono text-2xs tabular-nums text-fg-subtle">{number}</span>
+            <span className="shrink-0 font-mono text-2xs tabular-nums text-fg-muted">{number}</span>
           )}
         </span>
         {meta && (

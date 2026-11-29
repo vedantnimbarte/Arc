@@ -1,6 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AlertTriangle, ClipboardPaste, X } from 'lucide-react';
 import { usePaste } from '../state/paste';
+import { MOD_ENTER } from '../state/shortcuts';
+import { useFocusTrap } from '../lib/focus';
+import { Button } from './ui';
 
 const PREVIEW_CAP = 4000;
 
@@ -13,6 +16,8 @@ const PREVIEW_CAP = 4000;
 export function PasteWarning() {
   const pending = usePaste((s) => s.pending);
   const respond = usePaste((s) => s.respond);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, !!pending);
 
   // Esc cancels, ⌘/Ctrl+Enter confirms — Enter alone is deliberately inert so
   // a stray keypress can't run a flagged command.
@@ -38,22 +43,27 @@ export function PasteWarning() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim-2"
       onClick={() => respond(false)}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="paste-warning-title"
         onClick={(e) => e.stopPropagation()}
         className="material-sheet mt-[12vh] flex w-[560px] max-w-[92vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
         <div className="flex items-center justify-between border-b border-border-hairline px-4 py-2.5">
-          <div className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-fg-base">
-            <AlertTriangle size={12} strokeWidth={2.1} className="text-amber-400" />
+          <div id="paste-warning-title" className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-fg-base">
+            <AlertTriangle size={12} strokeWidth={2.1} className="text-status-warn" aria-hidden />
             Review paste before running
           </div>
           <button
             onClick={() => respond(false)}
             title="Cancel (esc)"
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            aria-label="Cancel paste"
+            className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
           >
             <X size={11} strokeWidth={2.2} />
           </button>
@@ -64,12 +74,12 @@ export function PasteWarning() {
           {flags.map((f, i) => (
             <span
               key={i}
-              className="inline-flex items-center gap-1.5 rounded-md bg-amber-400/[0.12] px-2 py-1 font-display text-2xs font-medium text-amber-300 ring-1 ring-amber-400/25"
+              className="inline-flex items-center gap-1.5 rounded-md bg-status-warn/[0.12] px-2 py-1 font-display text-2xs font-medium text-status-warn ring-1 ring-status-warn/25"
               title={f.match || undefined}
             >
               {f.label}
               {f.match && (
-                <code className="rounded bg-scrim-1 px-1 font-mono text-2xs text-amber-200/90">
+                <code className="rounded bg-scrim-1 px-1 font-mono text-2xs text-status-warn/90">
                   {f.match.length > 40 ? `${f.match.slice(0, 40)}…` : f.match}
                 </code>
               )}
@@ -78,31 +88,29 @@ export function PasteWarning() {
         </div>
 
         {/* Content preview */}
-        <div className="max-h-[40vh] overflow-auto bg-bg-base/40 px-4 py-3">
+        <div className="max-h-[40vh] overflow-auto bg-bg-base px-4 py-3">
           <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-fg-base/90">
             {preview}
           </pre>
         </div>
 
-        <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base/30 px-4 py-2">
-          <div className="font-display text-2xs text-fg-subtle">
+        <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base px-4 py-2">
+          <div className="font-display text-2xs text-fg-muted">
             shift-paste skips this check next time
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => respond(false)}
-              className="rounded px-2.5 py-1 font-display text-xs text-fg-muted hover:bg-surface-1 hover:text-fg-base"
-            >
+            <Button variant="ghost" size="sm" onClick={() => respond(false)}>
               cancel
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="warn"
+              size="sm"
+              icon={ClipboardPaste}
               onClick={() => respond(true)}
-              className="flex items-center gap-1.5 rounded bg-amber-400/15 px-3 py-1 font-display text-xs font-medium text-amber-200 ring-1 ring-amber-400/40 transition-colors hover:bg-amber-400/25"
-              title="Paste anyway (⌘↵)"
+              title={`Paste anyway (${MOD_ENTER})`}
             >
-              <ClipboardPaste size={10} strokeWidth={2.2} />
               paste anyway
-            </button>
+            </Button>
           </div>
         </div>
       </div>

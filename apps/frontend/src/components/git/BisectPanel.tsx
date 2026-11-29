@@ -138,7 +138,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
           <Target size={12} strokeWidth={2.1} className="text-fg-muted" />
           Bisect
           {active && status && status.marks.length > 0 && (
-            <span className="font-mono text-2xs font-normal text-fg-subtle">
+            <span className="font-display text-2xs font-normal text-fg-muted">
               · {status.marks.length} marked
             </span>
           )}
@@ -148,7 +148,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
             onClick={() => setExpanded(inline)}
             title={inline ? 'Expand to a window' : 'Show in the source control panel'}
             aria-label={inline ? 'Expand to a window' : 'Show in the source control panel'}
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
           >
             {inline ? (
               <Maximize2 size={11} strokeWidth={2.1} />
@@ -159,18 +159,18 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
           <button
             onClick={() => void refresh()}
             disabled={loading}
-            title="Refresh"
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-35"
+            title="Refresh" aria-label="Refresh"
+            className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-35"
           >
-            <RefreshCw size={11} strokeWidth={2.1} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={11} strokeWidth={2.1} className={loading ? 'animate-spin motion-reduce:animate-none' : ''} />
           </button>
           {/* Inline the heading itself collapses the section, so this would
               be a second control for the same thing. The modal needs it. */}
           {!inline && (
             <button
               onClick={() => onClose(false)}
-              title="Close (esc)"
-              className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+              title="Close (esc)" aria-label="Close"
+              className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
             >
               <X size={11} strokeWidth={2.2} />
             </button>
@@ -179,7 +179,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
       </div>
 
       {!root && (
-        <div className="px-4 py-6 text-center font-display text-xs italic text-fg-subtle">
+        <div className="px-4 py-6 text-center font-display text-xs italic text-fg-muted">
           open a repository first
         </div>
       )}
@@ -187,7 +187,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
       {root && (
         <div className={cn('overflow-y-auto', inline ? 'min-h-0 flex-1' : 'max-h-[60vh]')}>
           {err && (
-            <div className="border-b border-border-hairline bg-red-500/[0.06] px-4 py-2 font-mono text-xs text-red-300">
+            <div className="border-b border-border-hairline bg-status-err/[0.06] px-4 py-2 font-mono text-xs text-status-err">
               {err}
             </div>
           )}
@@ -201,26 +201,28 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
                 one until it names the culprit.
               </p>
               <div className="mb-2 flex items-center gap-2">
-                <label className="w-12 shrink-0 font-mono text-2xs text-fg-subtle">bad</label>
+                <label className="w-12 shrink-0 font-display text-2xs text-fg-muted">Bad</label>
                 <input
                   value={bad}
                   onChange={(e) => setBad(e.target.value)}
                   placeholder="HEAD"
+                  aria-label="Bad commit"
                   spellCheck={false}
                   className="min-w-0 flex-1 rounded border border-border-hairline bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base outline-none focus:border-accent/50"
                 />
               </div>
               <div className="mb-3 flex items-center gap-2">
-                <label className="w-12 shrink-0 font-mono text-2xs text-fg-subtle">good</label>
+                <label className="w-12 shrink-0 font-display text-2xs text-fg-muted">Good</label>
                 <input
                   value={good}
                   onChange={(e) => setGood(e.target.value)}
                   placeholder="a tag, branch or sha where it worked"
+                  aria-label="Good commit"
                   spellCheck={false}
                   className="min-w-0 flex-1 rounded border border-border-hairline bg-surface-1 px-2 py-1 font-mono text-xs text-fg-base outline-none focus:border-accent/50"
                 />
               </div>
-              <p className="mb-3 font-display text-2xs italic text-fg-subtle">
+              <p className="mb-3 font-display text-2xs italic text-fg-muted">
                 Leave both blank to start an open bisect and mark commits as you go.
               </p>
               <button
@@ -238,8 +240,8 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
           {active && status && (
             <>
               <div className="border-b border-border-hairline px-4 py-3">
-                <div className="mb-1 font-mono text-2xs uppercase tracking-wider text-fg-subtle">
-                  {converged ? 'first bad commit' : 'testing'}
+                <div className="mb-1 font-display text-2xs text-fg-muted">
+                  {converged ? 'First bad commit' : 'Testing'}
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono text-xs text-accent/90">{status.head_short}</span>
@@ -278,7 +280,7 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
                   <span className="flex-1" />
                   <button
                     onClick={() => void stop()}
-                    className="rounded px-2 py-1 font-display text-2xs text-fg-subtle transition hover:bg-surface-2 hover:text-fg-base"
+                    className="rounded px-2 py-1 font-display text-2xs text-fg-muted transition hover:bg-surface-2 hover:text-fg-base"
                   >
                     End bisect
                   </button>
@@ -302,26 +304,26 @@ export function BisectPanel({ inline = false }: { inline?: boolean }) {
 
               {/* git's own words about where the search stands. */}
               {message && (
-                <pre className="whitespace-pre-wrap border-b border-border-hairline px-4 py-2 font-mono text-2xs leading-relaxed text-fg-muted">
+                <pre role="status" aria-live="polite" className="whitespace-pre-wrap border-b border-border-hairline px-4 py-2 font-mono text-2xs leading-relaxed text-fg-muted">
                   {message}
                 </pre>
               )}
 
               {status.marks.length > 0 && (
                 <div className="px-4 py-2">
-                  <div className="mb-1 font-mono text-2xs uppercase tracking-wider text-fg-subtle">
-                    marks
+                  <div className="mb-1 font-display text-2xs text-fg-muted">
+                    Marks
                   </div>
                   {status.marks.map((m, i) => (
                     <div key={`${m.oid}-${i}`} className="flex items-center gap-2 py-0.5">
                       <span
                         className={cn(
-                          'w-10 shrink-0 font-mono text-2xs',
+                          'w-10 shrink-0 font-display text-2xs',
                           m.term === 'good'
                             ? 'text-status-ok'
                             : m.term === 'bad'
-                              ? 'text-red-300'
-                              : 'text-fg-subtle',
+                              ? 'text-status-err'
+                              : 'text-fg-muted',
                         )}
                       >
                         {m.term}
@@ -363,7 +365,7 @@ function Verdict({
       className={cn(
         'flex items-center gap-1.5 rounded border px-2.5 py-1 font-display text-xs transition disabled:opacity-40',
         tone === 'ok' && 'border-status-ok/30 text-status-ok hover:bg-status-ok/10',
-        tone === 'bad' && 'border-red-500/30 text-red-300 hover:bg-red-500/10',
+        tone === 'bad' && 'border-status-err/30 text-status-err hover:bg-status-err/10',
         tone === 'muted' && 'border-border-hairline text-fg-muted hover:bg-surface-2',
       )}
     >

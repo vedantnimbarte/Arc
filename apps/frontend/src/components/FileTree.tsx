@@ -29,8 +29,14 @@ import { fileIcon, folderIcon, MOCHA } from '../lib/fileIcons';
 import { useFiles } from '../state/files';
 import { useGit, normPathKey, isIgnoredPath, type GitDecoration } from '../state/git';
 import { useWorkspace } from '../state/workspace';
+import { formatBinding } from '../state/shortcuts';
 import { cn } from '../lib/cn';
+import { useFocusTrap, useMenuFocus } from '../lib/focus';
+import { Button, Input } from './ui';
 import { copyText } from '../lib/clipboard';
+
+/** "⌥" on a Mac, "Alt+" elsewhere, for the paste-path click hint. */
+const ALT_PREFIX = formatBinding({ code: 'KeyX', ctrl: false, shift: false, alt: true, meta: false }).slice(0, -1);
 
 interface NodeState {
   loading: boolean;
@@ -104,11 +110,11 @@ export function FileTree() {
   useEffect(() => {
     if (root) return;
     if (!isTauri) {
-      setRoot('/');
+      setRoot('/', { remember: false });
       return;
     }
     void fsDefaultRoot()
-      .then((r) => setRoot(r))
+      .then((r) => setRoot(r, { remember: false }))
       .catch((e) => setRootError(String(e)));
   }, [root, setRoot]);
 
@@ -489,7 +495,7 @@ export function FileTree() {
           <EmptyState
             icon={FolderOpen}
             title="File tree unavailable"
-            body="The browser preview has no filesystem access. Run ARC as a desktop app to browse files."
+            body="The browser preview has no filesystem access. Run Arc as a desktop app to browse files."
             hint="pnpm tauri:dev"
           />
         ) : !root ? (
@@ -613,6 +619,7 @@ function ContextMenu({
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
+  const menu = useMenuFocus(menuRef);
 
   // Shift menu so it stays within the viewport.
   useLayoutEffect(() => {
@@ -651,11 +658,12 @@ function ContextMenu({
   const item = (label: string, action: () => void, danger = false) => (
     <button
       key={label}
+      role="menuitem"
       onClick={() => { action(); onClose(); }}
       className={cn(
-        'flex w-full items-center rounded-md px-3 py-[5px] font-display text-sm tracking-tight transition-colors duration-100',
+        'flex w-full items-center rounded-md px-3 py-[5px] font-display text-sm tracking-tight transition-colors duration-100 focus-visible:bg-surface-2',
         danger
-          ? 'text-red-400 hover:bg-red-500/[0.12]'
+          ? 'text-status-err hover:bg-status-err/[0.12]'
           : 'text-fg-base/90 hover:bg-surface-2 hover:text-fg-base',
       )}
     >
@@ -663,7 +671,7 @@ function ContextMenu({
     </button>
   );
 
-  const sep = <div className="my-[3px] border-t border-edge-1" />;
+  const sep = <div role="separator" className="my-[3px] border-t border-edge-1" />;
 
   void root; // root is available for future use (e.g. relative path display)
 
@@ -671,9 +679,10 @@ function ContextMenu({
     <div
       ref={menuRef}
       style={{ left: pos.x, top: pos.y }}
-      className="fixed z-[9999] min-w-[196px] rounded-xl border border-edge-2 bg-[#1b1b1d] p-1.5 shadow-2xl shadow-black/70"
+      className="fixed z-[9999] min-w-[196px] rounded-xl border border-edge-2 bg-bg-panel p-1.5 shadow-2xl shadow-black/70"
       role="menu"
       aria-label="File actions"
+      {...menu}
     >
       {isDir ? (
         <>
@@ -730,6 +739,8 @@ function InputDialog({
 }) {
   const [value, setValue] = useState(initialValue);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -750,9 +761,15 @@ function InputDialog({
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
     >
-      <div className="w-80 rounded-xl border border-edge-2 bg-[#1c1c1e] p-4 shadow-2xl shadow-black/70">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-80 rounded-xl border border-edge-2 bg-bg-panel p-4 shadow-2xl shadow-black/70"
+      >
         <p className="mb-3 font-display text-base font-medium text-fg-base">{title}</p>
-        <input
+        <Input
           ref={inputRef}
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -761,22 +778,16 @@ function InputDialog({
             if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
           }}
           placeholder={placeholder}
-          className="selectable w-full rounded-lg border border-edge-2 bg-scrim-2 px-3 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/50 focus:outline-none"
+          aria-label={title}
+          className="selectable w-full"
         />
         <div className="mt-3 flex justify-end gap-2">
-          <button
-            onClick={onCancel}
-            className="rounded-md px-3 py-1.5 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-          >
+          <Button variant="ghost" size="sm" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            onClick={confirm}
-            disabled={!value.trim()}
-            className="rounded-md bg-accent/90 px-3 py-1.5 font-display text-xs text-white transition-colors hover:bg-accent disabled:opacity-40"
-          >
+          </Button>
+          <Button variant="primary" size="sm" onClick={confirm} disabled={!value.trim()}>
             Confirm
-          </button>
+          </Button>
         </div>
       </div>
     </div>,
@@ -795,10 +806,17 @@ function DeleteDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  useFocusTrap(dialogRef);
+  // Start on Delete so Enter still confirms, as it did before focus moved in.
+  useEffect(() => deleteRef.current?.focus(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
-      if (e.key === 'Enter') onConfirm();
+      // A focused button handles its own Enter; firing here too would run
+      // Delete twice, or Delete on top of Cancel.
+      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) onConfirm();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -809,8 +827,14 @@ function DeleteDialog({
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-scrim-2"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
     >
-      <div className="w-80 rounded-xl border border-edge-2 bg-[#1c1c1e] p-4 shadow-2xl shadow-black/70">
-        <p className="mb-1.5 font-display text-base font-medium text-fg-base">
+      <div
+        ref={dialogRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="filetree-delete-title"
+        className="w-80 rounded-xl border border-edge-2 bg-bg-panel p-4 shadow-2xl shadow-black/70"
+      >
+        <p id="filetree-delete-title" className="mb-1.5 font-display text-base font-medium text-fg-base">
           Delete &ldquo;{entry.name}&rdquo;?
         </p>
         <p className="mb-4 font-display text-xs leading-relaxed text-fg-muted">
@@ -819,18 +843,12 @@ function DeleteDialog({
             : 'This file will be permanently deleted.'}
         </p>
         <div className="flex justify-end gap-2">
-          <button
-            onClick={onCancel}
-            className="rounded-md px-3 py-1.5 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-          >
+          <Button variant="ghost" size="sm" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            onClick={onConfirm}
-            className="rounded-md bg-red-500/80 px-3 py-1.5 font-display text-xs text-white transition-colors hover:bg-red-500"
-          >
+          </Button>
+          <Button ref={deleteRef} variant="danger" size="sm" onClick={onConfirm}>
             Delete
-          </button>
+          </Button>
         </div>
       </div>
     </div>,
@@ -996,20 +1014,20 @@ function hasDescendantMatch(
 /** Tailwind text-color class for a file's git status. Conflicts are always
  *  red; otherwise we key off the porcelain status letter. */
 function gitDecoColor(d: GitDecoration): string {
-  if (d.kind === 'conflict') return 'text-red-400';
+  if (d.kind === 'conflict') return 'text-status-err';
   switch (d.status) {
     case 'A':
-      return 'text-emerald-400';
+      return 'text-status-ok';
     case 'D':
-      return 'text-red-400';
+      return 'text-status-err';
     case 'R':
     case 'C':
-      return 'text-sky-400';
+      return 'text-accent';
     case '?':
-      return 'text-emerald-400/70';
+      return 'text-status-ok/70';
     case 'M':
     default:
-      return 'text-amber-400';
+      return 'text-status-warn';
   }
 }
 
@@ -1103,7 +1121,7 @@ function TreeNode({
   const tooltip =
     (isDir
       ? `${entry.path} · click to expand · double-click to cd`
-      : `${entry.path} · click to open · ⌥/alt+click to paste path`) +
+      : `${entry.path} · click to open · ${ALT_PREFIX}click to paste path`) +
     (ignored ? ' · git-ignored' : '');
 
   return (
@@ -1121,7 +1139,7 @@ function TreeNode({
           e.dataTransfer.effectAllowed = 'copy';
         }}
         className={cn(
-          'group relative flex h-[26px] w-full items-center gap-1.5 rounded-md pr-2 font-display text-sm tracking-tight transition-colors duration-100',
+          'group relative flex h-7 w-full items-center gap-1.5 rounded-md pr-2 font-display text-sm transition-colors duration-100',
           'hover:bg-surface-1',
           // Ignored rows stay clickable — just recede, the way VS Code greys
           // out `node_modules` and build output.
@@ -1173,7 +1191,7 @@ function TreeNode({
 
         {entry.kind === 'symlink' && (
           <span
-            className="ml-auto font-mono text-2xs uppercase tracking-widest2"
+            className="ml-auto font-mono text-2xs"
             style={{ color: MOCHA.overlay1 }}
           >
             ↪

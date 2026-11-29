@@ -12,32 +12,37 @@ import {
 import { useSettings } from '../state/settings';
 import { useFiles } from '../state/files';
 import { useWorkspace } from '../state/workspace';
+import { askConfirm } from '../state/confirm';
 import { Tooltip } from './Tooltip';
+import { EmptyState } from './ui';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 
 const PANEL_W = 340;
 /** Approximate rendered height, used only to keep the panel on screen. */
 const PANEL_H = 460;
 
-/** Per-source accent, drawn from the same palette everything else uses. */
-const SOURCE_HUE: Record<NotificationSource, string> = {
-  agent: '#ff8a5b',
-  command: '#9aa3b5',
-  checks: '#f0b056',
-  git: '#5b9dff',
-  update: '#3ad28a',
+/** Per-source dot: filled while unread, a ring once read. Theme tokens, so the
+ *  dots follow the palette. Written out in full for Tailwind's scanner. */
+const SOURCE_DOT: Record<NotificationSource, { fill: string; ring: string }> = {
+  agent: { fill: 'bg-accent', ring: 'ring-accent/60' },
+  command: { fill: 'bg-fg-muted', ring: 'ring-fg-subtle' },
+  checks: { fill: 'bg-status-warn', ring: 'ring-status-warn/60' },
+  git: { fill: 'bg-status-merged', ring: 'ring-status-merged/60' },
+  update: { fill: 'bg-status-ok', ring: 'ring-status-ok/60' },
 };
 
-/** "just now", "4m", "2h" — a notification list is read by recency, not clock
- *  time, and a timestamp would be the widest column for the least information. */
+/** "just now", "4 min ago", "2 hr ago" — a notification list is read by
+ *  recency, not clock time. */
 export function relativeTime(at: number, now = Date.now()): string {
   const secs = Math.max(0, Math.round((now - at) / 1000));
   if (secs < 45) return 'just now';
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m`;
+  const mins = Math.max(1, Math.round(secs / 60));
+  if (mins < 60) return `${mins} min ago`;
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.round(hours / 24)}d`;
+  if (hours < 24) return `${hours} hr ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
 /**
@@ -60,6 +65,7 @@ export function NotificationCenter() {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, open && !!pos);
   const unread = unreadCount(items);
 
   useLayoutEffect(() => {
@@ -120,6 +126,17 @@ export function NotificationCenter() {
     setOpen(false);
   };
 
+  // Notifications aren't kept anywhere else, so clearing is for good.
+  const clearAll = async () => {
+    const ok = await askConfirm({
+      title: `Clear all ${items.length} notification${items.length === 1 ? '' : 's'}?`,
+      body: "They can't be brought back.",
+      confirmLabel: 'Clear all',
+      destructive: true,
+    });
+    if (ok) clear();
+  };
+
   return (
     <>
       <Tooltip
@@ -129,7 +146,8 @@ export function NotificationCenter() {
         <button
           ref={btnRef}
           onClick={() => setOpen((o) => !o)}
-          aria-label="Notifications"
+          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+          aria-haspopup="dialog"
           aria-expanded={open}
           className={cn(
             'group relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md',
@@ -144,10 +162,11 @@ export function NotificationCenter() {
             // A count past nine stops being a number you read and becomes a
             // shape you notice, so it caps.
             <span
+              aria-hidden
               className={cn(
                 'absolute -right-0.5 -top-0.5 flex h-[13px] min-w-[13px] items-center justify-center',
                 'rounded-full bg-accent px-[3px] font-display text-[9px] font-bold leading-none',
-                'text-bg-base tabular-nums',
+                'text-[#0d1a26] tabular-nums',
               )}
             >
               {unread > 9 ? '9+' : unread}
@@ -155,6 +174,10 @@ export function NotificationCenter() {
           )}
         </button>
       </Tooltip>
+      {/* Spoken when the count changes; mounted always so the first one is. */}
+      <span role="status" className="sr-only">
+        {unread > 0 ? `${unread} unread notification${unread === 1 ? '' : 's'}` : ''}
+      </span>
 
       {open &&
         pos &&
@@ -162,10 +185,12 @@ export function NotificationCenter() {
         createPortal(
           <div
             ref={panelRef}
+            role="dialog"
+            aria-label="Notifications"
             style={{ position: 'fixed', top: pos.top, left: pos.left, width: PANEL_W }}
-            className="material-sheet z-50 flex max-h-[calc(100vh-16px)] animate-popover-in flex-col overflow-hidden rounded-lg shadow-sheet ring-1 ring-edge-2"
+            className="z-50 flex max-h-[calc(100vh-16px)] animate-popover-in flex-col overflow-hidden rounded-lg bg-bg-panel shadow-sheet"
           >
-            <header className="flex shrink-0 items-center gap-1.5 border-b border-border-hairline px-3 py-2">
+            <header className="flex shrink-0 items-center gap-1.5 px-3 pb-1 pt-2.5">
               <h2 className="flex-1 font-display text-sm font-semibold tracking-tight text-fg-base">
                 Notifications
               </h2>
@@ -175,20 +200,20 @@ export function NotificationCenter() {
                 aria-pressed={managing}
                 title="Choose what notifies you"
                 className={cn(
-                  'flex h-6 w-6 items-center justify-center rounded-md transition-colors',
+                  'flex h-7 w-7 items-center justify-center rounded-md transition-colors',
                   managing
                     ? 'bg-surface-3 text-fg-base'
-                    : 'text-fg-subtle hover:bg-surface-2 hover:text-fg-base',
+                    : 'text-fg-muted hover:bg-surface-2 hover:text-fg-base',
                 )}
               >
                 <Settings2 size={12} strokeWidth={2} />
               </button>
               {items.length > 0 && (
                 <button
-                  onClick={clear}
-                  className="rounded-md px-1.5 py-0.5 font-display text-2xs text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+                  onClick={() => void clearAll()}
+                  className="rounded-md px-2 py-1 font-display text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
                 >
-                  Clear
+                  Clear all
                 </button>
               )}
             </header>
@@ -196,10 +221,12 @@ export function NotificationCenter() {
             {managing ? (
               <SourceSettings />
             ) : items.length === 0 ? (
-              <p className="px-3 py-8 text-center font-display text-xs text-fg-subtle">
-                Nothing yet. Agent turns, slow commands, checker runs and git
-                operations show up here.
-              </p>
+              <EmptyState
+                icon={Bell}
+                title="You're all caught up"
+                body="When an agent finishes, a long command ends, a check runs or a git action completes, it shows up here."
+                className="h-auto px-5 py-8"
+              />
             ) : (
               <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto py-1">
                 {items.map((n) => (
@@ -228,7 +255,7 @@ function Row({
     <div
       className={cn(
         'group/row flex items-start gap-2 px-3 py-2 transition-colors',
-        clickable && 'cursor-pointer hover:bg-surface-2',
+        clickable && 'cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2',
       )}
       onClick={clickable ? () => onGo(n) : undefined}
       role={clickable ? 'button' : undefined}
@@ -248,12 +275,14 @@ function Row({
           the hue but hollow, so the list stays scannable by source either way. */}
       <span
         aria-hidden
-        className="mt-[5px] h-2 w-2 shrink-0 rounded-full"
-        style={
+        className={cn(
+          'mt-[5px] h-2 w-2 shrink-0 rounded-full',
           n.read
-            ? { boxShadow: `inset 0 0 0 1.5px ${SOURCE_HUE[n.source]}88` }
-            : { background: n.tone === 'error' ? '#ff6f8d' : SOURCE_HUE[n.source] }
-        }
+            ? cn('ring-[1.5px] ring-inset', n.tone === 'error' ? 'ring-status-err/60' : SOURCE_DOT[n.source].ring)
+            : n.tone === 'error'
+              ? 'bg-status-err'
+              : SOURCE_DOT[n.source].fill,
+        )}
       />
       <div className="min-w-0 flex-1">
         <div
@@ -265,22 +294,30 @@ function Row({
           {n.title}
         </div>
         {n.body && (
-          <div className="truncate font-mono text-2xs text-fg-subtle">{n.body}</div>
+          <div className="truncate font-display text-2xs text-fg-muted" title={n.body}>
+            {n.body}
+          </div>
         )}
       </div>
-      <span className="shrink-0 pt-0.5 font-display text-2xs tabular-nums text-fg-subtle/80 group-hover/row:hidden">
-        {relativeTime(n.at)}
+      {/* Dismiss swaps in over the time on hover or focus. It stays in the
+          layout (opacity, not display) so Tab can always reach it. */}
+      <span className="relative flex shrink-0 justify-end pt-0.5">
+        <span className="font-display text-2xs tabular-nums text-fg-muted transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0">
+          {relativeTime(n.at)}
+        </span>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDismiss(n.id);
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+          aria-label={`Dismiss: ${n.title}`}
+          title="Dismiss"
+          className="absolute -top-0.5 right-0 flex h-5 w-5 items-center justify-center rounded text-fg-muted opacity-0 transition-opacity hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+        >
+          <X size={11} strokeWidth={2.4} />
+        </button>
       </span>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onDismiss(n.id);
-        }}
-        aria-label="Dismiss"
-        className="hidden h-4 w-4 shrink-0 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-surface-3 hover:text-fg-base group-hover/row:flex"
-      >
-        <X size={10} strokeWidth={2.4} />
-      </button>
     </div>
   );
 }
@@ -294,16 +331,14 @@ function SourceSettings() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-      <p className="pb-2 font-display text-2xs leading-relaxed text-fg-subtle">
-        Everything unmuted lands in this panel. The bell column also raises a
-        system notification, but only while ARC is in the background.
+      <p className="pb-2 font-display text-2xs leading-relaxed text-fg-muted">
+        Choose what shows up here. Sources with Alert on also pop up a system
+        notification, but only while Arc is in the background.
       </p>
-      {/* No wide tracking on the column heads: at 32px they would overrun
-          their boxes and run into each other. */}
-      <div className="flex items-center gap-2 pb-1 font-display text-2xs uppercase text-fg-subtle/70">
-        <span className="flex-1 tracking-[0.14em]">Source</span>
-        <span className="w-8 text-center">Panel</span>
-        <span className="w-8 text-center">Alert</span>
+      <div className="flex items-center gap-2 pb-1 font-display text-2xs text-fg-muted">
+        <span className="flex-1">Source</span>
+        <span className="w-10 text-center">Show</span>
+        <span className="w-10 text-center">Alert</span>
       </div>
       {NOTIFICATION_SOURCES.map((source) => {
         const isMuted = muted.includes(source);
@@ -311,13 +346,9 @@ function SourceSettings() {
         return (
           <div key={source} className="flex items-center gap-2 py-1">
             <span className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-2 w-2 rounded-full"
-                style={{ background: SOURCE_HUE[source] }}
-              />
+              <span aria-hidden className={cn('h-2 w-2 rounded-full', SOURCE_DOT[source].fill)} />
             </span>
-            <span className="flex-1 font-display text-xs text-fg-base/90">
+            <span className="flex-1 font-display text-xs text-fg-base">
               {SOURCE_LABELS[source]}
             </span>
             <Toggle
@@ -360,11 +391,11 @@ function Toggle({
       aria-label={label}
       aria-pressed={on}
       className={cn(
-        'flex h-6 w-8 items-center justify-center rounded-md transition-all duration-150 ease-apple',
+        'flex h-6 w-10 items-center justify-center rounded-md transition-colors duration-150 ease-apple',
         'disabled:opacity-30',
         on
-          ? 'bg-accent/15 text-accent ring-1 ring-inset ring-accent/30'
-          : 'text-fg-subtle hover:bg-surface-2 hover:text-fg-muted',
+          ? 'bg-accent text-[#0d1a26] hover:bg-accent-bright'
+          : 'bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg-base',
       )}
     >
       {icon}

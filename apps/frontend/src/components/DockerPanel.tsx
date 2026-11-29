@@ -22,7 +22,7 @@ import { PanelTitle } from './PanelTitle';
  * do to a container from a UI — start, stop, restart, remove.
  *
  * Logs and `compose up` open a terminal tab rather than rendering in the
- * panel. Both are long-lived streams, and ARC already has a very good surface
+ * panel. Both are long-lived streams, and Arc already has a very good surface
  * for a long-lived stream of text.
  */
 export function DockerPanel() {
@@ -87,7 +87,7 @@ export function DockerPanel() {
       <div className="flex shrink-0 items-center gap-1.5 px-3 py-2">
         <PanelTitle view="docker" />
         {status === 'ready' && containers.length > 0 && (
-          <span className="font-mono text-2xs text-fg-subtle">
+          <span className="font-display text-2xs text-fg-muted">
             {containers.filter((c) => c.running).length}/{containers.length} up
           </span>
         )}
@@ -107,7 +107,7 @@ export function DockerPanel() {
       {composeFile && status === 'ready' && (
         <div className="flex shrink-0 items-center gap-1 px-3 pb-2">
           <span
-            className="mr-1 truncate font-mono text-2xs text-fg-subtle"
+            className="mr-1 truncate font-mono text-2xs text-fg-muted"
             title={composeFile}
           >
             {composeFile}
@@ -127,7 +127,7 @@ export function DockerPanel() {
       )}
 
       {error && status === 'ready' && (
-        <div className="mx-3 mb-2 rounded border border-red-500/25 bg-red-500/[0.06] px-2 py-1.5 font-mono text-2xs text-red-300">
+        <div role="alert" className="mx-3 mb-2 rounded border border-status-err/25 bg-status-err/[0.06] px-2 py-1.5 font-mono text-2xs text-status-err">
           {error}
         </div>
       )}
@@ -151,7 +151,7 @@ export function DockerPanel() {
         {groups.map(([project, list]) => (
           <div key={project || '(loose)'}>
             {project && (
-              <div className="px-3 pb-0.5 pt-2 font-mono text-2xs uppercase tracking-wider text-fg-subtle/70">
+              <div className="px-3 pb-0.5 pt-2 font-mono text-2xs text-fg-muted">
                 {project}
               </div>
             )}
@@ -159,14 +159,14 @@ export function DockerPanel() {
               <div
                 key={c.id || c.name}
                 className={cn(
-                  'group flex items-center gap-2 border-b border-border-hairline/60 px-3 py-1.5 last:border-b-0 hover:bg-surface-1',
+                  'group flex items-center gap-2 border-b border-edge-1 px-3 py-1.5 last:border-b-0 hover:bg-surface-1',
                   busy[c.id] && 'opacity-50',
                 )}
               >
                 <span
                   className={cn(
                     'h-1.5 w-1.5 shrink-0 rounded-full',
-                    c.running ? 'bg-status-ok' : 'bg-fg-subtle/40',
+                    c.running ? 'bg-status-ok' : 'bg-fg-subtle',
                   )}
                   aria-label={c.running ? 'running' : 'stopped'}
                 />
@@ -174,7 +174,7 @@ export function DockerPanel() {
                   <span className="block truncate font-display text-xs text-fg-base/90" title={c.name}>
                     {c.service || c.name || c.id}
                   </span>
-                  <span className="block truncate font-mono text-2xs text-fg-subtle" title={c.image}>
+                  <span className="block truncate font-mono text-2xs text-fg-muted" title={c.image}>
                     {c.status || c.image}
                     {c.ports && ` · ${c.ports}`}
                   </span>
@@ -241,7 +241,7 @@ function IconButton({
       aria-label={label}
       className={cn(
         'rounded p-1 text-fg-muted transition hover:bg-surface-2',
-        danger ? 'hover:text-red-300' : 'hover:text-fg-base',
+        danger ? 'hover:text-status-err' : 'hover:text-fg-base',
       )}
     >
       <Icon size={11} strokeWidth={2} />
@@ -251,7 +251,7 @@ function IconButton({
 
 function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-4 py-6 text-center font-display text-xs italic leading-relaxed text-fg-subtle">
+    <div className="px-4 py-6 text-center font-display text-xs italic leading-relaxed text-fg-muted">
       {children}
     </div>
   );

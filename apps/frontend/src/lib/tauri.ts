@@ -1064,14 +1064,6 @@ export interface PersistedSettings {
   terminalProfiles?: unknown;
   /** Id of the profile new terminals use. `null`/missing → `defaultShell`. */
   defaultProfileId?: string | null;
-  /** Appearance preference: 'dark' | 'light' | 'system'. */
-  appearance?: 'dark' | 'light' | 'system';
-  /** Active theme id (e.g. 'catppuccin-mocha'). When set + registered,
-   *  overrides the dark/light pair from `appearance`. `null` (or missing)
-   *  means "follow appearance" — the legacy behavior. */
-  themeId?: string | null;
-  /** Mono font id from `FONT_OPTIONS`. */
-  fontId?: string;
   /** Terminal / editor font size in px. */
   fontSize?: number;
   /** Start ARC on OS login. Wired to `tauri-plugin-autostart`. */
@@ -1220,8 +1212,15 @@ export async function diagnosticsClear(): Promise<void> {
 }
 
 /** Open (or focus, if already open) the standalone Settings window. */
-export async function settingsWindowOpen(): Promise<void> {
-  await invoke('settings_window_open');
+/** Open (or focus) the Settings window, optionally on one page — a pane id
+ *  from SettingsPage such as 'claude', 'wingman' or 'sidebar'. */
+export async function settingsWindowOpen(pane?: string): Promise<void> {
+  await invoke('settings_window_open', { pane: pane ?? null });
+}
+
+/** Fires in the Settings window when something asks it to show a page. */
+export function onSettingsOpenPane(cb: (pane: string) => void): Promise<UnlistenFn> {
+  return listen<string>('settings://open-pane', (e) => cb(e.payload));
 }
 
 /** Broadcast a `settings://changed` event so the other window re-hydrates
@@ -1679,6 +1678,11 @@ export async function gitStashPop(path: string, index?: number | null): Promise<
 
 export async function gitStashDrop(path: string, index: number): Promise<void> {
   return gitInvoke<void>('git_stash_drop', { path, index });
+}
+
+/** `git init` in a folder that isn't tracked yet. */
+export async function gitInit(path: string): Promise<void> {
+  return gitInvoke<void>('git_init', { path });
 }
 
 // ── Branch management ─────────────────────────────────────────────────────────
@@ -2471,6 +2475,10 @@ export async function gitDiscard(
 
 export type SshId = string;
 
+/** How a host signs in. Passwords live in the OS credential vault, never in
+ *  the host record. */
+export type SshAuthKind = 'key' | 'password' | 'agent';
+
 export interface SshHost {
   id: string;
   workspace_id: string | null;
@@ -2489,6 +2497,7 @@ export interface SshHost {
   forwards: SshForwardSpec[];
   /** Also start `forwards` when the host is opened as a remote workspace. */
   remote_workspace_forwards: boolean;
+  auth: SshAuthKind;
 }
 
 /** `local` = `-L` (listen on 127.0.0.1 here), `remote` = `-R` (listen on the
@@ -2528,6 +2537,10 @@ export interface SshHostInput {
   jump_host_id?: string | null;
   forwards?: SshForwardSpec[];
   remote_workspace_forwards?: boolean;
+  /** Required so an edit that forgets it can't quietly reset a password or
+   *  agent host to key-file sign-in (the backend defaults a missing one to
+   *  `key`). */
+  auth: SshAuthKind;
 }
 
 export interface SshKey {
@@ -2710,6 +2723,32 @@ export async function sshHostUpsert(input: SshHostInput): Promise<SshHost> {
 
 export async function sshHostDelete(id: string): Promise<void> {
   await invoke('ssh_host_delete', { id });
+}
+
+/** Give a password host its password: kept in the OS credential vault when
+ *  `remember`, otherwise in memory until Arc quits. Connect again after. */
+export async function sshHostPasswordSet(
+  hostId: string,
+  password: string,
+  remember: boolean,
+): Promise<void> {
+  await invoke('ssh_host_password_set', { hostId, password, remember });
+}
+
+/** A concrete `Host` block from ~/.ssh/config. */
+export interface SshConfigHost {
+  alias: string;
+  host_name: string;
+  user: string | null;
+  port: number;
+  /** `~` already expanded. */
+  identity_file: string | null;
+  /** The first ProxyJump hop's host, usually another alias. */
+  proxy_jump: string | null;
+}
+
+export async function sshConfigRead(): Promise<SshConfigHost[]> {
+  return invoke<SshConfigHost[]>('ssh_config_read');
 }
 
 export async function sshKeyList(): Promise<SshKey[]> {

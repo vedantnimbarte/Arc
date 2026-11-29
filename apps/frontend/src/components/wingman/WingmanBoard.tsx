@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   Check,
@@ -14,6 +14,9 @@ import {
 import { cn } from '../../lib/cn';
 import { pendingReviewCount, useWingman } from '../../state/wingman';
 import { useWorkspace } from '../../state/workspace';
+import { askConfirm } from '../../state/confirm';
+import { EmptyState } from '../ui';
+import { useFocusTrap } from '../../lib/focus';
 
 import { WINGMAN_COLUMNS, type WingmanCard, type WingmanSubRow } from '../../lib/tauri';
 
@@ -44,19 +47,24 @@ export function WingmanBoard() {
 
   if (status !== 'connected') {
     return (
-      <div className="flex h-full items-center justify-center px-8 text-center">
-        <p className="font-display text-xs text-fg-muted">
-          Connect a Wingman daemon in Settings → Wingman to see the board.
-        </p>
-      </div>
+      <EmptyState
+        title="Wingman isn’t connected"
+        body="Start Wingman with wingman serve, then add its address in Settings → Wingman to see its goals here."
+      />
     );
   }
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between border-b border-border-hairline px-3 py-1.5">
-        <span className="font-display text-xs font-medium tracking-tight text-fg-base">
-          Pilot board
+      <div className="flex shrink-0 items-center justify-between bg-bg-chrome px-3 py-1.5">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="font-display text-xs font-medium tracking-tight text-fg-base">
+            Wingman goals
+          </span>
+          {/* "Pilot" is Wingman's word; say what it means. */}
+          <span className="truncate font-display text-2xs text-fg-muted">
+            Give Wingman a goal and it works through the steps on its own
+          </span>
         </span>
         <div className="flex items-center gap-1">
           {/* The board dispatches work; the queue reviews it. Pending count
@@ -65,11 +73,11 @@ export function WingmanBoard() {
           <button
             type="button"
             onClick={() => useWorkspace.getState().openWingmanReview()}
-            title="Review agent changes"
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-2xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
+            title="Review what Wingman changed"
+            className="flex items-center gap-1 rounded px-1.5 py-0.5 font-display text-2xs text-fg-muted transition-colors hover:bg-bg-hover hover:text-fg-base"
           >
-            <Inbox size={11} strokeWidth={2} />
-            review
+            <Inbox size={11} strokeWidth={2} aria-hidden />
+            Review
             {pending > 0 && (
               <span className="rounded bg-status-warn/15 px-1 tabular-nums text-status-warn">
                 {pending}
@@ -81,26 +89,34 @@ export function WingmanBoard() {
             onClick={() => void refresh()}
             title="Refresh"
             aria-label="Refresh board"
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
           >
-            <RefreshCw size={11} strokeWidth={2} className={cn(loading && 'animate-spin')} />
+            <RefreshCw
+              size={11}
+              strokeWidth={2}
+              aria-hidden
+              className={cn(loading && 'animate-spin motion-reduce:animate-none')}
+            />
           </button>
         </div>
       </div>
+      <span role="status" className="sr-only">
+        {pending > 0 ? `${pending} waiting for review` : ''}
+      </span>
 
       <RunDetailOverlay />
 
       <div className="min-h-0 flex-1 overflow-x-auto">
-        <div className="flex h-full min-w-max gap-px bg-border-hairline p-px">
+        <div className="flex h-full min-w-max gap-1 p-1">
           {WINGMAN_COLUMNS.map((col) => {
             const inCol = cards.filter((c) => c.column === col.id);
             return (
-              <section key={col.id} className="flex h-full w-64 flex-col">
+              <section key={col.id} className="flex h-full w-64 flex-col rounded-md bg-bg-chrome">
                 <header className="flex shrink-0 items-baseline gap-1.5 px-2 py-1.5">
-                  <h3 className="font-mono text-2xs uppercase tracking-wider text-fg-muted">
-                    {col.label}
+                  <h3 className="font-display text-xs font-medium text-fg-muted">
+                    {col.label.charAt(0).toUpperCase() + col.label.slice(1).toLowerCase()}
                   </h3>
-                  <span className="font-mono text-2xs tabular-nums text-fg-subtle">
+                  <span className="font-display text-2xs tabular-nums text-fg-muted">
                     {inCol.length}
                   </span>
                 </header>
@@ -126,25 +142,27 @@ function CardView({
   onDispatch: (id: string, again?: boolean) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const tasksId = useId();
   const openRunDetail = useWingman((s) => s.openRunDetail);
   const subrows = card.rollup?.subrows ?? [];
   const hasRun = Boolean(card.run_id);
 
   return (
-    <article className="rounded-md border border-edge-1 bg-surface-1">
+    <article className="rounded-md bg-surface-1">
       <div className="flex items-start gap-1 px-1.5 py-1.5">
         {subrows.length > 0 ? (
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
+            aria-controls={tasksId}
             aria-label={open ? 'Collapse tasks' : 'Expand tasks'}
-            className="mt-px shrink-0 rounded p-0.5 text-fg-subtle hover:bg-surface-2 hover:text-fg-base"
+            className="mt-px shrink-0 rounded p-0.5 text-fg-subtle hover:bg-bg-hover hover:text-fg-base"
           >
             {open ? (
-              <ChevronDown size={10} strokeWidth={2.2} />
+              <ChevronDown size={10} strokeWidth={2.2} aria-hidden />
             ) : (
-              <ChevronRight size={10} strokeWidth={2.2} />
+              <ChevronRight size={10} strokeWidth={2.2} aria-hidden />
             )}
           </button>
         ) : (
@@ -155,16 +173,16 @@ function CardView({
           <p className="font-display text-xs leading-snug text-fg-base">
             {card.title || card.goal || card.short || card.id}
           </p>
-          <p className="mt-0.5 flex items-center gap-1 truncate font-mono text-2xs text-fg-subtle">
+          <p className="mt-0.5 flex items-center gap-1 truncate font-display text-2xs text-fg-muted">
             <span className="truncate">{card.project_name || card.project}</span>
             {card.run_id && (
               <button
                 type="button"
                 onClick={() => void openRunDetail(card.run_id!)}
-                title="Inspect the full run state"
-                className="shrink-0 rounded px-1 text-fg-subtle underline decoration-dotted underline-offset-2 transition-colors hover:bg-surface-2 hover:text-fg-base"
+                title="Show everything Wingman recorded for this run"
+                className="shrink-0 rounded px-1 text-fg-muted underline decoration-dotted underline-offset-2 transition-colors hover:bg-bg-hover hover:text-fg-base"
               >
-                run
+                Details
               </button>
             )}
           </p>
@@ -175,14 +193,14 @@ function CardView({
                 <span
                   key={i}
                   className={cn(
-                    'rounded px-1 py-px font-mono text-2xs',
+                    'rounded px-1 py-px font-display text-2xs',
                     b.kind === 'cost'
                       ? 'bg-surface-2 tabular-nums text-fg-muted'
                       : b.kind === 'retry'
                         ? 'bg-status-warn/15 text-status-warn'
                         : b.kind === 'progress'
                           ? 'bg-surface-2 tabular-nums text-fg-muted'
-                          : 'bg-accent-soft text-fg-muted',
+                          : 'bg-surface-3 text-fg-muted',
                   )}
                 >
                   {b.text}
@@ -200,20 +218,24 @@ function CardView({
           disabled={card.project_missing}
           title={
             card.project_missing
-              ? 'This daemon does not serve that project'
+              ? "This Wingman isn't set up for that project"
               : hasRun
                 ? 'Run again'
-                : 'Dispatch a pilot run'
+                : 'Start working on this goal'
           }
           aria-label={hasRun ? 'Run again' : 'Dispatch'}
-          className="mt-px shrink-0 rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:cursor-not-allowed disabled:opacity-40"
+          className="mt-px shrink-0 rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {hasRun ? <RotateCcw size={11} strokeWidth={2} /> : <Play size={11} strokeWidth={2} />}
+          {hasRun ? (
+            <RotateCcw size={11} strokeWidth={2} aria-hidden />
+          ) : (
+            <Play size={11} strokeWidth={2} aria-hidden />
+          )}
         </button>
       </div>
 
       {open && subrows.length > 0 && (
-        <div className="border-t border-edge-1 px-1.5 py-1">
+        <div id={tasksId} className="px-1.5 pb-1">
           {subrows.map((row) => (
             <SubRowView key={row.task_id} row={row} runId={card.run_id} />
           ))}
@@ -237,6 +259,8 @@ function RunDetailOverlay() {
   const detail = useWingman((s) => s.runDetail);
   const loading = useWingman((s) => s.runDetailLoading);
   const close = useWingman((s) => s.closeRunDetail);
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref, !!detail);
 
   useEffect(() => {
     if (!detail) return;
@@ -251,28 +275,35 @@ function RunDetailOverlay() {
 
   return (
     <div
-      className="absolute inset-0 z-40 flex items-start justify-center bg-scrim-2 p-8 backdrop-blur-sm"
+      className="absolute inset-0 z-40 flex items-start justify-center bg-scrim-2 p-8"
       onClick={close}
     >
       <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Run ${detail.runId}`}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="material-sheet flex max-h-full w-[640px] max-w-full animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
+        className="material-sheet flex max-h-full w-[640px] max-w-full animate-sheet-in flex-col motion-reduce:animate-none overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-border-hairline px-3 py-2">
+        <div className="flex shrink-0 items-center justify-between bg-bg-chrome px-3 py-2">
           <span className="truncate font-mono text-2xs text-fg-muted">{detail.runId}</span>
           <button
             type="button"
             onClick={close}
-            title="Close (esc)"
+            title="Close (Esc)"
             aria-label="Close run detail"
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
           >
-            <X size={11} strokeWidth={2.2} />
+            <X size={11} strokeWidth={2.2} aria-hidden />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
           {loading && !detail.state ? (
-            <p className="px-3 py-4 font-mono text-2xs text-fg-subtle">loading…</p>
+            <p role="status" className="px-3 py-4 font-display text-2xs text-fg-muted">
+              Loading…
+            </p>
           ) : (
             <pre className="px-3 py-2 font-mono text-2xs leading-relaxed text-fg-muted">
               {JSON.stringify(detail.state, null, 2)}
@@ -307,17 +338,20 @@ function SubRowView({ row, runId }: { row: WingmanSubRow; runId: string | null }
 
   return (
     <div className="flex items-start gap-1.5 py-1">
-      <span className={cn('mt-1 font-mono text-2xs leading-none', statusTone(row.status))}>●</span>
+      <span className={cn('mt-1 text-2xs leading-none', statusTone(row.status))} title={row.status} aria-hidden>
+        ●
+      </span>
+      <span className="sr-only">{row.status.replace(/_/g, ' ')}:</span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-2xs text-fg-muted" title={row.title}>
           {row.title}
         </p>
-        <p className="truncate font-mono text-2xs text-fg-subtle">
+        <p className="truncate font-display text-2xs text-fg-muted">
           {[
             row.agent_name,
             row.model,
             row.usd > 0 ? `$${row.usd.toFixed(2)}` : null,
-            row.blocked_by.length ? `dep ${row.blocked_by.join(',')}` : null,
+            row.blocked_by.length ? `waits on ${row.blocked_by.join(', ')}` : null,
             row.current_tool,
           ]
             .filter(Boolean)
@@ -333,9 +367,9 @@ function SubRowView({ row, runId }: { row: WingmanSubRow; runId: string | null }
           onClick={() => openWorktree(row.worktree!)}
           title={`Review changes in ${row.worktree}`}
           aria-label="Review this task's changes"
-          className="shrink-0 rounded p-0.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+          className="shrink-0 rounded p-0.5 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
-          <FolderGit2 size={10} strokeWidth={2} />
+          <FolderGit2 size={10} strokeWidth={2} aria-hidden />
         </button>
       )}
 
@@ -345,21 +379,29 @@ function SubRowView({ row, runId }: { row: WingmanSubRow; runId: string | null }
           onClick={() => void pilotControl(runId, 'approve')}
           title="Approve the pending plan"
           aria-label="Approve"
-          className="shrink-0 rounded p-0.5 text-status-ok transition-colors hover:bg-surface-2"
+          className="shrink-0 rounded p-0.5 text-status-ok transition-colors hover:bg-bg-hover"
         >
-          <Check size={10} strokeWidth={2.4} />
+          <Check size={10} strokeWidth={2.4} aria-hidden />
         </button>
       )}
 
       {runId && !['done', 'failed'].includes(row.status) && (
         <button
           type="button"
-          onClick={() => void pilotControl(runId, 'abort', row.task_id)}
-          title="Abort this task"
+          onClick={async () => {
+            const ok = await askConfirm({
+              title: 'Stop this task?',
+              body: 'Wingman abandons it. You can re-queue it later from the board.',
+              confirmLabel: 'Stop task',
+              destructive: true,
+            });
+            if (ok) void pilotControl(runId, 'abort', row.task_id);
+          }}
+          title="Stop this task"
           aria-label="Abort task"
-          className="shrink-0 rounded p-0.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-status-err"
+          className="shrink-0 rounded p-0.5 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-status-err"
         >
-          <Ban size={10} strokeWidth={2} />
+          <Ban size={10} strokeWidth={2} aria-hidden />
         </button>
       )}
 
@@ -369,9 +411,9 @@ function SubRowView({ row, runId }: { row: WingmanSubRow; runId: string | null }
           onClick={() => void pilotControl(runId, 'retry', row.task_id)}
           title="Re-queue this task"
           aria-label="Retry task"
-          className="shrink-0 rounded p-0.5 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+          className="shrink-0 rounded p-0.5 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
-          <RotateCcw size={10} strokeWidth={2} />
+          <RotateCcw size={10} strokeWidth={2} aria-hidden />
         </button>
       )}
     </div>

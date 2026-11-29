@@ -45,7 +45,7 @@ export function prGlyph(pr: Pick<GitHostPrSummary, 'state' | 'draft'>): Glyph {
     return { icon: CircleSlash, className: 'text-status-err', label: 'Closed' };
   }
   if (pr.draft) {
-    return { icon: GitPullRequestDraft, className: 'text-fg-subtle', label: 'Draft' };
+    return { icon: GitPullRequestDraft, className: 'text-fg-muted', label: 'Draft' };
   }
   return { icon: GitPullRequest, className: 'text-status-ok', label: 'Open' };
 }
@@ -61,7 +61,7 @@ export function prGlyph(pr: Pick<GitHostPrSummary, 'state' | 'draft'>): Glyph {
 export function runGlyph(status: string, conclusion: string): Glyph {
   if (status !== 'completed') {
     return status === 'queued' || status === 'waiting' || status === 'requested'
-      ? { icon: Clock, className: 'text-fg-subtle', label: 'Queued' }
+      ? { icon: Clock, className: 'text-fg-muted', label: 'Queued' }
       : { icon: Clock, className: 'text-status-warn', label: 'Running' };
   }
   switch (conclusion) {
@@ -71,11 +71,11 @@ export function runGlyph(status: string, conclusion: string): Glyph {
     case 'timed_out':
       return { icon: XCircle, className: 'text-status-err', label: 'Failed' };
     case 'cancelled':
-      return { icon: CircleSlash, className: 'text-fg-subtle', label: 'Cancelled' };
+      return { icon: CircleSlash, className: 'text-fg-muted', label: 'Cancelled' };
     case 'action_required':
       return { icon: CircleDot, className: 'text-status-warn', label: 'Needs action' };
     default:
       // neutral, skipped, stale, and anything GitHub adds later.
-      return { icon: MinusCircle, className: 'text-fg-subtle', label: conclusion || 'Done' };
+      return { icon: MinusCircle, className: 'text-fg-muted', label: conclusion || 'Done' };
   }
 }

@@ -9,6 +9,8 @@
 //!   invoke("ssh_host_list",     { workspaceId? })                     -> Vec<SshHost>
 //!   invoke("ssh_host_upsert",   { input: SshHostInput })              -> SshHost
 //!   invoke("ssh_host_delete",   { id })                               -> ()
+//!   invoke("ssh_host_password_set", { hostId, password, remember })   -> ()
+//!   invoke("ssh_config_read",   {})                                   -> Vec<SshConfigHost>
 //!   invoke("ssh_key_list",      {})                                   -> Vec<SshKey>
 //!   invoke("ssh_key_generate",  { opts: GenerateKeyOpts })            -> SshKeyWithPublic
 //!   invoke("ssh_key_import",    { opts: ImportKeyOpts })              -> SshKey
@@ -31,14 +33,20 @@
 //!                         one changes.
 //!   "ssh://host-key"   -> HostKeyPromptDto — an unknown host key is blocking a
 //!                         handshake; answer with `ssh_host_key_respond`.
+//!
+//! A password host with no password on hand fails `ssh_connect` /
+//! `ssh_fs_connect` with "password required: <host id>" (the host may be the
+//! jump host). The UI asks for it, hands it to `ssh_host_password_set`, and
+//! connects again. A password the server rejects is forgotten, so the next
+//! attempt asks again rather than failing the same way forever.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use arc_session_manager::{ssh as ssh_db, SessionStore, SshHost, SshHostInput, SshKey, SshSessionLogEntry};
 use arc_ssh::{
-    generate_key, load_key_metadata, ForwardInfo, ForwardSpec, GeneratedKey, SshConnectOpts,
-    SshEndpoint, SshLogEvent, SshManager,
+    generate_key, load_key_metadata, ForwardInfo, ForwardSpec, GeneratedKey, SshAuth,
+    SshConfigHost, SshConnectOpts, SshLogEvent, SshLogin, SshManager,
 };
 use keyring::Entry;
 use serde::{Deserialize, Serialize};
@@ -50,6 +58,16 @@ use tauri::{AppHandle, Emitter, State};
 /// two scopes independently.
 const SSH_KEYRING_SERVICE: &str = "dev.arc.terminal.ssh";
 
+/// Vault account for a host's password, beside the key passphrases (which
+/// are keyed by bare key id) in the same service.
+fn password_account(host_id: &str) -> String {
+    format!("host-password:{host_id}")
+}
+
+/// Prefix of the error a password host fails with when no password is on
+/// hand; the host id follows. The UI matches on it.
+const PASSWORD_NEEDED: &str = "password required: ";
+
 #[derive(Default)]
 pub struct SshState {
     pub manager: Arc<SshManager>,
@@ -60,6 +78,10 @@ pub struct SshState {
     /// one it answers, and the arc-ssh side gives up after its own timeout, so
     /// a prompt the user simply closes doesn't leak either.
     pub host_key_prompts: Arc<dashmap::DashMap<String, tokio::sync::oneshot::Sender<bool>>>,
+    /// Passwords given with "Remember" off, by host id. Held in memory until
+    /// Arc quits (or the server rejects one) so reconnects and the remote
+    /// file tree don't ask again every time; never written anywhere.
+    pub session_passwords: Arc<dashmap::DashMap<String, String>>,
 }
 
 /// A host key nobody has vouched for yet, on its way to the UI.
@@ -163,8 +185,8 @@ pub async fn ssh_connect(
         .ok_or_else(|| format!("unknown ssh host: {}", payload.host_id))?;
 
     let opts = SshConnectOpts {
-        target: resolve_endpoint(&store, &host).await?,
-        jump: resolve_jump(&store, &host).await?,
+        target: resolve_login(&store, &state, &host).await?,
+        jump: resolve_jump(&store, &state, &host).await?,
         cols: payload.cols.max(1),
         rows: payload.rows.max(1),
         startup_cmd: host.startup_cmd.clone(),
@@ -178,7 +200,7 @@ pub async fn ssh_connect(
         .manager
         .connect(opts, Some(asker))
         .await
-        .map_err(|e| format!("{e:#}"))?;
+        .map_err(|e| forget_rejected_password(&state, &host, format!("{e:#}")))?;
 
     let id = result.id.clone();
     let log_topic = format!("ssh://log/{id}");
@@ -378,6 +400,7 @@ pub async fn ssh_host_list(
 
 #[tauri::command]
 pub async fn ssh_host_upsert(
+    state: State<'_, SshState>,
     store: State<'_, SessionStore>,
     mut input: SshHostInput,
 ) -> Result<SshHost, String> {
@@ -410,16 +433,77 @@ pub async fn ssh_host_upsert(
             .map_err(|e| format!("{e}"))?;
     }
 
+    // A host that stops using a password shouldn't leave one behind.
+    if input.auth != "password" {
+        if let Some(id) = input.id.as_deref() {
+            forget_password(&state, id);
+        }
+    }
+
     ssh_db::host_upsert(store.pool(), input)
         .await
         .map_err(|e| format!("{e}"))
 }
 
 #[tauri::command]
-pub async fn ssh_host_delete(store: State<'_, SessionStore>, id: String) -> Result<(), String> {
+pub async fn ssh_host_delete(
+    state: State<'_, SshState>,
+    store: State<'_, SessionStore>,
+    id: String,
+) -> Result<(), String> {
+    forget_password(&state, &id);
     ssh_db::host_delete(store.pool(), &id)
         .await
         .map_err(|e| format!("{e}"))
+}
+
+/// Give a password host its password: into the OS credential vault when
+/// `remember`, otherwise only into memory for this run of Arc.
+#[tauri::command]
+pub async fn ssh_host_password_set(
+    state: State<'_, SshState>,
+    host_id: String,
+    password: String,
+    remember: bool,
+) -> Result<(), String> {
+    forget_password(&state, &host_id);
+    if remember {
+        Entry::new(SSH_KEYRING_SERVICE, &password_account(&host_id))
+            .and_then(|e| e.set_password(&password))
+            .map_err(|e| format!("keyring set: {e}"))?;
+    } else {
+        state.session_passwords.insert(host_id, password);
+    }
+    Ok(())
+}
+
+/// The concrete hosts in `~/.ssh/config`, for "Import from SSH config".
+#[tauri::command]
+pub async fn ssh_config_read() -> Result<Vec<SshConfigHost>, String> {
+    tokio::task::spawn_blocking(arc_ssh::read_ssh_config)
+        .await
+        .map_err(|e| format!("join: {e}"))?
+        .map_err(|e| format!("{e:#}"))
+}
+
+fn forget_password(state: &SshState, host_id: &str) {
+    state.session_passwords.remove(host_id);
+    if let Ok(entry) = Entry::new(SSH_KEYRING_SERVICE, &password_account(host_id)) {
+        let _ = entry.delete_credential();
+    }
+}
+
+/// Pass a connect error through, first forgetting the password it rejected:
+/// the jump host's when the jump host refused it, otherwise the target's.
+fn forget_rejected_password(state: &SshState, host: &SshHost, err: String) -> String {
+    if err.contains(arc_ssh::PASSWORD_REJECTED) {
+        let rejected = match host.jump_host_id.as_deref() {
+            Some(jump) if err.starts_with("jump host") => jump,
+            _ => host.id.as_str(),
+        };
+        forget_password(state, rejected);
+    }
+    err
 }
 
 // ---------- keys ----------------------------------------------------------
@@ -635,58 +719,84 @@ pub struct SftpState {
     pub manager: Arc<arc_ssh::SftpManager>,
 }
 
-/// Resolve a saved host into connect options, unlocking its identity from the
+/// Resolve a saved host into connect options, unlocking its secrets from the
 /// OS credential vault. Shared with `ssh_connect`'s flow — same lookups, minus
 /// the PTY dimensions.
 async fn remote_fs_opts(
     store: &SessionStore,
-    host_id: &str,
+    state: &SshState,
+    host: &SshHost,
 ) -> Result<arc_ssh::RemoteFsOpts, String> {
-    let host = ssh_db::host_get(store.pool(), host_id)
-        .await
-        .map_err(|e| format!("host lookup: {e}"))?
-        .ok_or_else(|| format!("unknown ssh host: {host_id}"))?;
     Ok(arc_ssh::RemoteFsOpts {
-        target: resolve_endpoint(store, &host).await?,
-        jump: resolve_jump(store, &host).await?,
+        target: resolve_login(store, state, host).await?,
+        jump: resolve_jump(store, state, host).await?,
     })
 }
 
-/// A saved host's address and identity, with the passphrase unlocked from
-/// the OS credential vault.
-async fn resolve_endpoint(store: &SessionStore, host: &SshHost) -> Result<SshEndpoint, String> {
-    let identity_id = host
-        .identity_id
-        .as_ref()
-        .ok_or_else(|| format!("host '{}' has no identity configured", host.name))?;
-    let identity = ssh_db::key_get(store.pool(), identity_id)
-        .await
-        .map_err(|e| format!("identity lookup: {e}"))?
-        .ok_or_else(|| format!("unknown ssh key: {identity_id}"))?;
-
-    let passphrase = if identity.has_passphrase {
-        match Entry::new(SSH_KEYRING_SERVICE, &identity.id).and_then(|e| e.get_password()) {
-            Ok(pp) => Some(pp),
-            Err(keyring::Error::NoEntry) => None,
-            Err(err) => return Err(format!("keyring: {err}")),
+/// A saved host's address and sign-in, with its key passphrase or password
+/// unlocked from the OS credential vault.
+async fn resolve_login(
+    store: &SessionStore,
+    state: &SshState,
+    host: &SshHost,
+) -> Result<SshLogin, String> {
+    let auth = match host.auth.as_str() {
+        "agent" => SshAuth::Agent,
+        "password" => {
+            let password = match vault_get(&password_account(&host.id))? {
+                Some(pw) => pw,
+                None => state
+                    .session_passwords
+                    .get(&host.id)
+                    .map(|pw| pw.clone())
+                    .ok_or_else(|| format!("{PASSWORD_NEEDED}{}", host.id))?,
+            };
+            SshAuth::Password { password }
         }
-    } else {
-        None
+        _ => {
+            let identity_id = host
+                .identity_id
+                .as_ref()
+                .ok_or_else(|| format!("host '{}' has no identity configured", host.name))?;
+            let identity = ssh_db::key_get(store.pool(), identity_id)
+                .await
+                .map_err(|e| format!("identity lookup: {e}"))?
+                .ok_or_else(|| format!("unknown ssh key: {identity_id}"))?;
+            let passphrase = if identity.has_passphrase {
+                vault_get(&identity.id)?
+            } else {
+                None
+            };
+            SshAuth::Key {
+                identity_path: identity.path,
+                passphrase,
+            }
+        }
     };
-
-    Ok(SshEndpoint {
+    Ok(SshLogin {
         host: host.host.clone(),
         port: host.port as u16,
         username: host.username.clone(),
-        identity_path: identity.path,
-        passphrase,
+        auth,
     })
+}
+
+fn vault_get(account: &str) -> Result<Option<String>, String> {
+    match Entry::new(SSH_KEYRING_SERVICE, account).and_then(|e| e.get_password()) {
+        Ok(secret) => Ok(Some(secret)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(err) => Err(format!("keyring: {err}")),
+    }
 }
 
 /// The host's jump host, if it has one. Re-checks the one-level rule here too:
 /// the saved rows may predate it, or the jump host may have gained a jump of
 /// its own since.
-async fn resolve_jump(store: &SessionStore, host: &SshHost) -> Result<Option<SshEndpoint>, String> {
+async fn resolve_jump(
+    store: &SessionStore,
+    state: &SshState,
+    host: &SshHost,
+) -> Result<Option<SshLogin>, String> {
     let Some(jump_id) = host.jump_host_id.as_deref() else {
         return Ok(None);
     };
@@ -696,7 +806,7 @@ async fn resolve_jump(store: &SessionStore, host: &SshHost) -> Result<Option<Ssh
         .ok_or_else(|| format!("unknown jump host: {jump_id}"))?;
     arc_ssh::check_jump(Some(&host.id), jump_id, jump.jump_host_id.as_deref(), false)
         .map_err(|e| format!("{e}"))?;
-    resolve_endpoint(store, &jump).await.map(Some)
+    resolve_login(store, state, &jump).await.map(Some)
 }
 
 fn parse_forwards(raw: &[serde_json::Value]) -> Result<Vec<ForwardSpec>, String> {
@@ -716,7 +826,11 @@ pub async fn ssh_fs_connect(
     host_id: String,
     path: Option<String>,
 ) -> Result<String, String> {
-    let opts = remote_fs_opts(&store, &host_id).await?;
+    let host = ssh_db::host_get(store.pool(), &host_id)
+        .await
+        .map_err(|e| format!("host lookup: {e}"))?
+        .ok_or_else(|| format!("unknown ssh host: {host_id}"))?;
+    let opts = remote_fs_opts(&store, &ssh, &host).await?;
     // A remote workspace can be mounted without ever opening a terminal to
     // that host, so it needs to be able to ask about an unknown key too —
     // otherwise mounting a new host would just fail with no way forward.
@@ -726,17 +840,15 @@ pub async fn ssh_fs_connect(
         .manager
         .connect(&host_id, opts, Some(asker))
         .await
-        .map_err(|e| format!("{e:#}"))?;
+        .map_err(|e| forget_rejected_password(&ssh, &host, format!("{e:#}")))?;
     // Off by default: a terminal tab to the same host usually holds the same
     // local ports already.
-    if let Some(host) = ssh_db::host_get(store.pool(), &host_id).await.ok().flatten() {
-        if host.remote_workspace_forwards && !host.forwards.is_empty() {
-            state
-                .manager
-                .start_forwards(&host_id, parse_forwards(&host.forwards)?)
-                .await
-                .map_err(|e| format!("{e:#}"))?;
-        }
+    if host.remote_workspace_forwards && !host.forwards.is_empty() {
+        state
+            .manager
+            .start_forwards(&host_id, parse_forwards(&host.forwards)?)
+            .await
+            .map_err(|e| format!("{e:#}"))?;
     }
     // "." resolves to the login directory, which is the right default root
     // and doubles as a check that the session actually works.

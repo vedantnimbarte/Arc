@@ -171,13 +171,13 @@ export function SearchView() {
   const applyReplace = async () => {
     const q = query.trim();
     if (!root || !q || targetFiles.length === 0) return;
-    // Bulk rewrite with no undo inside ARC — the confirm names the exact
+    // Bulk rewrite with no undo inside Arc — the confirm names the exact
     // blast radius, and the toast points at the only real undo there is.
     const ok = await askConfirm({
       title: `Replace ${rows.length} occurrence${rows.length === 1 ? '' : 's'}?`,
       body: `“${q}” becomes “${replacement}” across ${targetFiles.length} file${
         targetFiles.length === 1 ? '' : 's'
-      }. This writes to disk and cannot be undone from ARC — review it with git afterwards.`,
+      }. This writes to disk and cannot be undone from Arc — review it with git afterwards.`,
       confirmLabel: 'replace all',
       destructive: true,
     });
@@ -236,7 +236,7 @@ export function SearchView() {
               'shrink-0 rounded p-1 transition-colors disabled:opacity-40',
               replaceOpen
                 ? 'bg-surface-2 text-fg-base'
-                : 'text-fg-subtle hover:bg-surface-1 hover:text-fg-muted',
+                : 'text-fg-muted hover:bg-surface-1 hover:text-fg-base',
             )}
           >
             {replaceOpen ? (
@@ -258,7 +258,8 @@ export function SearchView() {
                 }
               }}
               placeholder={replaceOpen ? 'Find (exact text)' : 'Search in files'}
-              className="selectable min-w-0 flex-1 bg-transparent font-display text-sm tracking-tight text-fg-base placeholder:text-fg-subtle focus:outline-none"
+              aria-label={replaceOpen ? 'Find (exact text)' : 'Search in files'}
+              className="selectable min-w-0 flex-1 bg-transparent font-display text-sm tracking-tight text-fg-base placeholder:text-fg-muted focus:outline-none"
             />
             {replaceOpen && (
               <button
@@ -271,7 +272,7 @@ export function SearchView() {
                   'shrink-0 rounded p-0.5 transition-colors',
                   caseSensitive
                     ? 'bg-surface-3 text-fg-base'
-                    : 'text-fg-subtle hover:text-fg-muted',
+                    : 'text-fg-muted hover:text-fg-base',
                 )}
               >
                 <CaseSensitive size={11} strokeWidth={2.1} />
@@ -280,7 +281,7 @@ export function SearchView() {
             {query && (
               <button
                 onClick={() => setQuery('')}
-                className="flex h-4 w-4 items-center justify-center rounded-full text-fg-subtle transition-colors hover:bg-surface-3 hover:text-fg-base"
+                className="flex h-4 w-4 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg-base"
                 aria-label="Clear search"
               >
                 <X size={9} strokeWidth={2.4} />
@@ -298,7 +299,7 @@ export function SearchView() {
                 onChange={(e) => setReplacement(e.target.value)}
                 placeholder="Replace with"
                 aria-label="Replace with"
-                className="selectable min-w-0 flex-1 bg-transparent font-display text-sm tracking-tight text-fg-base placeholder:text-fg-subtle focus:outline-none"
+                className="selectable min-w-0 flex-1 bg-transparent font-display text-sm tracking-tight text-fg-base placeholder:text-fg-muted focus:outline-none"
               />
             </div>
             <button
@@ -321,11 +322,11 @@ export function SearchView() {
 
       {/* Result count */}
       {q && (
-        <div className="shrink-0 border-b border-border-hairline px-3 py-1.5 font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
+        <div role="status" className="shrink-0 border-b border-border-hairline px-3 py-1.5 font-display text-2xs text-fg-muted">
           {loading
-            ? 'searching…'
+            ? 'Searching…'
             : rows.length === 0
-              ? 'no results'
+              ? 'No results'
               : `${rows.length} result${rows.length === 1 ? '' : 's'} · ${groups.length} file${groups.length === 1 ? '' : 's'}`}
         </div>
       )}
@@ -333,18 +334,18 @@ export function SearchView() {
       {/* Results */}
       <div className="selectable flex-1 overflow-auto py-1">
         {!isTauri && (
-          <p className="px-3 py-2 font-display text-2xs leading-relaxed text-fg-subtle">
+          <p className="px-3 py-2 font-display text-2xs leading-relaxed text-fg-muted">
             <span className="text-status-warn">web preview</span> — search needs the
             desktop app.
           </p>
         )}
         {isTauri && error && (
-          <p className="px-3 py-2 font-display text-xs leading-relaxed text-status-warn">
+          <p role="alert" className="px-3 py-2 font-display text-xs leading-relaxed text-status-warn">
             {error}
           </p>
         )}
         {isTauri && !q && (
-          <p className="px-3 py-2 font-display text-xs leading-relaxed text-fg-subtle">
+          <p className="px-3 py-2 font-display text-xs leading-relaxed text-fg-muted">
             Type to search file contents across the workspace.
           </p>
         )}
@@ -377,9 +378,9 @@ export function SearchView() {
                     {basename(path)}
                   </span>
                   {dir && (
-                    <span className="truncate font-display text-2xs text-fg-subtle/85">{dir}</span>
+                    <span className="truncate font-display text-2xs text-fg-muted">{dir}</span>
                   )}
-                  <span className="ml-auto shrink-0 rounded-full bg-surface-1 px-1.5 font-mono text-2xs tabular-nums text-fg-muted">
+                  <span className="ml-auto shrink-0 rounded-full bg-surface-1 px-1.5 font-display text-2xs tabular-nums text-fg-muted">
                     {hits.length}
                   </span>
                 </button>
@@ -400,7 +401,7 @@ export function SearchView() {
                     title={isExcluded ? 'Include in replace' : 'Exclude from replace'}
                     aria-label={isExcluded ? 'Include in replace' : 'Exclude from replace'}
                     aria-pressed={isExcluded}
-                    className="shrink-0 rounded p-0.5 text-fg-subtle opacity-0 transition-opacity hover:bg-surface-3 hover:text-fg-base group-hover:opacity-100 aria-pressed:opacity-100"
+                    className="shrink-0 rounded p-0.5 text-fg-muted opacity-0 transition-opacity hover:bg-surface-3 hover:text-fg-base focus-visible:opacity-100 group-hover:opacity-100 aria-pressed:opacity-100"
                   >
                     <X size={10} strokeWidth={2.4} />
                   </button>
@@ -415,7 +416,7 @@ export function SearchView() {
                     className="group flex w-full items-baseline gap-2 rounded-md py-[3px] pl-7 pr-2 text-left transition-colors hover:bg-surface-1"
                     title={`${path}:${hit.line}`}
                   >
-                    <span className="w-8 shrink-0 text-right font-mono text-2xs tabular-nums text-fg-subtle/70">
+                    <span className="w-8 shrink-0 text-right font-mono text-2xs tabular-nums text-fg-muted">
                       {hit.line}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-muted group-hover:text-fg-base/90">

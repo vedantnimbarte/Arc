@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   Ban,
   ChevronDown,
@@ -12,6 +12,8 @@ import {
 import { cn } from '../../lib/cn';
 import { reviewQueue, useWingman, type ReviewItem } from '../../state/wingman';
 import type { GitChangeEntry } from '../../lib/tauri';
+import { askConfirm } from '../../state/confirm';
+import { EmptyState } from '../ui';
 
 /**
  * Review queue for agent-authored changes.
@@ -41,11 +43,10 @@ export function WingmanReview() {
 
   if (status !== 'connected') {
     return (
-      <div className="flex h-full items-center justify-center px-8 text-center">
-        <p className="font-display text-xs text-fg-muted">
-          Connect a Wingman daemon in Settings → Wingman to review agent changes.
-        </p>
-      </div>
+      <EmptyState
+        title="Wingman isn’t connected"
+        body="Start Wingman with wingman serve, then add its address in Settings → Wingman to review its changes here."
+      />
     );
   }
 
@@ -55,15 +56,15 @@ export function WingmanReview() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-border-hairline px-3 py-1.5">
+      <div className="flex shrink-0 items-baseline justify-between gap-2 bg-bg-chrome px-3 py-1.5">
         <div className="flex items-baseline gap-2">
           <span className="font-display text-xs font-medium tracking-tight text-fg-base">
-            Review queue
+            Wingman changes to review
           </span>
-          <span className="font-mono text-2xs tabular-nums text-fg-subtle">
+          <span role="status" className="font-display text-2xs tabular-nums text-fg-muted">
             {needsDecision > 0
-              ? `${needsDecision} awaiting a decision · ${queue.length} total`
-              : `${queue.length} change set${queue.length === 1 ? '' : 's'}`}
+              ? `${needsDecision} need a decision · ${queue.length} total`
+              : `${queue.length} task${queue.length === 1 ? '' : 's'}`}
           </span>
         </div>
         <button
@@ -71,20 +72,23 @@ export function WingmanReview() {
           onClick={() => void refresh()}
           title="Refresh"
           aria-label="Refresh review queue"
-          className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+          className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
         >
-          <RefreshCw size={11} strokeWidth={2} className={cn(loading && 'animate-spin')} />
+          <RefreshCw
+            size={11}
+            strokeWidth={2}
+            aria-hidden
+            className={cn(loading && 'animate-spin motion-reduce:animate-none')}
+          />
         </button>
       </div>
 
       {queue.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-8 text-center">
-          <Inbox size={18} strokeWidth={1.6} className="text-fg-subtle" />
-          <p className="font-display text-xs text-fg-muted">Nothing to review</p>
-          <p className="font-display text-2xs leading-relaxed text-fg-subtle">
-            Agent tasks appear here once a pilot run gives them a worktree.
-          </p>
-        </div>
+        <EmptyState
+          icon={Inbox}
+          title="Nothing to review"
+          body="When Wingman works on a goal, each task's changes show up here for you to check."
+        />
       ) : (
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {queue.map((item) => (
@@ -114,6 +118,7 @@ function statusTone(status: string): string {
 
 function ReviewRow({ item }: { item: ReviewItem }) {
   const [open, setOpen] = useState(false);
+  const filesId = useId();
   const changes = useWingman((s) => s.worktreeChanges[item.worktree]);
   const loadChanges = useWingman((s) => s.loadWorktreeChanges);
   const openFile = useWingman((s) => s.openWorktreeFile);
@@ -128,34 +133,37 @@ function ReviewRow({ item }: { item: ReviewItem }) {
   };
 
   return (
-    <li className="border-b border-border-hairline">
+    <li className="mb-px">
       <div className="flex items-start gap-1.5 px-2 py-2">
         <button
           type="button"
           onClick={toggle}
           aria-expanded={open}
+          aria-controls={filesId}
           aria-label={open ? 'Hide changed files' : 'Show changed files'}
-          className="mt-0.5 shrink-0 rounded p-0.5 text-fg-subtle hover:bg-surface-2 hover:text-fg-base"
+          className="mt-0.5 shrink-0 rounded p-0.5 text-fg-subtle hover:bg-bg-hover hover:text-fg-base"
         >
           {open ? (
-            <ChevronDown size={11} strokeWidth={2.2} />
+            <ChevronDown size={11} strokeWidth={2.2} aria-hidden />
           ) : (
-            <ChevronRight size={11} strokeWidth={2.2} />
+            <ChevronRight size={11} strokeWidth={2.2} aria-hidden />
           )}
         </button>
 
         <span
-          className={cn('mt-1 shrink-0 font-mono text-2xs leading-none', statusTone(task.status))}
+          className={cn('mt-1 shrink-0 text-2xs leading-none', statusTone(task.status))}
           title={task.status}
+          aria-hidden
         >
           ●
         </span>
+        <span className="sr-only">{task.status.replace(/_/g, ' ')}:</span>
 
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-xs text-fg-base" title={task.title}>
             {task.title}
           </p>
-          <p className="truncate font-mono text-2xs text-fg-subtle">
+          <p className="truncate font-display text-2xs text-fg-muted">
             {[
               item.cardTitle,
               task.agent_name,
@@ -179,11 +187,11 @@ function ReviewRow({ item }: { item: ReviewItem }) {
           <button
             type="button"
             onClick={() => openWorktree(item.worktree)}
-            title="Open this worktree in Source Control"
+            title="Open this task's copy in Source Control"
             aria-label="Open in Source Control"
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
           >
-            <FolderGit2 size={11} strokeWidth={2} />
+            <FolderGit2 size={11} strokeWidth={2} aria-hidden />
           </button>
           {runId && task.status === 'failed' && (
             <button
@@ -191,26 +199,38 @@ function ReviewRow({ item }: { item: ReviewItem }) {
               onClick={() => void pilotControl(runId, 'retry', task.task_id)}
               title="Re-queue this task"
               aria-label="Retry task"
-              className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+              className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
             >
-              <RotateCcw size={11} strokeWidth={2} />
+              <RotateCcw size={11} strokeWidth={2} aria-hidden />
             </button>
           )}
           {runId && !['done', 'failed'].includes(task.status) && (
             <button
               type="button"
-              onClick={() => void pilotControl(runId, 'abort', task.task_id)}
-              title="Abort this task"
+              onClick={async () => {
+                const ok = await askConfirm({
+                  title: 'Stop this task?',
+                  body: 'Wingman abandons it. You can re-queue it later from the board.',
+                  confirmLabel: 'Stop task',
+                  destructive: true,
+                });
+                if (ok) void pilotControl(runId, 'abort', task.task_id);
+              }}
+              title="Stop this task"
               aria-label="Abort task"
-              className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-status-err"
+              className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-status-err"
             >
-              <Ban size={11} strokeWidth={2} />
+              <Ban size={11} strokeWidth={2} aria-hidden />
             </button>
           )}
         </div>
       </div>
 
-      {open && <ChangedFiles changes={changes} onOpen={(p) => openFile(item.worktree, p)} />}
+      {open && (
+        <div id={filesId}>
+          <ChangedFiles changes={changes} onOpen={(p) => openFile(item.worktree, p)} />
+        </div>
+      )}
     </li>
   );
 }
@@ -231,22 +251,26 @@ function ChangedFiles({
   onOpen: (relPath: string) => void;
 }) {
   if (changes === undefined || changes === 'loading') {
-    return <p className="px-8 pb-2 font-mono text-2xs text-fg-subtle">reading worktree…</p>;
+    return (
+      <p role="status" className="px-8 pb-2 font-display text-2xs text-fg-muted">
+        Reading changes…
+      </p>
+    );
   }
   if (changes === 'missing') {
     // Wingman removes worktrees when a run ends, so this is the normal state
     // for older tasks — not an error, and pointedly not "no changes".
     return (
-      <p className="px-8 pb-2 font-mono text-2xs text-fg-subtle">
-        worktree no longer on disk — the run has been cleaned up
+      <p className="px-8 pb-2 font-display text-2xs text-fg-muted">
+        Wingman has cleaned up this task&rsquo;s copy, so its changes are no longer on disk.
       </p>
     );
   }
   if (changes.length === 0) {
     // A real outcome: the agent ran and changed nothing.
     return (
-      <p className="px-8 pb-2 font-mono text-2xs text-fg-subtle">
-        no file changes in this worktree
+      <p className="px-8 pb-2 font-display text-2xs text-fg-muted">
+        This task didn&rsquo;t change any files.
       </p>
     );
   }
@@ -258,9 +282,9 @@ function ChangedFiles({
             type="button"
             onClick={() => onOpen(c.path)}
             title={`Open diff for ${c.path}`}
-            className="flex w-full items-center gap-1.5 px-8 py-0.5 text-left transition-colors hover:bg-surface-1"
+            className="flex w-full items-center gap-1.5 px-8 py-0.5 text-left transition-colors hover:bg-bg-hover"
           >
-            <FileDiff size={10} strokeWidth={2} className="shrink-0 text-fg-subtle" />
+            <FileDiff size={10} strokeWidth={2} className="shrink-0 text-fg-subtle" aria-hidden />
             <span className="min-w-0 flex-1 truncate font-mono text-2xs text-fg-muted">
               {c.path}
             </span>

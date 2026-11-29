@@ -90,6 +90,8 @@ import { CYCLE_MARKDOWN_PREVIEW_EVENT } from './lib/markdownLinks';
 import { PasteWarning } from './components/PasteWarning';
 import { TrustPrompt } from './components/TrustPrompt';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { Button } from './components/ui';
+import { useFocusTrap } from './lib/focus';
 import { Toasts } from './components/Toasts';
 import { UpdateToast } from './components/UpdateToast';
 import { useSettings, type TerminalProfile } from './state/settings';
@@ -332,11 +334,16 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // The launcher (EmptyWorkspace) otherwise only appears when a workspace has
   // zero tabs — i.e. once, before you ever open anything. It's the app's best
-  // map of what ARC can do, so it stays reachable as an overlay.
+  // map of what Arc can do, so it stays reachable as an overlay.
   const [launcherOpen, setLauncherOpen] = useState(false);
   const vibe = useVibe((s) => s.vibe);
   const floatingAgentOpen = useVibe((s) => s.floatingAgentOpen);
   const sidebarCollapsed = useFiles((s) => s.collapsed);
+  // A collapsed sidebar is 0px wide but still in the DOM; `inert` keeps Tab
+  // from walking into views nobody can see. (React 18 has no `inert` prop.)
+  useEffect(() => {
+    panelAsideRef.current?.toggleAttribute('inert', sidebarCollapsed);
+  }, [sidebarCollapsed]);
   const railLabels = useFiles((s) => s.railLabels);
   // One boolean gates the lazy git-overlay chunk. Each panel still self-gates
   // internally; this only decides whether the chunk is fetched at all.
@@ -366,7 +373,7 @@ export default function App() {
   }, []);
 
   // Connect to the configured Wingman daemon once settings have hydrated.
-  // Deliberately fire-and-forget: ARC works fully without Wingman, so a
+  // Deliberately fire-and-forget: Arc works fully without Wingman, so a
   // missing or unreachable daemon must never block or error the shell.
   const wingmanUrl = useSettings((s) => s.wingmanUrl);
   const settingsHydrated = useSettings((s) => s.settingsHydrated);
@@ -629,10 +636,10 @@ export default function App() {
     const extras: CommandAction[] = [
       {
         id: 'view.toggle-vibe',
-        title: 'Toggle Vibe Mode',
-        description: 'Agent fills the window; run again to return to the IDE layout',
+        title: 'Switch Agent / Editor Mode',
+        description: 'Agent mode: the agent fills the window with its changes beside it. Editor mode: your files, panes and terminal.',
         group: 'View',
-        keywords: ['vibe', 'ide', 'agent', 'focus', 'claude', 'fullscreen', 'zen'],
+        keywords: ['agent', 'editor', 'mode', 'vibe', 'ide', 'focus', 'claude', 'review'],
         icon: Sparkles,
         run: () => useVibe.getState().toggleVibe(),
       },
@@ -688,7 +695,17 @@ export default function App() {
         group: 'Workspace',
         keywords: ['launcher', 'new', 'start', 'tools', 'home', 'welcome', 'recent'],
         icon: LayoutGrid,
-        run: () => setLauncherOpen(true),
+        run: () => {
+          // An empty workspace already shows the launcher in place; a second
+          // copy on top of it would just double it. Put the cursor in its
+          // prompt instead.
+          const { layout } = useWorkspace.getState();
+          if (layout.kind === 'leaf' && layout.tabIds.length === 0) {
+            document.querySelector<HTMLElement>('[aria-label="Prompt for your agent"]')?.focus();
+            return;
+          }
+          setLauncherOpen(true);
+        },
       },
       {
         id: 'git.manage-worktrees',
@@ -917,8 +934,6 @@ export default function App() {
 
   return (
     <div className="shell-root relative flex h-full w-full flex-col overflow-hidden text-fg-base">
-      <div className="desktop-wash" aria-hidden />
-
       {/* The title bar spans the full width — over the sidebar *and* the
           panes — so the window controls sit flush against the right edge. */}
       <div className="relative z-10 flex h-full w-full min-h-0 min-w-0 flex-col">
@@ -929,19 +944,21 @@ export default function App() {
         <div className="flex min-h-0 min-w-0 flex-1">
           <aside
             ref={railAsideRef}
-            className="shell-rail material-sidebar shrink-0 border-r border-border-hairline transition-[width] duration-200 ease-apple"
+            aria-label="Activity rail"
+            className="shell-rail shrink-0 transition-[width] duration-200 ease-apple"
             style={{ width: railLabels ? SIDEBAR_RAIL_WIDTH_LABELED : SIDEBAR_RAIL_WIDTH }}
           >
             <SidebarRail />
           </aside>
           <aside
             ref={panelAsideRef}
+            aria-label="Sidebar"
             className="shrink-0 overflow-hidden transition-[width] duration-300 ease-apple"
             style={{ width: sidebarCollapsed ? 0 : sidebarWidth }}
             aria-hidden={sidebarCollapsed}
           >
             <div
-              className="shell-sidebar-panel material-sidebar h-full border-r border-border-hairline"
+              className="shell-sidebar-panel h-full"
               style={{ width: sidebarWidth }}
             >
               <div className="shell-sidebar-card h-full">
@@ -958,9 +975,11 @@ export default function App() {
             />
           )}
 
-          <div className="relative flex min-h-0 min-w-0 flex-1 px-3 pb-2 pt-1">
-            <div className="flex min-h-0 w-full overflow-hidden rounded-window shadow-panel ring-1 ring-border-subtle">
-              <main className="relative min-w-0 flex-1 overflow-hidden p-1.5">
+          {/* Panes sit straight on the ground, separated by the tile gap —
+              tone does the framing, so there's no border around the stage. */}
+          <div className="relative flex min-h-0 min-w-0 flex-1 pb-2 pl-3 pr-2 pt-1">
+            <div className="flex min-h-0 w-full overflow-hidden">
+              <main className="relative min-w-0 flex-1 overflow-hidden">
                 {/* Split-pane tree — each leaf hosts a tab and can be split
                       right/down into a new pane, with draggable dividers. */}
                 <PaneTreeView
@@ -1055,6 +1074,8 @@ function LauncherOverlay({
   onClose: () => void;
   onOpenCommandPalette: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -1068,7 +1089,11 @@ function LauncherOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 animate-view-in bg-scrim-2 backdrop-blur-sm motion-reduce:animate-none"
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Launcher"
+      className="fixed inset-0 z-50 flex animate-view-in items-center justify-center bg-scrim-2 p-6 motion-reduce:animate-none"
       // Honour `data-launcher-stay` here too, not just in the capture handler
       // below: every click inside also bubbles up to this one, so without the
       // same guard an opted-out control still tore the launcher down — which
@@ -1082,10 +1107,17 @@ function LauncherOverlay({
           a click is a dismissal — let it through, then close on the next tick.
           `data-launcher-stay` opts a control out (the workspace-edit chip, whose
           popover would otherwise flash and vanish). */}
+      {/* A solid panel: the scrim alone let the workspace behind show through
+          and read as a doubled screen. */}
       <div
-        className="h-full w-full"
+        className="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-window bg-bg-base shadow-sheet"
+        onClick={(e) => e.stopPropagation()}
         onClickCapture={(e) => {
-          if ((e.target as HTMLElement | null)?.closest('[data-launcher-stay]')) return;
+          const t = e.target as HTMLElement | null;
+          if (t?.closest('[data-launcher-stay]')) return;
+          // Only picking something dismisses it: clicking into the prompt or
+          // on empty space inside the panel keeps the launcher open.
+          if (!t?.closest('button, a[href]')) return;
           setTimeout(onClose, 0);
         }}
       >
@@ -1119,7 +1151,7 @@ class TabErrorBoundary extends Component<
   override render() {
     if (this.state.error) {
       return (
-        <div className="flex h-full w-full items-center justify-center px-6 text-center">
+        <div role="alert" className="flex h-full w-full items-center justify-center px-6 text-center">
           <div className="max-w-sm space-y-2">
             <div className="font-display text-base tracking-tight text-fg-base">
               this tab crashed
@@ -1127,13 +1159,9 @@ class TabErrorBoundary extends Component<
             <div className="text-xs text-fg-muted">
               {this.state.error.message || 'unknown error'}
             </div>
-            <button
-              type="button"
-              onClick={() => this.setState({ error: null })}
-              className="rounded-md border border-border-subtle px-2.5 py-1 text-xs text-fg-base hover:bg-bg-surface"
-            >
+            <Button size="sm" onClick={() => this.setState({ error: null })}>
               retry
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -1157,7 +1185,7 @@ const CATEGORY_TO_GROUP: Record<
 
 function EditorFallback() {
   return (
-    <div className="flex h-full items-center justify-center gap-1.5 text-fg-subtle">
+    <div className="flex h-full items-center justify-center gap-1.5 text-fg-muted">
       <span className="h-1 w-1 animate-pulse-soft rounded-full bg-accent" />
       <span
         className="h-1 w-1 animate-pulse-soft rounded-full bg-accent"

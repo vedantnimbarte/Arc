@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { Button, ErrorNote } from './ui';
 import { useFiles } from '../state/files';
 import { useWorkspace } from '../state/workspace';
 import {
@@ -15,13 +16,13 @@ import {
 export function ProjectMemory() {
   const root = useFiles((s) => s.root);
   const [memory, setMemory] = useState<Memory | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const refresh = () => {
     setError(null);
     loadProjectMemory(root)
       .then(setMemory)
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch(setError);
   };
   useEffect(refresh, [root]);
 
@@ -35,22 +36,23 @@ export function ProjectMemory() {
             <h1 className="font-display text-xl font-semibold tracking-tight text-fg-base">
               Project memory
             </h1>
-            <p className="text-xs text-fg-muted">
-              What your agent reads before every conversation{root ? ` in ${root}` : ''}.
+            <p className="font-display text-xs text-fg-muted">
+              The rules, skills and commands your agent reads before every conversation
+              {root ? ` in ${root}` : ''}. Click one to open it.
             </p>
           </div>
-          <button
-            onClick={refresh}
-            className="flex items-center gap-1.5 rounded-md border border-border-subtle px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-          >
-            <RefreshCw size={12} strokeWidth={2} />
+          <Button size="sm" icon={RefreshCw} onClick={refresh}>
             Refresh
-          </button>
+          </Button>
         </header>
 
-        {error && <p className="text-xs text-status-err">{error}</p>}
+        {error != null && <ErrorNote error={error} onDismiss={() => setError(null)} />}
         {!memory ? (
-          <p className="text-sm text-fg-muted">Reading project memory…</p>
+          !error && (
+            <p role="status" className="font-display text-sm text-fg-muted">
+              Reading project memory…
+            </p>
+          )
         ) : (
           <>
             <Section title="Project rules">
@@ -94,17 +96,15 @@ export function ProjectMemory() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-1 p-3">
-      <div className="px-1 pb-1 text-2xs font-semibold uppercase tracking-[0.14em] text-fg-subtle">
-        {title}
-      </div>
+    <section className="flex flex-col gap-1 rounded-xl bg-surface-1 p-3">
+      <h2 className="px-1 pb-1 font-display text-xs font-medium text-fg-muted">{title}</h2>
       {children}
     </section>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="px-1 text-xs text-fg-subtle">{children}</p>;
+  return <p className="px-1 font-display text-xs text-fg-muted">{children}</p>;
 }
 
 function FileRow({ file, onOpen }: { file: MemoryFile; onOpen: (path: string) => void }) {
@@ -112,7 +112,7 @@ function FileRow({ file, onOpen }: { file: MemoryFile; onOpen: (path: string) =>
     <button
       onClick={() => onOpen(file.path)}
       title={file.path}
-      className="flex flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+      className="flex flex-col items-start rounded-md px-2 py-1.5 text-left font-display transition-colors hover:bg-bg-hover"
     >
       <span className="text-sm text-fg-base">{file.label}</span>
       {file.preview && <span className="truncate text-xs text-fg-muted">{file.preview}</span>}
@@ -125,11 +125,11 @@ function ItemRow({ item, onOpen }: { item: MemoryItem; onOpen: (path: string) =>
     <button
       onClick={() => onOpen(item.path)}
       title={item.path}
-      className="flex flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+      className="flex flex-col items-start rounded-md px-2 py-1.5 text-left font-display transition-colors hover:bg-bg-hover"
     >
       <span className="flex items-center gap-2 text-sm text-fg-base">
         {item.name}
-        <span className="rounded bg-surface-2 px-1 text-2xs text-fg-subtle">{item.scope}</span>
+        <span className="rounded bg-surface-2 px-1 text-2xs text-fg-muted">{item.scope}</span>
       </span>
       {item.description && (
         <span className="line-clamp-2 text-xs text-fg-muted">{item.description}</span>

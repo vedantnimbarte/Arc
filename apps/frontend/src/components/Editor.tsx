@@ -18,7 +18,7 @@ import {
   Eye,
   Columns2,
 } from 'lucide-react';
-import { fileIcon, MOCHA } from '../lib/fileIcons';
+import { fileIcon } from '../lib/fileIcons';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import {
   fsAllowAssetDir,
@@ -44,9 +44,10 @@ import { useFiles } from '../state/files';
 import { useSettings } from '../state/settings';
 import { useWorkspace } from '../state/workspace';
 import { useReveal } from '../state/reveal';
-import { getFont } from '../themes';
+import { CODE_FONT_STACK } from '../themes';
 import { cn } from '../lib/cn';
-import { catppuccinHighlight, loadLanguage } from '../lib/codeLanguages';
+import { tablistKeyDown } from '../lib/focus';
+import { arcHighlight, editorChromeTheme, loadLanguage, SYNTAX } from '../lib/codeLanguages';
 
 interface Props {
   filePath: string;
@@ -78,7 +79,6 @@ export function Editor({ filePath, tabId }: Props) {
   /** Holds the user-chosen font family + size. Reconfigured live from
    *  Settings so changing the font reflows the editor without a remount. */
   const fontCompartment = useRef(new Compartment());
-  const fontId = useSettings((s) => s.fontId);
   const fontSize = useSettings((s) => s.fontSize);
   /** Holds the LSP feature layer (diagnostics/hover/completion), reconfigured
    *  once a language server attaches. */
@@ -309,8 +309,8 @@ export function Editor({ filePath, tabId }: Props) {
               // higher-precedence default (light-theme #708/#a11 colors) would
               // win, rendering dim, unreadable text on our dark background.
               // A non-fallback highlighter makes CodeMirror ignore every
-              // fallback, so the Mocha palette below is what actually paints.
-              syntaxHighlighting(catppuccinHighlight),
+              // fallback, so the Arc palette below is what actually paints.
+              syntaxHighlighting(arcHighlight),
               macTheme,
               // In CodeMirror the EARLIER extension wins, so this cannot sit
               // after `macTheme` and still override it — that is why the
@@ -320,7 +320,7 @@ export function Editor({ filePath, tabId }: Props) {
               // it live.
               fontCompartment.current.of(
                 fontTheme(
-                  getFont(useSettings.getState().fontId).stack,
+                  CODE_FONT_STACK,
                   useSettings.getState().fontSize,
                 ),
               ),
@@ -476,10 +476,10 @@ export function Editor({ filePath, tabId }: Props) {
     if (!view) return;
     view.dispatch({
       effects: fontCompartment.current.reconfigure(
-        fontTheme(getFont(fontId).stack, fontSize),
+        fontTheme(CODE_FONT_STACK, fontSize),
       ),
     });
-  }, [fontId, fontSize]);
+  }, [fontSize]);
 
   // Apply a pending "jump to line" once the view is ready. Runs both on a
   // fresh mount (status flips to `ready` with a line already queued) and when
@@ -556,12 +556,12 @@ export function Editor({ filePath, tabId }: Props) {
             title="Unsaved changes"
           />
         )}
-        <span className="hidden truncate font-mono text-2xs text-fg-subtle md:inline" title={filePath}>
+        <span className="hidden truncate font-mono text-2xs text-fg-muted md:inline" title={filePath}>
           · {filePath}
         </span>
         {lineBlame && (
           <span
-            className="hidden min-w-0 shrink truncate font-mono text-2xs text-fg-subtle lg:inline"
+            className="hidden min-w-0 shrink truncate font-mono text-2xs text-fg-muted lg:inline"
             title={lineBlame.content ? `${lineBlame.short} · ${lineBlame.content}` : lineBlame.short}
           >
             · {lineBlame.author}, {relTimeFromUnix(lineBlame.time)}
@@ -573,6 +573,7 @@ export function Editor({ filePath, tabId }: Props) {
             <div
               role="tablist"
               aria-label="Markdown view"
+              onKeyDown={(e) => tablistKeyDown(e)}
               className="mr-1 flex items-center gap-0.5 rounded-md bg-surface-1 p-0.5"
             >
               {(
@@ -586,6 +587,7 @@ export function Editor({ filePath, tabId }: Props) {
                   key={id}
                   role="tab"
                   aria-selected={mode === id}
+                  tabIndex={mode === id ? 0 : -1}
                   onClick={() => mode !== id && setMode(id)}
                   className={cn(
                     'flex h-5 items-center gap-1 rounded px-1.5 font-display text-2xs font-medium tracking-tight transition-colors duration-150',
@@ -731,7 +733,7 @@ function StatusLabel({ status, dirty }: { status: Status; dirty: boolean }) {
   switch (status.kind) {
     case 'loading':
       label = 'loading…';
-      color = 'text-fg-subtle';
+      color = 'text-fg-muted';
       break;
     case 'saving':
       label = 'saving…';
@@ -750,11 +752,12 @@ function StatusLabel({ status, dirty }: { status: Status; dirty: boolean }) {
     case 'ready':
     default:
       label = dirty ? 'modified' : 'up to date';
-      color = dirty ? 'text-fg-base/80' : 'text-fg-subtle';
+      color = dirty ? 'text-fg-base/80' : 'text-fg-muted';
       break;
   }
   return (
     <span
+      role="status"
       className={cn('flex items-center gap-1 px-1.5 font-mono text-2xs', color)}
       title={status.kind === 'error' ? status.message : undefined}
     >
@@ -768,15 +771,15 @@ function ErrorBlock({ filePath, message }: { filePath: string; message: string }
   const isBinary = /binary/i.test(message);
   const Icon = isBinary ? FileWarning : AlertCircle;
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-      <Icon size={28} strokeWidth={1.6} className="text-fg-subtle" />
+    <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+      <Icon size={28} strokeWidth={1.6} className="text-fg-subtle" aria-hidden />
       <span className="font-display text-base font-medium tracking-tight text-fg-base">
         {isBinary ? "Can't preview this file" : 'Failed to open'}
       </span>
       <span className="max-w-md font-mono text-xs leading-relaxed text-fg-muted">
         {message}
       </span>
-      <span className="mt-1 max-w-md truncate font-mono text-2xs text-fg-subtle" title={filePath}>
+      <span className="mt-1 max-w-md truncate font-mono text-2xs text-fg-muted" title={filePath}>
         {filePath}
       </span>
     </div>
@@ -832,49 +835,22 @@ function fontTheme(stack: string, size: number): Extension {
 
 const macTheme: Extension = EditorView.theme(
   {
+    ...editorChromeTheme,
     '&': {
       backgroundColor: 'transparent',
       height: '100%',
-      color: MOCHA.text,
+      color: SYNTAX.text,
       // No fontFamily / fontSize here: `macTheme` outranks the font
       // compartment (earlier = higher precedence), so anything it declared
       // would pin the editor to it and mute the Settings picker.
     },
     '.cm-scroller': { fontFamily: 'inherit', overflow: 'auto' },
-    '.cm-content': { caretColor: '#d4d6dc', padding: '14px 0' },
+    '.cm-content': { caretColor: 'rgb(var(--accent))', padding: '14px 0' },
     '.cm-line': { padding: '0 14px' },
-    '.cm-gutters': {
-      backgroundColor: 'transparent',
-      color: MOCHA.overlay0,
-      border: 'none',
-      paddingRight: '4px',
-    },
+    '.cm-gutters': { ...editorChromeTheme['.cm-gutters'], paddingRight: '4px' },
     '.cm-lineNumbers .cm-gutterElement': {
       padding: '0 8px 0 10px',
       minWidth: '28px',
-    },
-    '.cm-activeLine': { backgroundColor: 'rgba(255,255,255,0.025)' },
-    '.cm-activeLineGutter': {
-      backgroundColor: 'rgba(255,255,255,0.025)',
-      color: MOCHA.subtext1,
-    },
-    '.cm-cursor, .cm-dropCursor': {
-      borderLeftColor: '#d4d6dc',
-      borderLeftWidth: '2px',
-    },
-    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
-      { backgroundColor: 'rgba(200, 210, 225, 0.30)' },
-    '.cm-focused': { outline: 'none' },
-    '.cm-matchingBracket': {
-      backgroundColor: 'rgba(200, 210, 225, 0.18)',
-      outline: '1px solid rgba(200, 210, 225, 0.42)',
-    },
-    '.cm-tooltip': {
-      backgroundColor: 'rgba(38,38,40,0.92)',
-      border: '1px solid rgba(255,255,255,0.08)',
-      borderRadius: '8px',
-      backdropFilter: 'blur(20px)',
-      color: MOCHA.text,
     },
   },
   { dark: true },

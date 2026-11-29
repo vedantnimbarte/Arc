@@ -6,6 +6,7 @@ import { groupColorDef, rgba } from '../lib/tabGroups';
 import { initials } from './WorkspaceSwitcher';
 import { DEFAULT_WORKSPACE_COLOR } from './WorkspaceEditPanel';
 import { cn } from '../lib/cn';
+import { menuKeyDown } from '../lib/focus';
 
 /** Parent menus skip their outside-click dismiss for targets inside this, so
  *  picking a workspace in the portaled flyout doesn't close the menu first. */
@@ -168,12 +169,7 @@ export function WorkspaceFlyout({
       onDismiss(true);
       return;
     }
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const items = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    items[(i + step + items.length) % items.length]?.focus();
+    menuKeyDown(e as React.KeyboardEvent<HTMLElement>);
   };
 
   const row =
@@ -221,7 +217,7 @@ export function WorkspaceFlyout({
             </span>
             <span className="flex-1 truncate">{w.name}</span>
             <span
-              className="shrink-0 font-display text-2xs tabular-nums text-fg-subtle"
+              className="shrink-0 font-display text-2xs tabular-nums text-fg-muted"
               aria-label={`${count} ${count === 1 ? 'tab' : 'tabs'}`}
             >
               {count}

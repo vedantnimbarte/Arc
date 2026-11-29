@@ -5,6 +5,7 @@ import { claudeSessionDelete, type ClaudeSessionMeta } from '../../lib/tauri';
 import { sessionBusyElsewhere } from '../../state/claudeCode';
 import { askConfirm } from '../../state/confirm';
 import { toastError } from '../../state/toast';
+import { friendlyError } from '../../lib/friendlyError';
 
 export interface SessionGroup {
   label: string;
@@ -75,7 +76,7 @@ export function ClaudeHistoryRail({
     if (sessionBusyElsewhere(s.id) || (busy && s.id === activeId)) return;
     const ok = await askConfirm({
       title: 'Delete conversation?',
-      body: `“${sessionLabel(s)}” is removed from ~/.claude. \`claude --resume\` won't find it either.`,
+      body: `“${sessionLabel(s)}” is deleted for good, including from Claude Code in the terminal. This can't be undone.`,
       confirmLabel: 'Delete',
       destructive: true,
     });
@@ -84,18 +85,18 @@ export function ClaudeHistoryRail({
       await claudeSessionDelete(cwd, s.id);
       onDeleted?.(s.id);
     } catch (e) {
-      toastError(`Couldn't delete the conversation: ${e instanceof Error ? e.message : String(e)}`);
+      toastError(`Couldn't delete the conversation. ${friendlyError(e).message}`);
     }
   };
 
   return (
     <aside
       aria-label="Conversations"
-      className="flex w-64 shrink-0 flex-col border-r border-border-hairline material-sidebar"
+      className="flex w-64 shrink-0 flex-col bg-bg-chrome"
     >
       <div className="flex shrink-0 items-center gap-1 px-2 pt-2">
-        <label className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-surface-1 px-2 ring-1 ring-edge-1 focus-within:ring-accent/40">
-          <Search size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" />
+        <label className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-surface-1 px-2 ring-accent/40 focus-within:ring-1">
+          <Search size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" aria-hidden />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -112,7 +113,7 @@ export function ClaudeHistoryRail({
           title="Hide conversations"
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
         >
-          <PanelLeftClose size={14} strokeWidth={1.9} />
+          <PanelLeftClose size={14} strokeWidth={1.9} aria-hidden />
         </button>
       </div>
 
@@ -122,19 +123,19 @@ export function ClaudeHistoryRail({
         disabled={busy}
         className="mx-2 mt-2 flex h-8 shrink-0 items-center gap-2 rounded-md px-2 font-display text-sm text-fg-base transition-colors hover:bg-surface-2 disabled:opacity-40"
       >
-        <Plus size={14} strokeWidth={2} className="text-fg-muted" />
+        <Plus size={14} strokeWidth={2} className="text-fg-muted" aria-hidden />
         New chat
       </button>
 
       <nav className="mt-1 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {groups.length === 0 && (
-          <p className="px-2 py-4 font-display text-xs leading-relaxed text-fg-subtle">
+          <p role="status" className="px-2 py-4 font-display text-xs leading-relaxed text-fg-muted">
             {query ? 'No conversation matches.' : 'No conversations in this folder yet.'}
           </p>
         )}
         {groups.map((g) => (
           <section key={g.label} className="mt-3 first:mt-2">
-            <h3 className="px-2 pb-1 font-display text-2xs text-fg-subtle">{g.label}</h3>
+            <h3 className="px-2 pb-1 font-display text-2xs text-fg-muted">{g.label}</h3>
             <ul>
               {g.items.map((s) => {
                 const active = s.id === activeId;
@@ -150,7 +151,7 @@ export function ClaudeHistoryRail({
                         'flex h-8 w-full items-center rounded-md pl-2 text-left font-display text-sm transition-colors disabled:opacity-50',
                         onDeleted ? 'pr-8' : 'pr-2',
                         active
-                          ? 'bg-surface-3 text-fg-base shadow-[inset_2px_0_0_rgb(var(--accent,200_202_208))]'
+                          ? 'bg-surface-3 text-fg-base'
                           : 'text-fg-muted hover:bg-surface-2 hover:text-fg-base',
                       )}
                     >
@@ -162,9 +163,9 @@ export function ClaudeHistoryRail({
                         onClick={() => void remove(s)}
                         aria-label={`Delete ${sessionLabel(s)}`}
                         title="Delete conversation"
-                        className="absolute right-1 top-1 hidden h-6 w-6 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-status-err/15 hover:text-status-err focus-visible:flex group-hover/row:flex"
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded text-fg-subtle opacity-0 transition-colors hover:bg-surface-3 hover:text-status-err focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
                       >
-                        <Trash2 size={12} strokeWidth={1.9} />
+                        <Trash2 size={12} strokeWidth={1.9} aria-hidden />
                       </button>
                     )}
                   </li>

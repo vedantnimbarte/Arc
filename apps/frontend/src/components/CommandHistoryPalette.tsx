@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, History, Search } from 'lucide-react';
 import {
   isTauri,
@@ -8,6 +8,7 @@ import {
 } from '../lib/tauri';
 import { useWorkspace } from '../state/workspace';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 
 interface Props {
   open: boolean;
@@ -25,6 +26,9 @@ export function CommandHistoryPalette({ open, onClose }: Props) {
   const [rows, setRows] = useState<CommandRecord[]>([]);
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  useFocusTrap(dialogRef, open);
 
   // Refetch on open + on every keystroke. The query is debounced lightly
   // so a fast typer doesn't slam SQLite.
@@ -106,6 +110,10 @@ export function CommandHistoryPalette({ open, onClose }: Props) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command history"
         onClick={(e) => e.stopPropagation()}
         className="material-sheet mt-[14vh] flex w-[640px] max-w-[92vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
@@ -116,30 +124,40 @@ export function CommandHistoryPalette({ open, onClose }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="search command history…"
-            className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={visible.length ? `${listId}-${selected}` : undefined}
+            aria-label="Search command history"
+            placeholder="Search command history…"
+            className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-muted focus:outline-none"
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="font-mono text-2xs text-fg-subtle">esc</kbd>
+          <kbd className="font-mono text-2xs text-fg-muted">esc</kbd>
         </div>
 
-        <div className="max-h-[420px] overflow-y-auto py-1">
+        <div id={listId} role="listbox" aria-label="Command history" className="max-h-[420px] overflow-y-auto py-1">
           {visible.length === 0 && (
-            <div className="flex items-center justify-center gap-1.5 px-4 py-6 font-display text-xs italic text-fg-subtle">
+            <div className="flex items-center justify-center gap-1.5 px-4 py-6 font-display text-xs text-fg-muted">
               {isTauri ? (
                 <>
                   <Search size={11} strokeWidth={2} />
-                  no commands {query ? `match “${query}”` : 'yet'}
+                  {query ? `No commands match “${query}”` : 'No commands run yet'}
                 </>
               ) : (
-                'history is empty in web preview'
+                'Command history is only available in the desktop app'
               )}
             </div>
           )}
           {visible.map((row, idx) => (
             <button
               key={row.id}
+              id={`${listId}-${idx}`}
+              role="option"
+              aria-selected={idx === selected}
+              tabIndex={-1}
               onMouseEnter={() => setSelected(idx)}
               onClick={() => void pickInto(row.command)}
               className={cn(
@@ -149,7 +167,7 @@ export function CommandHistoryPalette({ open, onClose }: Props) {
                   : 'hover:bg-surface-1',
               )}
             >
-              <span className="mt-0.5 w-[42px] shrink-0 truncate font-mono text-2xs text-fg-subtle">
+              <span className="mt-0.5 w-[42px] shrink-0 truncate font-mono text-2xs text-fg-muted">
                 {formatAge(row.started_at)}
               </span>
               <span className="min-w-0 flex-1 truncate font-mono text-sm text-fg-base/90">
@@ -162,7 +180,7 @@ export function CommandHistoryPalette({ open, onClose }: Props) {
           ))}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-subtle">
+        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-muted">
           <span>
             <kbd className="font-mono">↑↓</kbd> select · <kbd className="font-mono">return</kbd> paste · <kbd className="font-mono">esc</kbd> close
           </span>

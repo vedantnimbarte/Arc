@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { HANDSHAKE_STEPS, useSsh } from '../../state/ssh';
+import { HANDSHAKE_STEPS, useSsh, type HandshakeStep } from '../../state/ssh';
 import { cn } from '../../lib/cn';
+import { Button } from '../ui';
 
 interface SshConnectingOverlayProps {
-  sessionId: string;
+  /** Null while the handshake is still running inside `connect`. */
+  sessionId: string | null;
   hostName: string;
   hostLine: string;
   onCancel: () => void;
 }
+
+const STEP_LABEL: Record<HandshakeStep, string> = {
+  resolve: 'Finding the server',
+  tcp: 'Opening a connection',
+  kex: "Checking the server's identity",
+  auth: 'Signing in',
+  channel: 'Starting the shell',
+  ready: 'Ready',
+};
 
 /** Connecting overlay shown over the xterm canvas before the channel goes
  *  `ready`. Renders a 6-dot progress that fills as each handshake step
@@ -23,7 +34,7 @@ export function SshConnectingOverlay({
   hostLine,
   onCancel,
 }: SshConnectingOverlayProps) {
-  const session = useSsh((s) => s.sessions[sessionId]);
+  const session = useSsh((s) => (sessionId ? s.sessions[sessionId] : undefined));
   const lastLine = session?.log[session.log.length - 1];
 
   // Pulse the active dot — visual cue that something is moving even when
@@ -35,74 +46,46 @@ export function SshConnectingOverlay({
   }, []);
 
   const progress = session?.progress ?? 0;
-  const stepLabel = HANDSHAKE_STEPS[Math.min(progress, HANDSHAKE_STEPS.length - 1)];
+  const step = HANDSHAKE_STEPS[Math.min(progress, HANDSHAKE_STEPS.length - 1)]!;
 
   return (
-    <div
-      className={cn(
-        'absolute inset-0 z-10 flex flex-col items-center justify-center gap-6',
-        'bg-bg-base/95 backdrop-blur-sm animate-fade-in',
-      )}
-    >
-      {/* Progress dots row */}
-      <div className="flex flex-col items-center gap-3">
-        <div className="font-mono text-2xs uppercase tracking-widest2 text-fg-subtle">
-          {progressTitle(progress)}
-        </div>
-        <div className="flex items-center gap-2.5">
-          {HANDSHAKE_STEPS.map((step, i) => {
-            const filled = i < progress;
-            const active = i === progress;
-            return (
-              <span
-                key={step}
-                className={cn(
-                  'inline-block h-2 w-2 rounded-full transition-colors duration-300',
-                  filled
-                    ? 'bg-accent'
-                    : active
-                      ? pulse % 2 === 0
-                        ? 'bg-accent/70'
-                        : 'bg-accent/30'
-                      : 'border border-border-strong bg-transparent',
-                )}
-                title={step}
-                aria-label={step}
-              />
-            );
-          })}
-        </div>
-        <div className="font-mono text-2xs uppercase tracking-widest2 text-fg-muted">
-          {stepLabel}
-        </div>
-      </div>
-
-      {/* Identity card */}
+    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 bg-bg-base animate-fade-in motion-reduce:animate-none">
       <div className="flex flex-col items-center gap-1">
-        <div className="font-display text-lg text-fg-base">{hostName}</div>
+        <div className="font-display text-lg text-fg-base">Connecting to {hostName}</div>
         <div className="font-mono text-xs text-fg-muted">{hostLine}</div>
       </div>
 
-      {/* Last log line */}
-      <div className="h-4 font-mono text-2xs text-fg-subtle">
-        {lastLine ? `${lastLine.level}  ${lastLine.msg}` : 'opening…'}
+      <div className="flex flex-col items-center gap-3">
+        <div className="flex items-center gap-2.5" aria-hidden>
+          {HANDSHAKE_STEPS.map((s, i) => (
+            <span
+              key={s}
+              title={STEP_LABEL[s]}
+              className={cn(
+                // Reduced motion: the active dot holds steady instead of blinking.
+                'inline-block h-2 w-2 rounded-full transition-opacity duration-300 motion-reduce:transition-none',
+                i === progress && 'motion-reduce:!opacity-70',
+                i < progress
+                  ? 'bg-accent'
+                  : i === progress
+                    ? cn('bg-accent', pulse % 2 === 0 ? 'opacity-70' : 'opacity-30')
+                    : 'bg-surface-3',
+              )}
+            />
+          ))}
+        </div>
+        <div role="status" className="font-display text-sm text-fg-muted">
+          {STEP_LABEL[step]}…
+        </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onCancel}
-        className="flex items-center gap-1.5 rounded-squircle border border-border-subtle px-3 py-1 font-display text-xs text-fg-muted transition hover:bg-bg-hover hover:text-fg-base"
-      >
-        <X className="h-3.5 w-3.5" />
+      <div className="h-4 max-w-[80%] truncate font-mono text-2xs text-fg-subtle">
+        {lastLine?.msg ?? ''}
+      </div>
+
+      <Button icon={X} onClick={onCancel}>
         Cancel
-      </button>
+      </Button>
     </div>
   );
-}
-
-function progressTitle(p: number): string {
-  if (p <= 1) return 'opening';
-  if (p <= 3) return 'handshaking';
-  if (p <= 5) return 'authorising';
-  return 'ready';
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, ListOrdered, Pause, Play, SendHorizontal, X } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
 import { useAgentQueue } from '../state/agentQueue';
 import type { Tab } from '../state/workspace';
 
@@ -46,13 +47,13 @@ export function AgentQueueButton({
           (e.currentTarget as HTMLElement).click();
         }}
         className={cn(
-          'flex h-[18px] shrink-0 items-center justify-center gap-0.5 rounded-full px-1 transition-colors hover:bg-white/15 hover:text-fg-base',
+          'flex h-[18px] shrink-0 items-center justify-center gap-0.5 rounded-full px-1 transition-colors hover:bg-bg-hover hover:text-fg-base',
           count > 0 ? (paused ? 'text-status-warn' : 'text-accent-bright') : 'text-fg-subtle',
           className,
         )}
       >
-        <ListOrdered size={size} strokeWidth={2.2} />
-        {count > 0 && <span className="font-mono text-2xs tabular-nums">{count}</span>}
+        <ListOrdered size={size} strokeWidth={2.2} aria-hidden />
+        {count > 0 && <span className="font-display text-2xs tabular-nums">{count}</span>}
       </span>
       {anchor && <QueuePopover tab={tab} anchor={anchor} onClose={() => setAnchor(null)} />}
     </>
@@ -66,10 +67,11 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
   const { add, remove, move, setPaused, sendNext } = useAgentQueue.getState();
   const [draft, setDraft] = useState('');
   const ref = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Lands on the prompt field, keeps Tab inside, and hands focus back to the
+  // queue button on close.
+  useFocusTrap(ref);
 
   useEffect(() => {
-    inputRef.current?.focus();
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
@@ -92,6 +94,7 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
     <div
       ref={ref}
       role="dialog"
+      tabIndex={-1}
       aria-label={`Prompt queue for ${tab.title}`}
       style={{
         position: 'fixed',
@@ -99,20 +102,24 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
         left: Math.max(8, Math.min(anchor.left, window.innerWidth - WIDTH - 8)),
         width: WIDTH,
       }}
-      className="material-sheet z-[60] animate-popover-in overflow-hidden rounded-md shadow-sheet ring-1 ring-edge-2"
+      className="material-sheet z-[60] animate-popover-in overflow-hidden motion-reduce:animate-none rounded-md shadow-sheet ring-1 ring-edge-2"
       // React bubbles portal events through the component tree, which here
       // runs through the tab pill's own click and mousedown handlers.
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       // Keys typed here belong to the popover, not the terminal behind it.
-      onKeyDown={(e) => e.stopPropagation()}
+      // Stopping them also keeps Escape from the window listener, so close here.
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') onClose();
+      }}
     >
-      <div className="flex items-center gap-1 border-b border-border-hairline px-2.5 py-1.5">
+      <div className="flex items-center gap-1 px-2.5 pt-2">
         <span className="min-w-0 flex-1 truncate font-display text-xs font-medium tracking-tight text-fg-base">
           Queue for {tab.title}
         </span>
         <PopButton
-          label={paused ? 'Resume — send when the agent next waits' : 'Pause'}
+          label={paused ? 'Resume: send when the agent next waits' : 'Pause'}
           onClick={() => setPaused(tab.id, !paused)}
           className={paused ? 'text-status-warn' : undefined}
         >
@@ -123,21 +130,24 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
         </PopButton>
       </div>
 
-      <p className="px-2.5 pt-1.5 font-display text-2xs leading-relaxed text-fg-subtle">
+      <p className="px-2.5 pt-1.5 font-display text-2xs leading-relaxed text-fg-muted">
         {paused
           ? 'Paused. Nothing is sent until you resume.'
           : 'Each time the agent stops and waits, the next prompt is sent. Typing into the agent pauses the queue.'}
       </p>
 
+      <span role="status" className="sr-only">
+        {items.length === 0 ? 'Queue empty' : `${items.length} prompt${items.length === 1 ? '' : 's'} queued`}
+      </span>
       {items.length > 0 && (
         <ol className="max-h-56 overflow-y-auto py-1">
           {items.map((item, i) => (
             <li key={item.id} className="group/q flex items-start gap-1.5 px-2.5 py-1">
-              <span className="w-3 shrink-0 pt-px font-mono text-2xs tabular-nums text-fg-subtle">{i + 1}</span>
-              <span className="line-clamp-3 min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-2xs text-fg-base/90">
+              <span className="w-3 shrink-0 pt-px font-display text-2xs tabular-nums text-fg-muted">{i + 1}</span>
+              <span className="line-clamp-3 min-w-0 flex-1 whitespace-pre-wrap break-words font-display text-xs text-fg-base">
                 {item.text}
               </span>
-              <span className="flex shrink-0 items-center opacity-50 group-hover/q:opacity-100">
+              <span className="flex shrink-0 items-center opacity-50 focus-within:opacity-100 group-hover/q:opacity-100">
                 <PopButton label="Move up" disabled={i === 0} onClick={() => move(tab.id, item.id, -1)}>
                   <ArrowUp size={11} strokeWidth={2} />
                 </PopButton>
@@ -155,7 +165,6 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
 
       <div className="p-2.5 pt-1.5">
         <textarea
-          ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -165,12 +174,12 @@ function QueuePopover({ tab, anchor, onClose }: { tab: Tab; anchor: DOMRect; onC
             }
           }}
           rows={2}
-          placeholder="Follow-up prompt — Enter to queue, Shift+Enter for a new line"
+          placeholder="Next prompt. Enter to add, Shift+Enter for a new line"
           aria-label="Prompt to queue"
           className={cn(
-            'w-full resize-none rounded-md border border-border-hairline bg-bg-base/50 px-2 py-1.5',
-            'font-mono text-xs text-fg-base placeholder:text-fg-subtle/60',
-            'focus:border-accent/45 focus:outline-none focus:shadow-focus',
+            'w-full resize-none rounded-md bg-bg-base px-2 py-1.5',
+            'font-display text-xs text-fg-base placeholder:text-fg-subtle',
+            'focus:outline-none focus:ring-1 focus:ring-accent/50',
           )}
         />
       </div>
@@ -200,7 +209,7 @@ function PopButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'flex h-5 w-5 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:pointer-events-none disabled:opacity-30',
+        'flex h-5 w-5 items-center justify-center rounded text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base disabled:pointer-events-none disabled:opacity-30',
         className,
       )}
     >

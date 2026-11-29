@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowUpCircle, Loader2, X } from 'lucide-react';
 import { useSettings } from '../state/settings';
 import { checkForUpdate, installUpdate, type UpdateInfo } from '../lib/updater';
+import { Button, ErrorNote } from './ui';
 
 // Wait for the app to finish booting before hitting the network — a terminal
 // should be usable instantly, and nobody is waiting on an update check.
@@ -24,7 +25,7 @@ export function UpdateToast() {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     // Hydration flips `autoUpdateCheck` to its stored value — checking before
@@ -54,7 +55,7 @@ export function UpdateToast() {
       await installUpdate(setProgress);
     } catch (err) {
       setProgress(null);
-      setError(err instanceof Error ? err.message : String(err));
+      setError(err);
     }
   };
 
@@ -64,37 +65,50 @@ export function UpdateToast() {
       : update.notes;
 
   return (
-    <div className="material-sheet fixed bottom-4 right-4 z-[55] w-[340px] max-w-[92vw] animate-sheet-in overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2">
-      <div className="flex items-center justify-between border-b border-border-hairline px-3.5 py-2">
-        <div className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-fg-base">
-          <ArrowUpCircle size={12} strokeWidth={2.1} className="text-accent" />
-          ARC {update.version} is available
+    <div
+      role="status"
+      className="fixed bottom-4 right-4 z-[55] w-[340px] max-w-[92vw] animate-sheet-in overflow-hidden rounded-window bg-bg-panel shadow-sheet"
+    >
+      <div className="flex items-start gap-2.5 px-4 pb-2 pt-3.5">
+        <ArrowUpCircle size={16} strokeWidth={2} className="mt-px shrink-0 text-accent" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-sm font-semibold text-fg-base">
+            A new version of Arc is ready
+          </div>
+          <p className="mt-1 font-display text-xs leading-relaxed text-fg-muted">
+            Version {update.version} is available (you have {update.currentVersion}). Arc
+            restarts to finish updating, so save anything you&apos;re working on first.
+          </p>
+          {notes && (
+            <p className="mt-2 font-display text-xs leading-relaxed text-fg-muted">{notes}</p>
+          )}
         </div>
         {!installing && (
           <button
+            type="button"
             onClick={() => setDismissed(true)}
+            aria-label="Dismiss"
             title="Dismiss"
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            className="-mr-1 -mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
           >
-            <X size={11} strokeWidth={2.2} />
+            <X size={12} strokeWidth={2.2} />
           </button>
         )}
       </div>
 
-      <div className="px-3.5 py-2.5">
-        <p className="font-display text-xs leading-relaxed text-fg-muted">
-          You&apos;re on {update.currentVersion}.
-          {notes ? ` ${notes}` : ' ARC will restart to finish installing.'}
-        </p>
-        {error && (
-          <p className="mt-2 font-display text-2xs leading-relaxed text-red-400">
-            Update failed: {error}
-          </p>
-        )}
-      </div>
+      {error !== null && (
+        <ErrorNote error={error} message="The update didn't install. Try again in a moment." className="mx-4 mb-2" />
+      )}
 
       {installing && (
-        <div className="mx-3.5 mb-2.5 h-1 overflow-hidden rounded-full bg-surface-2">
+        <div
+          role="progressbar"
+          aria-label="Downloading update"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress ?? 0}
+          className="mx-4 mb-2 h-1 overflow-hidden rounded-full bg-surface-3"
+        >
           <div
             className="h-full bg-accent transition-[width] duration-200"
             style={{ width: `${progress}%` }}
@@ -102,23 +116,16 @@ export function UpdateToast() {
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2 border-t border-border-hairline bg-bg-base/30 px-3.5 py-2">
+      <div className="flex items-center justify-end gap-2 px-4 pb-3.5 pt-1">
         {!installing && (
-          <button
-            onClick={() => setDismissed(true)}
-            className="rounded px-2.5 py-1 font-display text-xs text-fg-muted hover:bg-surface-1 hover:text-fg-base"
-          >
-            later
-          </button>
+          <Button variant="ghost" size="sm" onClick={() => setDismissed(true)}>
+            Later
+          </Button>
         )}
-        <button
-          onClick={() => void onInstall()}
-          disabled={installing}
-          className="flex items-center gap-1.5 rounded bg-accent/15 px-3 py-1 font-display text-xs font-medium text-accent ring-1 ring-accent/40 transition-colors hover:bg-accent/25 disabled:opacity-70"
-        >
-          {installing && <Loader2 size={10} strokeWidth={2.2} className="animate-spin" />}
-          {installing ? `installing… ${progress}%` : 'install & restart'}
-        </button>
+        <Button variant="primary" size="sm" onClick={() => void onInstall()} disabled={installing}>
+          {installing && <Loader2 size={12} strokeWidth={2.2} className="animate-spin" />}
+          {installing ? `Updating… ${progress}%` : error !== null ? 'Try again' : 'Restart to update'}
+        </Button>
       </div>
     </div>
   );

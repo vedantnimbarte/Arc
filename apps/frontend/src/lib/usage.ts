@@ -225,3 +225,11 @@ export function formatReset(resetsAt: number, now = Date.now()): string {
   const d = new Date(resetsAt);
   return `Resets ${d.toLocaleDateString(undefined, { weekday: 'short' })} ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
 }
+
+/** 950 → "950", 1234 → "1.2k", 2_500_000 → "2.5M". Shared with UsagePopover. */
+export function formatTokens(tokens: number): string {
+  const compact = (n: number, unit: string) => `${Number(n.toFixed(1))}${unit}`;
+  if (tokens < 1_000) return String(Math.round(tokens));
+  if (tokens < 999_950) return compact(tokens / 1_000, 'k');
+  return compact(tokens / 1_000_000, 'M');
+}

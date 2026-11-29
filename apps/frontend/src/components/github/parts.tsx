@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { ExternalLink, GitBranch, RefreshCw, type LucideIcon } from 'lucide-react';
 import { shellOpenExternal, type GitHostComment } from '../../lib/tauri';
 import { cn } from '../../lib/cn';
-import { laneColor, relative } from './format';
+import { ErrorNote } from '../ui';
+import { laneColor, rateLimitMessage, relative } from './format';
 import type { Glyph } from './stateGlyph';
 
 /**
@@ -22,13 +23,12 @@ export function SplitPane({
   detail: ReactNode;
 }) {
   return (
-    <div className="flex h-full min-w-0 flex-col">
+    // Panes are told apart by a 2px gutter in the chrome tone, not by lines.
+    <div className="flex h-full min-w-0 flex-col gap-0.5 bg-bg-chrome">
       <Toolbar>{toolbar}</Toolbar>
-      <div className="flex min-h-0 flex-1">
-        <div className="w-[400px] shrink-0 overflow-y-auto border-r border-edge-1 bg-surface-1/40 px-1.5 py-2">
-          {list}
-        </div>
-        <div className="min-w-0 flex-1 overflow-y-auto">{detail}</div>
+      <div className="flex min-h-0 flex-1 gap-0.5">
+        <div className="w-[400px] shrink-0 overflow-y-auto bg-bg-base px-1.5 py-2">{list}</div>
+        <div className="min-w-0 flex-1 overflow-y-auto bg-bg-base">{detail}</div>
       </div>
     </div>
   );
@@ -36,7 +36,7 @@ export function SplitPane({
 
 export function Toolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2 border-b border-edge-1 px-3">{children}</div>
+    <div className="flex h-11 shrink-0 items-center gap-2 bg-bg-base px-3">{children}</div>
   );
 }
 
@@ -62,12 +62,12 @@ export function StateFilter({
             'focus-visible:outline-none focus-visible:shadow-focus',
             value === o.value
               ? 'bg-surface-3 text-fg-base shadow-control'
-              : 'text-fg-subtle hover:text-fg-muted',
+              : 'text-fg-muted hover:text-fg-base',
           )}
         >
           {o.label}
           {o.count != null && (
-            <span className="font-mono tabular-nums text-fg-subtle">{o.count}</span>
+            <span className="tabular-nums text-fg-muted">{o.count}</span>
           )}
         </button>
       ))}
@@ -81,9 +81,9 @@ export function RefreshButton({ loading, onClick }: { loading: boolean; onClick:
       onClick={onClick}
       aria-label="Refresh"
       title="Refresh"
-      className="flex h-7 w-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
+      className="flex h-7 w-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
     >
-      <RefreshCw size={13} strokeWidth={2} className={cn(loading && 'animate-spin')} />
+      <RefreshCw size={13} strokeWidth={2} className={cn(loading && 'animate-spin motion-reduce:animate-none')} />
     </button>
   );
 }
@@ -91,24 +91,23 @@ export function RefreshButton({ loading, onClick }: { loading: boolean; onClick:
 /** How many items the toolbar is showing, in words. */
 export function Count({ n, one, many }: { n: number; one: string; many: string }) {
   return (
-    <span className="font-display text-2xs text-fg-subtle">
-      <span className="font-mono tabular-nums text-fg-muted">{n}</span> {n === 1 ? one : many}
+    <span className="font-display text-2xs text-fg-muted">
+      <span className="tabular-nums text-fg-muted">{n}</span> {n === 1 ? one : many}
     </span>
   );
 }
 
+/** The stored error as one plain sentence, with GitHub's own text behind
+ *  Details. Views keep `setError(String(e))`; the wording happens here. */
 export function ErrorTray({ message }: { message: string }) {
   return (
-    <div className="mb-2 flex items-start gap-2 rounded-lg bg-status-err/[0.08] px-3 py-2 font-display text-xs text-status-err/90 ring-1 ring-inset ring-status-err/20">
-      <span className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-status-err" />
-      <span className="min-w-0 break-words">{message}</span>
-    </div>
+    <ErrorNote error={message} message={rateLimitMessage(message) ?? undefined} className="mb-2" />
   );
 }
 
 export function EmptyNote({ children }: { children: ReactNode }) {
   return (
-    <p className="px-3 py-10 text-center font-display text-xs leading-relaxed text-fg-subtle">
+    <p className="px-3 py-10 text-center font-display text-xs leading-relaxed text-fg-muted">
       {children}
     </p>
   );
@@ -117,7 +116,7 @@ export function EmptyNote({ children }: { children: ReactNode }) {
 export function Loading() {
   return (
     <div className="flex h-full items-center justify-center py-10">
-      <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-accent" />
+      <span className="h-1.5 w-1.5 animate-pulse-soft motion-reduce:animate-none rounded-full bg-accent" />
     </div>
   );
 }
@@ -134,7 +133,7 @@ export function ago(iso: string): string {
  *  and the icon do that job. */
 export function Fact({ icon: Icon, children }: { icon?: LucideIcon; children: ReactNode }) {
   return (
-    <span className="inline-flex min-w-0 shrink-0 items-center gap-1 font-mono text-2xs tabular-nums text-fg-subtle">
+    <span className="inline-flex min-w-0 shrink-0 items-center gap-1 font-display text-2xs tabular-nums text-fg-muted">
       {Icon && <Icon size={10} strokeWidth={2.2} className="shrink-0" />}
       <span className="truncate">{children}</span>
     </span>
@@ -143,7 +142,7 @@ export function Fact({ icon: Icon, children }: { icon?: LucideIcon; children: Re
 
 export function Avatar({ src, login }: { src?: string; login: string }) {
   return (
-    <span className="inline-flex min-w-0 shrink-0 items-center gap-1 font-mono text-2xs text-fg-muted">
+    <span className="inline-flex min-w-0 shrink-0 items-center gap-1 font-display text-2xs text-fg-muted">
       {src ? (
         <img src={src} alt="" className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-edge-2" />
       ) : (
@@ -175,7 +174,7 @@ export function BranchFlow({ head, base }: { head: string; base: string }) {
   return (
     <span className="inline-flex min-w-0 shrink items-center gap-1">
       <BranchChip name={head} />
-      <span className="font-mono text-2xs text-fg-subtle" aria-label="into">
+      <span className="font-mono text-2xs text-fg-muted" aria-label="into">
         →
       </span>
       {/* The base is usually short and the one you check — keep it whole. */}
@@ -223,7 +222,7 @@ export function GitHubLink({ url, label = 'Open on GitHub' }: { url: string; lab
       onClick={() => void shellOpenExternal(url)}
       title={label}
       aria-label={label}
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base focus-visible:outline-none focus-visible:shadow-focus"
     >
       <ExternalLink size={13} strokeWidth={2} />
     </button>
@@ -248,10 +247,10 @@ export function DetailHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="shrink-0 border-b border-edge-1 px-5 pb-3.5 pt-4">
+    <div className="shrink-0 px-5 pb-3.5 pt-4">
       <div className="flex items-center gap-2">
         <StateBadge glyph={glyph} />
-        <span className="font-mono text-xs tabular-nums text-fg-subtle">{number}</span>
+        <span className="font-mono text-xs tabular-nums text-fg-muted">{number}</span>
         <div className="flex-1" />
         {actions}
         <GitHubLink url={htmlUrl} />
@@ -324,7 +323,7 @@ export function CommentThread({
         </ol>
       </div>
 
-      <div className="shrink-0 border-t border-edge-1 p-3">
+      <div className="shrink-0 bg-bg-chrome p-3">
         {error && <ErrorTray message={error} />}
         <textarea
           value={draft}
@@ -333,14 +332,15 @@ export function CommentThread({
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void post();
           }}
           placeholder="Leave a comment"
+          aria-label="Comment"
           rows={3}
-          className="w-full resize-y rounded-lg bg-surface-1 p-2.5 font-display text-xs leading-relaxed text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-subtle/70 focus:outline-none focus:shadow-focus"
+          className="w-full resize-y rounded-lg bg-surface-1 p-2.5 font-display text-xs leading-relaxed text-fg-base ring-1 ring-inset ring-edge-2 placeholder:text-fg-muted focus:outline-none focus:shadow-focus"
         />
         <div className="mt-2 flex items-center gap-2">
           <button onClick={() => void post()} disabled={busy || !draft.trim()} className={buttonQuiet}>
             {busy ? 'Posting…' : 'Comment'}
           </button>
-          <span className="font-display text-2xs text-fg-subtle">Ctrl+Enter to post</span>
+          <span className="font-display text-2xs text-fg-muted">Ctrl+Enter to post</span>
         </div>
       </div>
     </div>
@@ -375,12 +375,12 @@ function Entry({
         )}
       </span>
       <div className="min-w-0 flex-1 rounded-lg bg-surface-1 ring-1 ring-inset ring-edge-1">
-        <p className="flex items-center gap-2 border-b border-edge-1 px-3 py-1.5 font-mono text-2xs text-fg-muted">
+        <p className="flex items-center gap-2 border-b border-edge-1 px-3 py-1.5 font-display text-2xs text-fg-muted">
           <span className="font-medium text-fg-base/85">{author}</span>
           {opening ? (
-            <span className="text-fg-subtle">opened this</span>
+            <span className="text-fg-muted">opened this</span>
           ) : (
-            when && <span className="text-fg-subtle">{ago(when)}</span>
+            when && <span className="text-fg-muted">{ago(when)}</span>
           )}
         </p>
         {body.trim() ? (
@@ -388,7 +388,7 @@ function Entry({
             {body}
           </p>
         ) : (
-          <p className="px-3 py-2.5 font-display text-xs italic text-fg-subtle">No description.</p>
+          <p className="px-3 py-2.5 font-display text-xs italic text-fg-muted">No description.</p>
         )}
       </div>
     </li>

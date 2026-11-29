@@ -36,10 +36,10 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
 
   return (
     <aside className="material-sidebar flex h-full w-[252px] shrink-0 flex-col border-r border-border-subtle">
-      <div className="flex items-center gap-1.5 px-4 pb-2 pt-3 font-display text-2xs uppercase tracking-widest2 text-fg-subtle">
+      <div className="flex items-center gap-1.5 px-4 pb-2 pt-3 font-display text-2xs text-fg-muted">
         <Users size={11} strokeWidth={2.1} />
         <span>Authors</span>
-        <span className="ml-auto rounded-full bg-surface-1 px-1.5 py-[1px] font-mono text-2xs tabular-nums normal-case tracking-normal text-fg-muted">
+        <span className="ml-auto rounded-full bg-surface-1 px-1.5 py-[1px] font-display text-2xs tabular-nums text-fg-muted">
           {authors.length}
         </span>
       </div>
@@ -51,14 +51,15 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="filter authors…"
-            className="flex-1 bg-transparent font-display text-xs text-fg-base placeholder:text-fg-subtle/70 focus:outline-none"
+            aria-label="Filter authors"
+            className="flex-1 bg-transparent font-display text-xs text-fg-base placeholder:text-fg-muted focus:outline-none"
             spellCheck={false}
             autoComplete="off"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="text-fg-subtle transition-colors hover:text-fg-base"
+              className="text-fg-muted transition-colors hover:text-fg-base"
               aria-label="Clear search"
             >
               ×
@@ -68,7 +69,7 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
       </div>
 
       {selected.size > 0 && (
-        <div className="px-3 pb-2 animate-fade-in">
+        <div className="px-3 pb-2 animate-fade-in motion-reduce:animate-none">
           <button
             onClick={onClear}
             className={cn(
@@ -78,17 +79,17 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
             )}
           >
             <span>Clear filter</span>
-            <span className="font-mono tabular-nums text-fg-subtle">{selected.size}</span>
+            <span className="font-display tabular-nums text-fg-muted">{selected.size}</span>
           </button>
         </div>
       )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2">
         {loading && (
-          <div className="px-3 py-4 font-display text-xs text-fg-subtle">loading…</div>
+          <div className="px-3 py-4 font-display text-xs text-fg-muted">loading…</div>
         )}
         {!loading && filtered.length === 0 && (
-          <div className="px-3 py-4 font-display text-xs text-fg-subtle">
+          <div className="px-3 py-4 font-display text-xs text-fg-muted">
             {authors.length === 0 ? 'no commits yet' : `no match for "${query}"`}
           </div>
         )}
@@ -99,6 +100,7 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
             <button
               key={key}
               onClick={() => onToggle(a)}
+              aria-pressed={isSel}
               className={cn(
                 'group relative flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-all duration-150',
                 isSel
@@ -111,7 +113,7 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
               <span className="min-w-0 flex-1 truncate font-display text-sm">{a.name || a.email}</span>
               <span
                 className={cn(
-                  'shrink-0 rounded-full px-1.5 py-[1px] font-mono text-2xs tabular-nums transition-colors',
+                  'shrink-0 rounded-full px-1.5 py-[1px] font-display text-2xs tabular-nums transition-colors',
                   isSel ? 'bg-surface-2 text-fg-base' : 'text-fg-subtle group-hover:bg-surface-1',
                 )}
               >
@@ -122,7 +124,7 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
         })}
       </div>
 
-      <div className="border-t border-border-subtle px-4 py-2 font-display text-2xs tabular-nums text-fg-subtle">
+      <div className="border-t border-border-subtle px-4 py-2 font-display text-2xs tabular-nums text-fg-muted">
         <span className="text-fg-muted">{total}</span>{' '}
         <span className="opacity-70">{total === 1 ? 'commit' : 'commits'} total</span>
       </div>
@@ -131,7 +133,8 @@ export function AuthorsSidebar({ authors, selected, onToggle, onClear, loading }
 }
 
 // Stable colour per author derived from name+email. Same logic used by
-// the commit list dots so the two views stay visually linked.
+// the commit list dots so the two views stay visually linked. Literal hex:
+// these are identity colours fed to SVG fill attributes, not theme tokens.
 const AVATAR_PALETTE = [
   '#f38ba8', '#fab387', '#f9e2af', '#a6e3a1', '#94e2d5',
   '#89dceb', '#74c7ec', '#89b4fa', '#cba6f7', '#f5c2e7',

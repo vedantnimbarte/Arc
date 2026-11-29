@@ -34,7 +34,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 use crate::forward::{describe_forward, SessionForwards};
-use crate::{dial, Dialed, ForwardSpec, SshEndpoint};
+use crate::{dial, Dialed, ForwardSpec, SshLogin};
 
 /// Ceiling on a single remote file read, mirroring the local editor's cap.
 /// Without it a stray click on a multi-gigabyte log pulls the whole thing
@@ -45,9 +45,9 @@ pub const MAX_REMOTE_FILE_BYTES: u64 = 8 * 1024 * 1024;
 /// connect options minus the PTY dimensions — there is no terminal here.
 #[derive(Debug, Clone, Deserialize)]
 pub struct RemoteFsOpts {
-    pub target: SshEndpoint,
+    pub target: SshLogin,
     #[serde(default)]
-    pub jump: Option<SshEndpoint>,
+    pub jump: Option<SshLogin>,
 }
 
 /// One entry in a remote directory listing. Mirrors `arc_filesystem::DirEntry`

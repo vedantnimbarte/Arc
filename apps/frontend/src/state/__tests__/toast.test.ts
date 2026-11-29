@@ -28,6 +28,14 @@ describe('toast store', () => {
     expect(useToasts.getState().toasts[0]?.tone).toBe('error');
   });
 
+  it('keeps errors up long enough to read', () => {
+    toastError('Could not save');
+    vi.advanceTimersByTime(2400);
+    expect(useToasts.getState().toasts).toHaveLength(1);
+    vi.advanceTimersByTime(5600);
+    expect(useToasts.getState().toasts).toHaveLength(0);
+  });
+
   it('dismissing one leaves its siblings and their timers alone', () => {
     toast('a');
     toast('b');

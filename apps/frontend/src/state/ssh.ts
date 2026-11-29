@@ -173,6 +173,7 @@ export const useSsh = create<SshStateShape>((set, get) => ({
         jump_host_id: input.jump_host_id ?? null,
         forwards: input.forwards ?? [],
         remote_workspace_forwards: input.remote_workspace_forwards ?? false,
+        auth: input.auth ?? 'key',
       };
       set((s) => ({ hosts: dedupe([...s.hosts, fake]) }));
       return fake;

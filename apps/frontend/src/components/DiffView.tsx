@@ -238,14 +238,14 @@ export function DiffView({ filePath, diffRoot, diffScope, diffCommit }: Props) {
       <div className="flex shrink-0 items-center gap-2 border-b border-border-hairline px-3 py-1.5">
         <span className="truncate font-mono text-sm text-fg-base">{fileName}</span>
         {fileName !== relativePath && (
-          <span className="truncate text-xs text-fg-subtle/70">{relativePath.slice(0, relativePath.lastIndexOf('/'))}</span>
+          <span className="truncate text-xs text-fg-muted">{relativePath.slice(0, relativePath.lastIndexOf('/'))}</span>
         )}
-        <span className="ml-1 shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-2xs font-sans text-fg-subtle">
+        <span className="ml-1 shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-2xs font-sans text-fg-muted">
           {scopeLabel}
         </span>
         <div className="ml-auto flex items-center gap-1.5">
           {flash && (
-            <span className="flex items-center gap-1 font-sans text-xs text-accent">
+            <span className="flex items-center gap-1 font-sans text-xs text-accent" aria-hidden>
               <Check size={11} strokeWidth={2.5} />
               {flash}
             </span>
@@ -254,18 +254,22 @@ export function DiffView({ filePath, diffRoot, diffScope, diffCommit }: Props) {
             onClick={() => void load()}
             disabled={loading || busy}
             title="Refresh diff"
+            aria-label="Refresh diff"
             className="flex h-6 w-6 items-center justify-center rounded text-fg-muted transition-all hover:bg-surface-2 hover:text-fg-base disabled:opacity-40"
           >
-            <RefreshCw size={12} className={loading ? 'animate-spin-slow' : ''} />
+            <RefreshCw size={12} className={loading ? 'animate-spin-slow motion-reduce:animate-none' : ''} />
           </button>
         </div>
+      </div>
+      <div role="status" aria-live="polite" className="sr-only">
+        {loading ? 'Loading diff' : flash ? `Hunk ${flash.toLowerCase()}` : ''}
       </div>
 
       {/* ── Error banner ── */}
       {error && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-border-hairline bg-red-900/20 px-3 py-1.5 font-sans text-xs text-red-400">
+        <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-border-hairline bg-status-err/10 px-3 py-1.5 font-sans text-xs text-status-err">
           <span className="flex-1 truncate">{error}</span>
-          <button onClick={() => setError(null)} className="shrink-0 hover:text-red-300">
+          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="shrink-0 hover:text-status-err">
             <X size={12} />
           </button>
         </div>
@@ -275,12 +279,12 @@ export function DiffView({ filePath, diffRoot, diffScope, diffCommit }: Props) {
       <div className="flex-1 overflow-auto">
         {loading && (
           <div className="flex h-32 items-center justify-center text-fg-subtle">
-            <RefreshCw size={14} className="animate-spin-slow" />
+            <RefreshCw size={14} className="animate-spin-slow motion-reduce:animate-none" aria-hidden />
           </div>
         )}
 
         {!loading && parsed.length === 0 && !error && (
-          <div className="flex h-32 items-center justify-center font-sans text-xs text-fg-subtle">
+          <div className="flex h-32 items-center justify-center font-sans text-xs text-fg-muted">
             No changes
           </div>
         )}
@@ -289,10 +293,10 @@ export function DiffView({ filePath, diffRoot, diffScope, diffCommit }: Props) {
           <>
             {/* Column headers */}
             <div className="flex border-b border-border-hairline bg-surface-1">
-              <div className="w-1/2 border-r border-border-hairline px-3 py-1 font-sans text-2xs uppercase tracking-widest text-fg-subtle/60">
+              <div className="w-1/2 border-r border-border-hairline px-3 py-1 font-sans text-2xs text-fg-muted">
                 {colHeaders[0]}
               </div>
-              <div className="w-1/2 px-3 py-1 font-sans text-2xs uppercase tracking-widest text-fg-subtle/60">
+              <div className="w-1/2 px-3 py-1 font-sans text-2xs text-fg-muted">
                 {colHeaders[1]}
               </div>
             </div>
@@ -333,15 +337,17 @@ export function HunkBlock({ hunk, file, scope, busy, onApply }: HunkBlockProps) 
   return (
     <div className="border-b border-border-hairline last:border-0">
       {/* Hunk separator / action bar */}
-      <div className="flex items-center gap-1.5 bg-[#1e1e2a] px-2 py-1">
+      <div className="flex items-center gap-1.5 bg-bg-panel px-2 py-1">
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
+          aria-label={collapsed ? 'Expand hunk' : 'Collapse hunk'}
+          aria-expanded={!collapsed}
           className="flex items-center text-fg-subtle hover:text-fg-base"
         >
           {collapsed ? <ChevronRight size={11} strokeWidth={2} /> : <ChevronDown size={11} strokeWidth={2} />}
         </button>
-        <span className="flex-1 truncate font-mono text-xs text-fg-subtle/70">
+        <span className="flex-1 truncate font-mono text-xs text-fg-muted">
           {hunk.header || '…'}
         </span>
         <button
@@ -351,7 +357,7 @@ export function HunkBlock({ hunk, file, scope, busy, onApply }: HunkBlockProps) 
           aria-label="Send this hunk to an agent"
           className="rounded px-1 py-0.5 text-fg-muted transition hover:bg-surface-2 hover:text-fg-base"
         >
-          <Sparkles size={11} />
+          <Sparkles size={11} aria-hidden />
         </button>
 
         {/* Per-scope action buttons */}
@@ -414,25 +420,25 @@ export function HunkBlock({ hunk, file, scope, busy, onApply }: HunkBlockProps) 
 function LineCell({ cell }: { cell: SideCell }) {
   const rowBg =
     cell.type === 'removed'
-      ? 'bg-red-500/[0.12]'
+      ? 'bg-status-err/[0.12]'
       : cell.type === 'added'
-        ? 'bg-green-500/[0.12]'
+        ? 'bg-status-ok/[0.12]'
         : cell.type === 'empty'
           ? 'bg-surface-1'
           : '';
 
   const numColor =
     cell.type === 'removed'
-      ? 'text-red-400/60'
+      ? 'text-status-err/60'
       : cell.type === 'added'
-        ? 'text-green-400/60'
-        : 'text-fg-subtle/40';
+        ? 'text-status-ok/60'
+        : 'text-fg-subtle';
 
   const textColor =
     cell.type === 'removed'
-      ? 'text-red-200/90'
+      ? 'text-fg-base/90'
       : cell.type === 'added'
-        ? 'text-green-200/90'
+        ? 'text-fg-base/90'
         : 'text-fg-base/85';
 
   const marker =
@@ -454,9 +460,9 @@ function LineCell({ cell }: { cell: SideCell }) {
         className={cn(
           'w-3 shrink-0 select-none text-center font-mono text-xs leading-[19px]',
           cell.type === 'removed'
-            ? 'text-red-400/80'
+            ? 'text-status-err/80'
             : cell.type === 'added'
-              ? 'text-green-400/80'
+              ? 'text-status-ok/80'
               : 'text-transparent',
         )}
       >

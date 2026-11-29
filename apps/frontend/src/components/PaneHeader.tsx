@@ -29,6 +29,7 @@ import { Tooltip } from './Tooltip';
 import { AgentQueueButton } from './AgentQueue';
 import { MoveIcon, WorkspaceFlyout } from './MoveToWorkspace';
 import { cn } from '../lib/cn';
+import { useMenuFocus } from '../lib/focus';
 
 const BranchPicker = lazy(() =>
   import('./BranchPicker').then((m) => ({ default: m.BranchPicker })),
@@ -159,21 +160,20 @@ export function PaneHeader({ paneId }: Props) {
         setFocusedPane(paneId);
         setActive(tab.id);
       }}
-      className={cn(
-        'flex h-9 shrink-0 items-center gap-2 border-b px-2.5',
-        isFocused
-          ? 'border-border-hairline bg-bg-chrome/40'
-          : 'border-border-hairline/60 bg-transparent',
-      )}
+      className="flex h-10 shrink-0 items-center gap-2 px-3"
     >
-      {/* Running/idle status dot. */}
+      {/* Running/idle status dot, with its state spoken politely for the
+          focused pane only — every pane announcing would be noise. */}
+      <span role="status" className="sr-only">
+        {isFocused && running ? 'Running' : ''}
+      </span>
       <span
         aria-hidden
         title={running ? 'Running' : 'Idle'}
         className={cn(
           'h-[7px] w-[7px] shrink-0 rounded-full transition-colors duration-200',
           running
-            ? 'animate-pulse-soft bg-emerald-400 shadow-[0_0_6px_theme(colors.emerald.400)]'
+            ? 'animate-pulse-soft bg-status-ok shadow-[0_0_6px_theme(colors.status.ok)]'
             : isFocused
               ? 'bg-fg-muted'
               : 'bg-fg-subtle',
@@ -181,7 +181,7 @@ export function PaneHeader({ paneId }: Props) {
       />
 
       <Icon
-        size={12}
+        size={14}
         strokeWidth={2}
         className={cn('shrink-0', isFocused ? 'text-accent-bright' : 'text-fg-subtle')}
       />
@@ -199,6 +199,17 @@ export function PaneHeader({ paneId }: Props) {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-1 pl-1">
+        {/* Pane actions stay out of sight until you reach for the pane (hover
+            or keyboard focus), or while one of their popovers is open. Close
+            is always shown. */}
+        <div
+          className={cn(
+            'flex items-center gap-1 transition-opacity duration-150 motion-reduce:transition-none',
+            menuAnchor || moveAnchor || branchAnchor
+              ? 'opacity-100'
+              : 'opacity-0 group-focus-within/pane:opacity-100 group-hover/pane:opacity-100',
+          )}
+        >
         {/* Branch pill only when there's room — it's the first thing to yield. */}
         {branch && !compact && (
           <button
@@ -229,7 +240,7 @@ export function PaneHeader({ paneId }: Props) {
               setMenuAnchor((m) => (m ? null : { x: r.right, y: r.bottom + 4 }));
             }}
             className={cn(
-              'flex h-[22px] w-[22px] items-center justify-center rounded transition-colors hover:bg-surface-3 hover:text-fg-base',
+              'flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-surface-3 hover:text-fg-base',
               menuAnchor ? 'bg-surface-3 text-fg-base' : 'text-fg-subtle',
             )}
           >
@@ -256,6 +267,7 @@ export function PaneHeader({ paneId }: Props) {
         >
           <MoveIcon size={13} strokeWidth={2} />
         </HeaderButton>
+        </div>
 
         {/* Always offered, last tab included — emptying the workspace shows
             the launcher rather than nothing. */}
@@ -321,6 +333,8 @@ function OverflowMenu({
   actions: OverflowAction[];
   onClose: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const menu = useMenuFocus(ref);
   useEffect(() => {
     const onDown = () => onClose();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -339,13 +353,16 @@ function OverflowMenu({
   const left = Math.max(8, x - WIDTH);
   return createPortal(
     <div
+      ref={ref}
       role="menu"
+      aria-label="More pane actions"
+      {...menu}
       style={{ position: 'fixed', top: y, left, width: WIDTH }}
       className="material-sheet z-[60] animate-popover-in overflow-hidden rounded-md py-1 shadow-sheet ring-1 ring-edge-2"
       onMouseDown={(e) => e.stopPropagation()}
     >
       {branch && (
-        <div className="flex items-center gap-1.5 px-3 pb-1 pt-0.5 font-mono text-2xs text-fg-subtle">
+        <div className="flex items-center gap-1.5 px-3 pb-1 pt-0.5 font-mono text-2xs text-fg-muted">
           <GitBranch size={9} strokeWidth={2.2} className="shrink-0" />
           <span className="truncate">{branch}</span>
         </div>
@@ -358,7 +375,7 @@ function OverflowMenu({
             a.run();
             onClose();
           }}
-          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2"
+          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left font-display text-sm text-fg-base/90 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
         >
           <a.Icon size={13} strokeWidth={2} className="shrink-0 text-fg-subtle" />
           <span className="flex-1 truncate">{a.label}</span>
@@ -392,7 +409,7 @@ function HeaderButton({
           onClick(e);
         }}
         className={cn(
-          'flex h-[22px] w-[22px] items-center justify-center rounded transition-colors hover:bg-surface-3 hover:text-fg-base',
+          'flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-surface-3 hover:text-fg-base',
           active ? 'bg-surface-3 text-fg-base' : 'text-fg-subtle',
         )}
       >

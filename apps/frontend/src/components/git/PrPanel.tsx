@@ -34,6 +34,8 @@ import { useFiles } from '../../state/files';
 import { useGitUi } from '../../state/gitUi';
 import { useGitHub } from '../../state/github';
 import { cn } from '../../lib/cn';
+import { Input } from '../ui';
+import { useFocusTrap } from '../../lib/focus';
 import { Select } from '../Select';
 import { PanelHeading, PanelShell } from './PanelShell';
 
@@ -81,6 +83,8 @@ export function PrPanel({ inline = false }: { inline?: boolean }) {
       .catch(() => setHasToken(false));
   }, [view.kind, root]);
 
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(sheetRef, !inline && view.kind !== 'closed');
   if (view.kind === 'closed') return null;
 
   const isGitHubRepo = slug !== null;
@@ -140,12 +144,17 @@ export function PrPanel({ inline = false }: { inline?: boolean }) {
   }
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2"
       onClick={close}
     >
       <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-label="Pull requests"
         onClick={(e) => e.stopPropagation()}
-        className="material-sheet mt-[6vh] flex h-[80vh] w-[860px] max-w-[96vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
+        className="material-sheet mt-[6vh] flex h-[80vh] w-[860px] max-w-[96vw] animate-sheet-in motion-reduce:animate-none flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
         {body}
       </div>
@@ -183,16 +192,16 @@ function Header({
           <button
             onClick={onBack}
             className="shrink-0 rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
-            title="Back to list"
+            title="Back to list" aria-label="Back to list"
           >
             <ArrowLeft size={12} strokeWidth={2.2} />
           </button>
         )}
         <PanelHeading inline={inline} onCollapse={onClose}>
           <GitPullRequest size={12} strokeWidth={2.1} className="shrink-0 text-fg-muted" />
-          {view.kind === 'create' ? 'New Pull Request' : 'Pull Requests'}
+          {view.kind === 'create' ? 'New pull request' : 'Pull requests'}
           {slug && (
-            <span className="truncate font-mono text-2xs font-normal text-fg-subtle">
+            <span className="truncate font-mono text-2xs font-normal text-fg-muted">
               · {slug.owner}/{slug.name}
             </span>
           )}
@@ -212,7 +221,7 @@ function Header({
           onClick={onExpand}
           title={inline ? 'Expand to a window' : 'Show in the source control panel'}
           aria-label={inline ? 'Expand to a window' : 'Show in the source control panel'}
-          className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+          className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
         >
           {inline ? <Maximize2 size={11} strokeWidth={2.1} /> : <Minimize2 size={11} strokeWidth={2.1} />}
         </button>
@@ -221,8 +230,8 @@ function Header({
         {!inline && (
           <button
             onClick={onClose}
-            title="Close (esc)"
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            title="Close (esc)" aria-label="Close"
+            className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
           >
             <X size={11} strokeWidth={2.2} />
           </button>
@@ -234,7 +243,7 @@ function Header({
 
 function EmptyMessage({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-1 items-center justify-center px-6 py-10 text-center font-display text-xs italic text-fg-subtle">
+    <div className="flex flex-1 items-center justify-center px-6 py-10 text-center font-display text-xs italic text-fg-muted">
       {children}
     </div>
   );
@@ -271,16 +280,18 @@ function TokenPane({ onSaved }: { onSaved: () => void }) {
         <span className="font-mono">repo</span> scope (classic) or read+write access to pull
         requests (fine-grained). The token is stored in your OS keychain.
       </div>
-      <input
+      <Input
         type="password"
         value={token}
         onChange={(e) => setToken(e.target.value)}
         placeholder="ghp_..."
-        className="w-[420px] max-w-full rounded border border-border-subtle bg-bg-base/60 px-3 py-1.5 font-mono text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+        mono
+        aria-label="GitHub personal access token"
+        className="w-[420px] max-w-full"
         autoFocus
         spellCheck={false}
       />
-      {err && <div className="font-mono text-2xs text-red-300">{err}</div>}
+      {err && <div className="font-mono text-2xs text-status-err">{err}</div>}
       <button
         onClick={() => void save()}
         disabled={!token.trim() || busy}
@@ -334,40 +345,41 @@ function ListView({ slug, onPick }: { slug: GitHostRepoSlug; onPick: (n: number)
     <>
       <div className="flex items-center gap-2 border-b border-border-hairline px-4 py-2">
         <FilterToggle value={filter} onChange={setFilter} />
-        <div className="flex flex-1 items-center gap-1.5 rounded bg-bg-base/40 px-2 py-1 ring-1 ring-border-subtle">
+        <div className="flex flex-1 items-center gap-1.5 rounded bg-bg-base px-2 py-1 ring-1 ring-border-subtle">
           <Search size={10} strokeWidth={2.1} className="text-fg-subtle" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="filter by title / author / #number"
-            className="flex-1 bg-transparent font-display text-xs text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            aria-label="Filter pull requests"
+            className="flex-1 bg-transparent font-display text-xs text-fg-base placeholder:text-fg-muted focus:outline-none"
             spellCheck={false}
           />
         </div>
         <button
           onClick={() => void load(true)}
           disabled={loading}
-          className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-50"
-          title="Refresh"
+          className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-50"
+          title="Refresh" aria-label="Refresh"
         >
-          <RefreshCw size={11} strokeWidth={2.1} className={loading ? 'animate-spin' : ''} />
+          <RefreshCw size={11} strokeWidth={2.1} className={loading ? 'animate-spin motion-reduce:animate-none' : ''} />
         </button>
       </div>
 
       {err && (
-        <div className="border-b border-border-hairline bg-red-500/[0.06] px-4 py-2 font-mono text-xs text-red-300">
+        <div className="border-b border-border-hairline bg-status-err/[0.06] px-4 py-2 font-mono text-xs text-status-err">
           {err}
         </div>
       )}
 
       <div className="flex-1 overflow-y-auto">
         {loading && visible.length === 0 && (
-          <div className="px-4 py-10 text-center font-display text-xs italic text-fg-subtle">
+          <div className="px-4 py-10 text-center font-display text-xs italic text-fg-muted">
             loading PRs…
           </div>
         )}
         {!loading && visible.length === 0 && (
-          <div className="px-4 py-10 text-center font-display text-xs italic text-fg-subtle">
+          <div className="px-4 py-10 text-center font-display text-xs italic text-fg-muted">
             no PRs match
           </div>
         )}
@@ -392,7 +404,7 @@ function FilterToggle({
     { id: 'all', label: 'all' },
   ];
   return (
-    <div className="flex shrink-0 gap-0.5 rounded bg-bg-base/40 p-0.5 ring-1 ring-border-subtle">
+    <div className="flex shrink-0 gap-0.5 rounded bg-bg-base p-0.5 ring-1 ring-border-subtle">
       {options.map((o) => (
         <button
           key={o.id}
@@ -401,7 +413,7 @@ function FilterToggle({
             'rounded px-2 py-0.5 font-display text-2xs font-medium tracking-tight transition-colors',
             value === o.id
               ? 'bg-accent-soft text-fg-base ring-1 ring-accent/45'
-              : 'text-fg-subtle hover:bg-surface-1 hover:text-fg-base',
+              : 'text-fg-muted hover:bg-surface-1 hover:text-fg-base',
           )}
         >
           {o.label}
@@ -415,7 +427,7 @@ function PrRow({ pr, onClick }: { pr: GitHostPrSummary; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-start gap-3 border-b border-border-hairline/60 px-4 py-2 text-left transition-colors last:border-b-0 hover:bg-surface-1"
+      className="flex w-full items-start gap-3 border-b border-edge-1 px-4 py-2 text-left transition-colors last:border-b-0 hover:bg-surface-1"
     >
       <StateIcon state={pr.state} draft={pr.draft} />
       <div className="min-w-0 flex-1">
@@ -423,9 +435,9 @@ function PrRow({ pr, onClick }: { pr: GitHostPrSummary; onClick: () => void }) {
           <span className="truncate font-display text-sm font-medium tracking-tight text-fg-base">
             {pr.title}
           </span>
-          <span className="font-mono text-2xs text-fg-subtle">#{pr.number}</span>
+          <span className="font-mono text-2xs text-fg-muted">#{pr.number}</span>
         </div>
-        <div className="mt-0.5 truncate font-display text-2xs text-fg-subtle">
+        <div className="mt-0.5 truncate font-display text-2xs text-fg-muted">
           {pr.head} → {pr.base} · by {pr.author} · {formatRelative(pr.updated_at)}
         </div>
       </div>
@@ -435,10 +447,10 @@ function PrRow({ pr, onClick }: { pr: GitHostPrSummary; onClick: () => void }) {
 
 function StateIcon({ state, draft }: { state: GitHostPrState; draft: boolean }) {
   if (state === 'merged') return <GitMerge size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-purple-400" />;
-  if (state === 'closed') return <XCircle size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-red-400" />;
+  if (state === 'closed') return <XCircle size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-status-err" />;
   if (draft)
     return <GitPullRequestDraft size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-fg-muted" />;
-  return <GitPullRequest size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-green-400" />;
+  return <GitPullRequest size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-status-ok" />;
 }
 
 function DetailView({ root, number }: { root: string; number: number }) {
@@ -471,7 +483,7 @@ function DetailView({ root, number }: { root: string; number: number }) {
   if (err) {
     return (
       <div className="flex flex-1 items-center justify-center px-6">
-        <div className="max-w-md font-mono text-xs text-red-300">{err}</div>
+        <div className="max-w-md font-mono text-xs text-status-err">{err}</div>
       </div>
     );
   }
@@ -487,7 +499,7 @@ function DetailView({ root, number }: { root: string; number: number }) {
               <span className="font-display text-lg font-semibold text-fg-base">
                 {pr.title}
               </span>
-              <span className="font-mono text-xs text-fg-subtle">#{pr.number}</span>
+              <span className="font-mono text-xs text-fg-muted">#{pr.number}</span>
             </div>
             <div className="mt-0.5 font-display text-xs text-fg-muted">
               <span className="font-mono">{pr.head}</span> →{' '}
@@ -513,20 +525,20 @@ function DetailView({ root, number }: { root: string; number: number }) {
 
       <div className="flex min-h-0 flex-1">
         <div className="flex w-[300px] shrink-0 flex-col border-r border-border-hairline">
-          <SectionLabel>commits ({pr.commits.length})</SectionLabel>
+          <SectionLabel>Commits ({pr.commits.length})</SectionLabel>
           <div className="flex-1 overflow-y-auto">
             {pr.commits.map((c) => (
               <div
                 key={c.oid}
-                className="border-b border-border-hairline/60 px-3 py-1.5 last:border-b-0"
+                className="border-b border-edge-1 px-3 py-1.5 last:border-b-0"
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-2xs text-fg-subtle">{c.short}</span>
+                  <span className="font-mono text-2xs text-fg-muted">{c.short}</span>
                   <span className="truncate font-display text-xs text-fg-base/90">
                     {firstLine(c.message)}
                   </span>
                 </div>
-                <div className="mt-0.5 truncate font-display text-2xs text-fg-subtle">
+                <div className="mt-0.5 truncate font-display text-2xs text-fg-muted">
                   {c.author}
                 </div>
               </div>
@@ -535,7 +547,7 @@ function DetailView({ root, number }: { root: string; number: number }) {
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <SectionLabel>files ({pr.files.length})</SectionLabel>
+          <SectionLabel>Files ({pr.files.length})</SectionLabel>
           <div className="flex-1 overflow-y-auto">
             {pr.files.map((f) => (
               <FileRow key={f.path} file={f} />
@@ -550,21 +562,22 @@ function DetailView({ root, number }: { root: string; number: number }) {
 function FileRow({ file }: { file: { path: string; status: string; additions: number; deletions: number; patch: string | null } }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-b border-border-hairline/60 last:border-b-0">
+    <div className="border-b border-edge-1 last:border-b-0">
       <button
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
         className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-surface-1"
       >
         <FileDiff size={10} strokeWidth={2.1} className="shrink-0 text-fg-muted" />
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-base/90">
           {file.path}
         </span>
-        <span className="shrink-0 font-display text-2xs text-fg-subtle">{file.status}</span>
+        <span className="shrink-0 font-display text-2xs text-fg-muted">{file.status}</span>
         {file.additions > 0 && (
-          <span className="font-mono text-2xs text-green-400">+{file.additions}</span>
+          <span className="font-mono text-2xs text-status-ok">+{file.additions}</span>
         )}
         {file.deletions > 0 && (
-          <span className="font-mono text-2xs text-red-400">−{file.deletions}</span>
+          <span className="font-mono text-2xs text-status-err">−{file.deletions}</span>
         )}
       </button>
       {open && file.patch && (
@@ -573,8 +586,8 @@ function FileRow({ file }: { file: { path: string; status: string; additions: nu
             <div
               key={i}
               className={cn(
-                line.startsWith('+') && !line.startsWith('+++') && 'text-green-400',
-                line.startsWith('-') && !line.startsWith('---') && 'text-red-400',
+                line.startsWith('+') && !line.startsWith('+++') && 'text-status-ok',
+                line.startsWith('-') && !line.startsWith('---') && 'text-status-err',
                 line.startsWith('@@') && 'text-fg-muted',
                 !line.startsWith('+') && !line.startsWith('-') && !line.startsWith('@@') && 'text-fg-base/80',
               )}
@@ -585,7 +598,7 @@ function FileRow({ file }: { file: { path: string; status: string; additions: nu
         </pre>
       )}
       {open && !file.patch && (
-        <div className="px-3 py-2 font-display text-2xs italic text-fg-subtle">
+        <div className="px-3 py-2 font-display text-2xs italic text-fg-muted">
           binary or oversized — patch omitted by GitHub
         </div>
       )}
@@ -595,7 +608,7 @@ function FileRow({ file }: { file: { path: string; status: string; additions: nu
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="border-b border-border-hairline bg-bg-base/30 px-3 py-1.5 font-display text-2xs uppercase tracking-wider text-fg-subtle">
+    <div className="border-b border-border-hairline bg-bg-base px-3 py-1.5 font-display text-2xs text-fg-muted">
       {children}
     </div>
   );
@@ -671,28 +684,28 @@ function CreateView({
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="font-display text-2xs uppercase tracking-wider text-fg-subtle">
-          title
+        <span className="font-display text-2xs text-fg-muted">
+          Title
         </span>
-        <input
+        <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What does this PR do?"
-          className="rounded border border-border-subtle bg-bg-base/60 px-2.5 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+          
           spellCheck={false}
         />
       </label>
 
       <label className="flex flex-1 flex-col gap-1">
-        <span className="font-display text-2xs uppercase tracking-wider text-fg-subtle">
-          description
+        <span className="font-display text-2xs text-fg-muted">
+          Description
         </span>
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder="Markdown body. Bullet the highlights, link issues with #123."
           rows={10}
-          className="min-h-[160px] flex-1 rounded border border-border-subtle bg-bg-base/60 px-2.5 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-subtle focus:border-accent/45 focus:outline-none"
+          className="min-h-[160px] flex-1 rounded border border-border-subtle bg-bg-base px-2.5 py-1.5 font-display text-sm text-fg-base placeholder:text-fg-muted focus:border-accent/45 focus:outline-none"
           spellCheck
         />
       </label>
@@ -708,7 +721,7 @@ function CreateView({
       </label>
 
       {err && (
-        <div className="rounded bg-red-500/[0.08] px-3 py-2 font-mono text-xs text-red-300 ring-1 ring-red-500/20">
+        <div className="rounded bg-status-err/[0.08] px-3 py-2 font-mono text-xs text-status-err ring-1 ring-status-err/20">
           {err}
         </div>
       )}
@@ -746,7 +759,7 @@ function BranchPicker({
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="font-display text-2xs uppercase tracking-wider text-fg-subtle">
+      <span className="font-display text-2xs text-fg-muted">
         {label}
       </span>
       <Select

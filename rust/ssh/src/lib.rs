@@ -24,8 +24,11 @@
 //! through it, so both get jump hosts. Live shell sessions also carry port
 //! forwards, and remote workspaces can too — see [`forward`].
 //!
+//! Sign-in is per endpoint ([`SshAuth`]): a key file, a password (with a
+//! keyboard-interactive fallback for a single password prompt), or the
+//! user's SSH agent.
+//!
 //! V1 caveats:
-//!   * Authentication is publickey-only.
 //!   * Certificate host keys are refused rather than verified — there is no
 //!     way to pin a CA yet, and accepting one unchecked would bypass all of
 //!     the above.
@@ -39,6 +42,7 @@ use getrandom::SysRng;
 use rand_core::UnwrapErr;
 use russh::client::{self, Handle, Msg};
 use russh::keys::ssh_key::{Algorithm, HashAlg, LineEnding, PrivateKey};
+use russh::keys::agent::client::{AgentClient, AgentStream};
 use russh::keys::{known_hosts, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
 use russh::{Channel, ChannelMsg};
 use serde::{Deserialize, Serialize};
@@ -46,9 +50,12 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{mpsc, oneshot};
 use uuid::Uuid;
 
+pub mod config;
 pub mod exec;
 pub mod forward;
 pub mod sftp;
+
+pub use config::{parse_ssh_config, read_ssh_config, SshConfigHost};
 
 use forward::{describe_forward, RemoteForwards, SessionForwards};
 pub use exec::{remote_command, shell_join, shell_quote, ExecEvent, ExecOutput};
@@ -69,14 +76,14 @@ pub(crate) const HANDSHAKE_TIMEOUT_SECS: u64 = 25;
 pub(crate) const HOST_KEY_PROMPT_TIMEOUT_SECS: u64 = 120;
 
 /// Connection request handed to [`SshManager::connect`]. Sensitive material
-/// (the private-key passphrase) is resolved by the caller before this hits
-/// the manager — the keyring lookup lives in the command layer.
+/// (passphrases, passwords) is resolved by the caller before this hits the
+/// manager — the keyring lookup lives in the command layer.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SshConnectOpts {
-    pub target: SshEndpoint,
+    pub target: SshLogin,
     /// Log in here first and reach `target` through it (ProxyJump).
     #[serde(default)]
-    pub jump: Option<SshEndpoint>,
+    pub jump: Option<SshLogin>,
     /// Terminal grid the remote PTY should be allocated with.
     pub cols: u16,
     pub rows: u16,
@@ -91,8 +98,8 @@ pub struct SshConnectOpts {
     pub forwards: Vec<ForwardSpec>,
 }
 
-/// Where to connect and who to log in as. The target and its jump host are
-/// both one of these.
+/// A key-file endpoint, as the database tunnels describe one. Turned into an
+/// [`SshLogin`] before dialing.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SshEndpoint {
     pub host: String,
@@ -104,6 +111,61 @@ pub struct SshEndpoint {
     /// the caller is responsible for sourcing this from the OS keyring.
     pub passphrase: Option<String>,
 }
+
+/// Where to connect, who to log in as, and how to prove it. The target and
+/// its jump host are both one of these.
+#[derive(Debug, Clone, Deserialize)]
+pub struct SshLogin {
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub auth: SshAuth,
+}
+
+/// How an endpoint signs in. Secrets are already-resolved cleartext.
+#[derive(Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SshAuth {
+    Key {
+        identity_path: String,
+        passphrase: Option<String>,
+    },
+    Password {
+        password: String,
+    },
+    /// Whatever identities the running SSH agent offers.
+    Agent,
+}
+
+// Hand-written so a password or passphrase never lands in a log line.
+impl std::fmt::Debug for SshAuth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SshAuth::Key { identity_path, .. } => write!(f, "Key({identity_path})"),
+            SshAuth::Password { .. } => f.write_str("Password(<redacted>)"),
+            SshAuth::Agent => f.write_str("Agent"),
+        }
+    }
+}
+
+impl From<&SshEndpoint> for SshLogin {
+    fn from(ep: &SshEndpoint) -> Self {
+        SshLogin {
+            host: ep.host.clone(),
+            port: ep.port,
+            username: ep.username.clone(),
+            auth: SshAuth::Key {
+                identity_path: ep.identity_path.clone(),
+                passphrase: ep.passphrase.clone(),
+            },
+        }
+    }
+}
+
+/// Failure texts the UI matches on (see `sshErrorMessage` in the frontend).
+pub const NO_AGENT: &str = "No SSH agent is running";
+pub const AGENT_NO_KEYS: &str = "The agent has no keys that this server accepts";
+pub const PASSWORD_REJECTED: &str = "authentication failed: password rejected";
 
 fn default_keepalive() -> u32 {
     30
@@ -160,8 +222,8 @@ pub(crate) struct Dialed {
 /// shell sessions and SFTP so both verify host keys and reach jump hosts the
 /// same way.
 pub(crate) async fn dial(
-    target: &SshEndpoint,
-    jump: Option<&SshEndpoint>,
+    target: &SshLogin,
+    jump: Option<&SshLogin>,
     keepalive_secs: u32,
     asker: Option<HostKeyAsker>,
     log_tx: Option<&mpsc::Sender<SshLogEvent>>,
@@ -223,7 +285,7 @@ pub(crate) async fn dial(
     })
 }
 
-async fn tcp_connect(ep: &SshEndpoint) -> Result<tokio::net::TcpStream> {
+async fn tcp_connect(ep: &SshLogin) -> Result<tokio::net::TcpStream> {
     tokio::time::timeout(
         std::time::Duration::from_secs(HANDSHAKE_TIMEOUT_SECS),
         tokio::net::TcpStream::connect((ep.host.as_str(), ep.port)),
@@ -233,12 +295,12 @@ async fn tcp_connect(ep: &SshEndpoint) -> Result<tokio::net::TcpStream> {
     .with_context(|| format!("connect {}:{}", ep.host, ep.port))
 }
 
-/// SSH handshake + publickey auth for one endpoint over any byte stream — a
-/// TCP socket, or a channel through the jump host.
+/// SSH handshake + sign-in for one endpoint over any byte stream — a TCP
+/// socket, or a channel through the jump host.
 async fn login<S>(
     config: Arc<client::Config>,
     stream: S,
-    ep: &SshEndpoint,
+    ep: &SshLogin,
     asker: Option<HostKeyAsker>,
     log_tx: Option<&mpsc::Sender<SshLogEvent>>,
     remote_forwards: RemoteForwards,
@@ -246,12 +308,23 @@ async fn login<S>(
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    // Load identity first so a wrong passphrase fails before any network
+    // Load a key file first so a wrong passphrase fails before any network
     // round-trip (the caller already resolved it from the OS keychain).
-    let key_pair = load_key(Path::new(&ep.identity_path), ep.passphrase.as_deref())
-        .context("load identity")?;
+    let key_pair = match &ep.auth {
+        SshAuth::Key {
+            identity_path,
+            passphrase,
+        } => {
+            let key = load_key(Path::new(identity_path), passphrase.as_deref())
+                .context("load identity")?;
+            if let Some(tx) = log_tx {
+                log(tx, "auth", &format!("identity {identity_path} loaded")).await;
+            }
+            Some(key)
+        }
+        _ => None,
+    };
     if let Some(tx) = log_tx {
-        log(tx, "auth", &format!("identity {} loaded", ep.identity_path)).await;
         log(tx, "tcp", "connected").await;
     }
 
@@ -283,31 +356,142 @@ where
         log(tx, "kex", "key exchange complete").await;
     }
 
-    // russh now wants the key paired with the signature hash. SHA-512 is
-    // not a preference here — passing `None` makes russh sign RSA with
-    // SHA-1 (`ssh-rsa`), which OpenSSH 8.8+ refuses by default, so an RSA
-    // identity would simply stop working. russh ignores the hash for
-    // Ed25519, so this is correct for every key type ARC can generate.
-    let authed = handle
-        .authenticate_publickey(
-            &ep.username,
-            PrivateKeyWithHashAlg::new(Arc::new(key_pair), Some(HashAlg::Sha512)),
-        )
-        .await
-        .context("publickey auth")?;
-    // No longer a bool: partial success is representable now. Anything
-    // that isn't outright success is a failure for a publickey-only
-    // client, since there is no second method to fall through to.
-    if !authed.success() {
-        if let Some(tx) = log_tx {
-            log_blocking(tx, "error", "publickey rejected").await;
+    let user = ep.username.as_str();
+    let (accepted, method, rejected) = match (&ep.auth, key_pair) {
+        (SshAuth::Password { password }, _) => (
+            password_auth(&mut handle, user, password).await?,
+            "password",
+            PASSWORD_REJECTED,
+        ),
+        (SshAuth::Agent, _) => (agent_auth(&mut handle, user).await?, "agent key", AGENT_NO_KEYS),
+        (SshAuth::Key { .. }, key) => {
+            let key = key.context("identity not loaded")?;
+            // russh wants the key paired with the signature hash. SHA-512 is
+            // not a preference here — passing `None` makes russh sign RSA
+            // with SHA-1 (`ssh-rsa`), which OpenSSH 8.8+ refuses by default.
+            // russh ignores the hash for Ed25519.
+            let authed = handle
+                .authenticate_publickey(
+                    user,
+                    PrivateKeyWithHashAlg::new(Arc::new(key), Some(HashAlg::Sha512)),
+                )
+                .await
+                .context("publickey auth")?;
+            // Partial success (the server wants a second factor) is a
+            // failure here: there is no second method to fall through to.
+            (
+                authed.success(),
+                "publickey",
+                "authentication failed: publickey rejected",
+            )
         }
-        return Err(anyhow!("authentication failed: publickey rejected"));
+    };
+    if !accepted {
+        if let Some(tx) = log_tx {
+            log_blocking(tx, "error", rejected).await;
+        }
+        return Err(anyhow!(rejected));
     }
     if let Some(tx) = log_tx {
-        log(tx, "auth", &format!("publickey accepted for {}", ep.host)).await;
+        log(tx, "auth", &format!("{method} accepted for {}", ep.host)).await;
     }
     Ok(handle)
+}
+
+/// Password sign-in. Many servers (PAM-backed ones especially) only offer
+/// keyboard-interactive; that is answered too, but only while it asks for a
+/// single hidden value, once. A second round, or several prompts, is a second
+/// factor, and the password must not be sent as a one-time code.
+async fn password_auth(
+    handle: &mut Handle<ClientHandler>,
+    user: &str,
+    password: &str,
+) -> Result<bool> {
+    use russh::client::KeyboardInteractiveAuthResponse as Kbd;
+    use russh::MethodKind;
+
+    let res = handle
+        .authenticate_password(user, password)
+        .await
+        .context("password auth")?;
+    let client::AuthResult::Failure {
+        remaining_methods, ..
+    } = res
+    else {
+        return Ok(true);
+    };
+    if !remaining_methods.contains(&MethodKind::KeyboardInteractive) {
+        return Ok(false);
+    }
+    let mut reply = handle
+        .authenticate_keyboard_interactive_start(user, None::<String>)
+        .await
+        .context("keyboard-interactive auth")?;
+    let mut answered = false;
+    loop {
+        let answers = match reply {
+            Kbd::Success => return Ok(true),
+            Kbd::Failure { .. } => return Ok(false),
+            // Servers may send empty rounds (just a banner); those take an
+            // empty answer.
+            Kbd::InfoRequest { prompts, .. } if prompts.is_empty() => vec![],
+            Kbd::InfoRequest { prompts, .. }
+                if !answered && prompts.len() == 1 && !prompts[0].echo =>
+            {
+                answered = true;
+                vec![password.to_string()]
+            }
+            Kbd::InfoRequest { .. } => return Ok(false),
+        };
+        reply = handle
+            .authenticate_keyboard_interactive_respond(answers)
+            .await
+            .context("keyboard-interactive auth")?;
+    }
+}
+
+type Agent = AgentClient<Box<dyn AgentStream + Send + Unpin>>;
+
+/// The user's running agent: `$SSH_AUTH_SOCK` on Unix; on Windows the OpenSSH
+/// agent's named pipe, then Pageant.
+async fn connect_agent() -> Result<Agent> {
+    #[cfg(unix)]
+    let agent = AgentClient::connect_env().await.ok().map(|a| a.dynamic());
+    #[cfg(windows)]
+    let agent = match AgentClient::connect_named_pipe(r"\\.\pipe\openssh-ssh-agent").await {
+        Ok(a) => Some(a.dynamic()),
+        Err(_) => AgentClient::connect_pageant().await.ok().map(|a| a.dynamic()),
+    };
+    #[cfg(not(any(unix, windows)))]
+    let agent: Option<Agent> = None;
+    agent.ok_or_else(|| anyhow!(NO_AGENT))
+}
+
+/// Offer each agent identity in turn until the server takes one.
+async fn agent_auth(handle: &mut Handle<ClientHandler>, user: &str) -> Result<bool> {
+    let mut agent = connect_agent().await?;
+    // Pageant's window-message transport "connects" with nobody there; the
+    // first request is where a missing agent shows.
+    let identities = agent
+        .request_identities()
+        .await
+        .map_err(|_| anyhow!(NO_AGENT))?;
+    for identity in identities {
+        // Certificates are offered as their bare key; the agent signs with
+        // the same private half either way.
+        let key = identity.public_key().into_owned();
+        match handle
+            .authenticate_publickey_with(user, key, Some(HashAlg::Sha512), &mut agent)
+            .await
+        {
+            Ok(res) if res.success() => return Ok(true),
+            Ok(_) => {}
+            // The agent declined to sign (locked, confirmation refused).
+            // russh leaves the handle usable, so try the next key.
+            Err(err) => tracing::debug!(?err, "agent signing failed"),
+        }
+    }
+    Ok(false)
 }
 
 enum SessionCmd {

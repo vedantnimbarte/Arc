@@ -101,7 +101,7 @@ export function TerminalSearchBar({ addon, decorations, onClose }: Props) {
       aria-pressed={on}
       className={cn(
         'rounded p-1 transition-colors',
-        on ? 'bg-surface-3 text-fg-base' : 'text-fg-subtle hover:bg-surface-2 hover:text-fg-muted',
+        on ? 'bg-surface-3 text-fg-base' : 'text-fg-muted hover:bg-surface-2 hover:text-fg-base',
       )}
     >
       <Icon size={12} strokeWidth={2} />
@@ -125,11 +125,11 @@ export function TerminalSearchBar({ addon, decorations, onClose }: Props) {
         aria-label="Find in terminal"
         spellCheck={false}
         className={cn(
-          'w-44 bg-transparent px-1 font-mono text-xs outline-none placeholder:text-fg-subtle',
+          'w-44 bg-transparent px-1 font-mono text-xs outline-none placeholder:text-fg-muted',
           noMatch ? 'text-status-err' : 'text-fg-base',
         )}
       />
-      <span className="min-w-[3.5rem] select-none text-right font-mono text-2xs tabular-nums text-fg-subtle">
+      <span role="status" className="min-w-[3.5rem] select-none text-right font-mono text-2xs tabular-nums text-fg-muted">
         {results === null ? '' : results.count === 0 ? 'no results' : `${results.index + 1}/${results.count}`}
       </span>
       {toggle(caseSensitive, 'Match case', () => setCaseSensitive((v) => !v), CaseSensitive)}
@@ -141,7 +141,7 @@ export function TerminalSearchBar({ addon, decorations, onClose }: Props) {
         onClick={() => step('prev')}
         title="Previous match (shift+enter)"
         aria-label="Previous match"
-        className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+        className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
       >
         <ArrowUp size={12} strokeWidth={2} />
       </button>
@@ -150,7 +150,7 @@ export function TerminalSearchBar({ addon, decorations, onClose }: Props) {
         onClick={() => step('next')}
         title="Next match (enter)"
         aria-label="Next match"
-        className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+        className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
       >
         <ArrowDown size={12} strokeWidth={2} />
       </button>
@@ -159,7 +159,7 @@ export function TerminalSearchBar({ addon, decorations, onClose }: Props) {
         onClick={close}
         title="Close (esc)"
         aria-label="Close find bar"
-        className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+        className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base"
       >
         <X size={12} strokeWidth={2} />
       </button>

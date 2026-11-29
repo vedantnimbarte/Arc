@@ -3,34 +3,34 @@ import { ChevronLeft, GitBranch, RotateCcw } from 'lucide-react';
 import { useSettings } from '../state/settings';
 import { layoutModeOf, useWorkspace } from '../state/workspace';
 import { AI_CLI_COMMANDS, AI_CLIS, type AiCliId, type AiCliInfo } from '../lib/tauri';
-import { groupColorDef, rgba, type TabGroupColorId } from '../lib/tabGroups';
 import { cn } from '../lib/cn';
 import { createRaceWorktrees } from '../lib/agentRace';
 import { useFiles } from '../state/files';
 import { toastError } from '../state/toast';
+import { friendlyError } from '../lib/friendlyError';
+import { Button } from './ui';
 import { AGENT_PANEL_W } from './agentPanelSize';
 
-/** A stable hue per agent from the shared tab-group palette — the same eight
- *  ARC already uses for workspaces and tab groups. Hand-assigned rather than
- *  cycled so an agent keeps its colour as the list grows, and so neighbours in
- *  the grid never collide. Colour is the only thing separating thirteen rows
- *  of identical shape, so it has to be scannable. */
-const AGENT_HUE: Record<AiCliId, TabGroupColorId> = {
-  'claude-cli': 'orange',
-  'codex-cli': 'green',
-  'opencode-cli': 'cyan',
-  'kimi-code-cli': 'violet',
-  'gemini-cli': 'blue',
-  'qwen-code-cli': 'rose',
-  'cursor-agent-cli': 'slate',
-  'copilot-cli': 'amber',
-  'amp-cli': 'green',
-  'aider-cli': 'violet',
-  'crush-cli': 'rose',
-  'droid-cli': 'cyan',
-  'grok-cli': 'slate',
-  'pi-cli': 'amber',
-  'wingman-cli': 'blue',
+/** What each agent is, in a phrase, and how to get it. Shown in the launcher
+ *  so a new user can tell thirteen names apart and knows what to do about the
+ *  ones that aren't installed. Install hints that differ per OS point at the
+ *  vendor's page rather than a shell one-liner that only works on one. */
+export const AGENT_INFO: Record<AiCliId, { about: string; install: string; command?: boolean }> = {
+  'claude-cli': { about: "Anthropic's coding agent", install: 'npm i -g @anthropic-ai/claude-code', command: true },
+  'codex-cli': { about: "OpenAI's coding agent", install: 'npm i -g @openai/codex', command: true },
+  'opencode-cli': { about: 'Open-source agent, works with many models', install: 'npm i -g opencode-ai', command: true },
+  'kimi-code-cli': { about: "Moonshot AI's coding agent", install: 'uv tool install --python 3.13 kimi-cli', command: true },
+  'gemini-cli': { about: "Google's coding agent", install: 'npm i -g @google/gemini-cli', command: true },
+  'qwen-code-cli': { about: "Alibaba's Qwen coding agent", install: 'npm i -g @qwen-code/qwen-code', command: true },
+  'cursor-agent-cli': { about: "Cursor's agent, in the terminal", install: 'Get it from cursor.com/cli' },
+  'copilot-cli': { about: "GitHub's Copilot agent", install: 'npm i -g @github/copilot', command: true },
+  'amp-cli': { about: "Sourcegraph's coding agent", install: 'npm i -g @sourcegraph/amp', command: true },
+  'aider-cli': { about: 'Pair-programs and commits as it goes', install: 'python -m pip install aider-install', command: true },
+  'crush-cli': { about: "Charm's terminal coding agent", install: 'npm i -g @charmland/crush', command: true },
+  'droid-cli': { about: "Factory's coding agent", install: 'Get it from factory.ai' },
+  'grok-cli': { about: "Coding agent for xAI's Grok models", install: 'npm i -g @vibe-kit/grok-cli', command: true },
+  'pi-cli': { about: 'Small, extensible coding agent', install: 'npm i -g --ignore-scripts @earendil-works/pi-coding-agent', command: true },
+  'wingman-cli': { about: 'Optional agent that pairs with Arc', install: 'Get it from github.com/vedantnimbarte/Wingman' },
 };
 
 /** How many agents one launch can start. Four is where a tiled grid stops
@@ -219,9 +219,7 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
         try {
           worktrees = await createRaceWorktrees(root, goal || label, count, label);
         } catch (err) {
-          toastError(
-            `Could not create isolated checkouts: ${err instanceof Error ? err.message : String(err)}`,
-          );
+          toastError(`Couldn't make separate copies for the agents. ${friendlyError(err).message}`);
           return;
         }
       }
@@ -252,114 +250,121 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
     })();
   };
 
+  const info = AGENT_INFO[selected];
+
   return (
     <div className="flex flex-col" style={{ width: AGENT_PANEL_W }}>
-      <header className="flex items-center gap-2 border-b border-border-hairline px-3 py-2.5">
+      <header className="flex items-center gap-2 px-3 pb-1 pt-2.5">
         {onBack && (
           <button
             onClick={onBack}
             aria-label="Back"
-            className="-ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+            className="-ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-bg-hover hover:text-fg-base"
           >
-            <ChevronLeft size={14} strokeWidth={2} />
+            <ChevronLeft size={14} strokeWidth={2} aria-hidden />
           </button>
         )}
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-sm font-semibold tracking-tight text-fg-base">
-            Launch agents
+            Start an agent
           </h2>
-          {/* Real counts beat a tagline: this is the one place that can tell you
-              how much of ARC's agent support your machine can actually run. */}
-          <p className="font-display text-2xs text-fg-subtle">
-            {ids.length} supported · {installed.size} on your PATH
+          <p className="font-display text-2xs text-fg-muted">
+            Coding agents run in a terminal {unit} and work on your files. {installed.size} of{' '}
+            {ids.length} installed.
           </p>
         </div>
       </header>
 
-      {/* Split by what this machine can actually run. On a real install that
-          is two or three agents against a dozen it isn't, so a single flat
-          list makes you hunt past the ones you can't use to reach the ones you
-          can. Splitting them means the common case needs no scrolling at all,
-          and the two groups get shapes that match their weight: your agents as
-          full rows naming the command they'll run, the rest as quiet chips. */}
-      {/* Fifteen agents overflow this box in every combination, so the fade is
-          unconditional: a hard clip mid-row reads as a rendering fault, a fade
-          reads as "more below". */}
+      {/* Installed first — that is the set the user is actually choosing from;
+          the rest each say how to get them. Fifteen agents overflow this box in
+          every combination, so the fade is unconditional: a hard clip mid-row
+          reads as a rendering fault, a fade reads as "more below". */}
       <div
         className={cn(
-          'scrollbar-thin max-h-[228px] overflow-y-auto px-3 pt-2.5',
+          'scrollbar-thin max-h-[236px] overflow-y-auto px-3 pt-2',
           '[mask-image:linear-gradient(to_bottom,black_calc(100%-16px),transparent)]',
         )}
       >
         {available.length > 0 && (
           <>
-            <SectionLabel>On your PATH</SectionLabel>
-            <div className="flex flex-col gap-1 pb-1">
-              {available.map((id) => (
-                <AgentRow
-                  key={id}
-                  id={id}
-                  active={id === selected}
-                  command={agentCommands[id] ?? AI_CLI_COMMANDS[id]}
-                  title={installed.get(id)!.path}
-                  onPick={pick}
-                />
-              ))}
+            <SectionLabel>Installed</SectionLabel>
+            <div className="flex flex-col gap-0.5 pb-2">
+              {available.map((id) => {
+                const custom = agentCommands[id];
+                return (
+                  <AgentRow
+                    key={id}
+                    id={id}
+                    active={id === selected}
+                    title={installed.get(id)!.path}
+                    hint={AGENT_INFO[id].about}
+                    // A customised command shows without opening the field below.
+                    aside={custom && custom !== AI_CLI_COMMANDS[id] ? custom : undefined}
+                    onPick={pick}
+                  />
+                );
+              })}
             </div>
           </>
         )}
 
-        <div className={cn(available.length > 0 && 'pt-2')}>
-          <SectionLabel>{available.length > 0 ? 'Also supported' : 'Supported agents'}</SectionLabel>
-          {available.length === 0 && (
-            // The empty case is the one that needs direction, not a shrug.
-            <p className="-mt-1 pb-2 font-display text-2xs text-fg-subtle">
-              None of these are on your PATH yet. Pick one to see the command it
-              needs, or install it and reopen this panel.
-            </p>
-          )}
-          <div className="grid grid-cols-2 gap-1 pb-1">
-            {missing.map((id) => (
-              <AgentChip key={id} id={id} active={id === selected} onPick={pick} />
-            ))}
-          </div>
+        <SectionLabel>Not installed</SectionLabel>
+        {available.length === 0 && (
+          // The empty case is the one that needs direction, not a shrug.
+          <p className="-mt-1 pb-2 font-display text-2xs leading-relaxed text-fg-muted">
+            Install one with the command under its name, then open this menu again.
+          </p>
+        )}
+        <div className="flex flex-col gap-0.5 pb-2">
+          {missing.map((id) => (
+            <AgentRow
+              key={id}
+              id={id}
+              active={id === selected}
+              title={`${AGENT_INFO[id].about}. ${AGENT_INFO[id].install}`}
+              hint={AGENT_INFO[id].install}
+              mono={AGENT_INFO[id].command}
+              onPick={pick}
+            />
+          ))}
         </div>
       </div>
 
       <div className="px-3 pt-3">
-        <SectionLabel>{tabbed ? 'Tabs' : 'Panes'}</SectionLabel>
+        <SectionLabel>How many</SectionLabel>
         <div className="flex items-stretch gap-1">
           {COUNTS.map((n) => {
             const on = n === count;
-            const hex = groupColorDef(AGENT_HUE[selected]).hex;
             return (
               <button
                 key={n}
                 onClick={() => setCount(n)}
                 aria-pressed={on}
                 aria-label={`${n} ${n === 1 ? unit : `${unit}s`}`}
-                style={on ? { backgroundColor: rgba(hex, 0.14), borderColor: rgba(hex, 0.42) } : undefined}
                 className={cn(
-                  'flex flex-1 flex-col items-center gap-1 rounded-lg border py-2',
+                  'flex flex-1 flex-col items-center gap-1 rounded-lg py-2',
                   'font-display text-2xs font-medium tabular-nums',
-                  'transition-all duration-150 ease-apple',
+                  'transition-colors duration-150',
                   on
-                    ? 'text-fg-base'
-                    : 'border-transparent text-fg-subtle hover:border-border-hairline hover:bg-surface-1 hover:text-fg-muted',
+                    ? 'bg-surface-3 text-fg-base'
+                    : 'bg-surface-1 text-fg-muted hover:bg-bg-hover hover:text-fg-base',
                 )}
               >
-                <span style={on ? { color: hex } : undefined}>
-                  <LayoutGlyph n={n} tabbed={tabbed} />
-                </span>
+                <LayoutGlyph n={n} tabbed={tabbed} />
                 {n}
               </button>
             );
           })}
         </div>
+        <p className="pt-1 font-display text-2xs text-fg-muted">
+          {count === 1
+            ? `One copy of ${label}, in a new ${unit}.`
+            : `${count} copies of ${label}, each in its own ${unit}.`}
+        </p>
       </div>
 
       <div className="px-3 pt-3">
-        <SectionLabel>Task</SectionLabel>
+        <SectionLabel>Task (optional)</SectionLabel>
         <input
           value={task}
           onChange={(e) => setTask(e.target.value)}
@@ -369,9 +374,9 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
           placeholder={count > 1 ? 'What should they all work on?' : 'What should it work on?'}
           aria-label="Task"
           className={cn(
-            'w-full rounded-lg border border-border-hairline bg-bg-base/50 px-2.5 py-1.5',
-            'font-display text-xs text-fg-base placeholder:text-fg-subtle/60',
-            'transition-colors focus:border-accent/45 focus:outline-none focus:shadow-focus',
+            'w-full rounded-lg bg-bg-base px-2.5 py-1.5',
+            'font-display text-xs text-fg-base placeholder:text-fg-subtle',
+            'focus:outline-none focus:ring-1 focus:ring-accent/50',
           )}
         />
 
@@ -383,24 +388,24 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
           disabled={!root}
           aria-pressed={isolate}
           className={cn(
-            'mt-1.5 flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left',
-            'transition-all duration-150 ease-apple disabled:opacity-40',
+            'mt-1.5 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left',
+            'transition-colors duration-150 disabled:opacity-40',
             isolate
-              ? 'border-accent/40 bg-accent/10 text-fg-base'
-              : 'border-border-hairline text-fg-muted hover:bg-surface-1 hover:text-fg-base',
+              ? 'bg-surface-3 text-fg-base'
+              : 'bg-surface-1 text-fg-muted hover:bg-bg-hover hover:text-fg-base',
           )}
         >
-          <GitBranch size={12} strokeWidth={2} className="shrink-0" />
+          <GitBranch size={12} strokeWidth={2} className="shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block font-display text-xs tracking-tight">
               {count > 1 ? 'Give each its own checkout' : 'Work in its own checkout'}
             </span>
-            <span className="block truncate font-display text-2xs text-fg-subtle">
+            <span className="block truncate font-display text-2xs text-fg-muted">
               {root
                 ? isolate
-                  ? 'A git worktree and branch per agent, cut from HEAD'
-                  : 'They share this working tree'
-                : 'Open a folder to isolate runs'}
+                  ? 'A separate copy on a new branch, so edits never collide'
+                  : 'Off: edits go straight into this folder'
+                : 'Open a git folder to use this'}
             </span>
           </span>
         </button>
@@ -416,11 +421,11 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
             }}
             disabled={isDefault}
             className={cn(
-              'mb-2 flex items-center gap-1 font-display text-2xs transition-colors',
-              isDefault ? 'cursor-default text-fg-subtle/35' : 'text-fg-subtle hover:text-fg-base',
+              'mb-1.5 flex items-center gap-1 font-display text-2xs text-fg-muted transition-colors',
+              isDefault ? 'cursor-default opacity-40' : 'hover:text-fg-base',
             )}
           >
-            <RotateCcw size={10} strokeWidth={2} />
+            <RotateCcw size={10} strokeWidth={2} aria-hidden />
             Reset
           </button>
         </div>
@@ -435,31 +440,28 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
           autoCorrect="off"
           aria-label="Start command"
           className={cn(
-            'w-full rounded-lg border border-border-hairline bg-bg-base/50 px-2.5 py-1.5',
-            'font-mono text-xs text-fg-base placeholder:text-fg-subtle/50',
-            'transition-colors focus:border-accent/45 focus:outline-none focus:shadow-focus',
+            'w-full rounded-lg bg-bg-base px-2.5 py-1.5',
+            'font-mono text-xs text-fg-base placeholder:text-fg-subtle',
+            'focus:outline-none focus:ring-1 focus:ring-accent/50',
           )}
         />
       </div>
 
       <div className="p-3">
-        <button
-          onClick={launch}
-          disabled={!runnable}
-          className={cn(
-            'flex w-full items-center justify-center rounded-lg border border-border-subtle py-2',
-            'bg-surface-2 font-display text-xs font-medium tracking-tight text-fg-base',
-            'transition-all duration-150 ease-apple',
-            'hover:border-border-subtle hover:bg-surface-3 active:scale-[0.99]',
-            'disabled:pointer-events-none disabled:opacity-40',
-          )}
-        >
-          Launch {count} {label} {count === 1 ? unit : `${unit}s`}
-        </button>
+        <Button variant="primary" onClick={launch} disabled={!runnable} className="w-full">
+          Start {count} {label} {count === 1 ? unit : `${unit}s`}
+        </Button>
         {!found && (
           // Direction, not an apology — say what to do about it.
-          <p className="pt-1.5 text-center font-display text-2xs text-fg-subtle">
-            Not on your PATH. Install it, or edit the command above.
+          <p className="pt-1.5 text-center font-display text-2xs leading-relaxed text-fg-muted">
+            {label} isn&rsquo;t installed yet, so this will fail.{' '}
+            {info.command ? (
+              <>
+                Install it with <code className="font-mono">{info.install}</code>.
+              </>
+            ) : (
+              `${info.install}.`
+            )}
           </p>
         )}
       </div>
@@ -467,38 +469,23 @@ export function AgentLauncher({ detected, onBack, onDone }: Props) {
   );
 }
 
-/** Tint applied to a selected agent, in that agent's own hue. Shared so a row
- *  and a chip highlight identically despite their different shapes. */
-function selectedStyle(id: AiCliId): React.CSSProperties {
-  const hex = groupColorDef(AGENT_HUE[id]).hex;
-  return { backgroundColor: rgba(hex, 0.14), borderColor: rgba(hex, 0.42) };
-}
-
-/** The hue dot every agent carries — solid once it's on PATH, hollow while it
- *  is only supported. Same mark the tab-group chips use. */
-function AgentDot({ id, filled }: { id: AiCliId; filled: boolean }) {
-  const hex = groupColorDef(AGENT_HUE[id]).hex;
-  return (
-    <span
-      className="h-2 w-2 shrink-0 rounded-full"
-      style={filled ? { background: hex } : { boxShadow: `inset 0 0 0 1.5px ${rgba(hex, 0.55)}` }}
-    />
-  );
-}
-
-/** An installed agent: a full-width row that also names the command it runs,
- *  so a customised one shows its override without opening the field below. */
+/** One agent in the list: its name and a quiet second line — what it is when
+ *  installed, how to install it when not. */
 function AgentRow({
   id,
   active,
-  command,
   title,
+  hint,
+  aside,
+  mono,
   onPick,
 }: {
   id: AiCliId;
   active: boolean;
-  command: string;
   title: string;
+  hint: string;
+  aside?: string;
+  mono?: boolean;
   onPick: (id: AiCliId) => void;
 }) {
   return (
@@ -506,58 +493,28 @@ function AgentRow({
       onClick={() => onPick(id)}
       aria-pressed={active}
       title={title}
-      style={active ? selectedStyle(id) : undefined}
       className={cn(
-        'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left',
-        'transition-all duration-150 ease-apple',
+        'flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-150',
         active
-          ? 'text-fg-base'
-          : 'border-transparent text-fg-muted hover:border-border-hairline hover:bg-surface-1 hover:text-fg-base',
+          ? 'bg-surface-3 text-fg-base'
+          : 'text-fg-muted hover:bg-bg-hover hover:text-fg-base',
       )}
     >
-      <AgentDot id={id} filled />
-      <span className="flex-1 truncate font-display text-xs tracking-tight">{AI_CLIS[id]}</span>
-      <span className="shrink-0 truncate font-mono text-2xs text-fg-subtle">{command}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-display text-xs tracking-tight">{AI_CLIS[id]}</span>
+        <span
+          className={cn('block truncate text-2xs text-fg-muted', mono ? 'font-mono' : 'font-display')}
+        >
+          {hint}
+        </span>
+      </span>
+      {aside && (
+        <span className="max-w-[40%] shrink-0 truncate font-mono text-2xs text-fg-muted">{aside}</span>
+      )}
     </button>
   );
 }
 
-/** A supported-but-absent agent: compact, quieter, two to a row. */
-function AgentChip({
-  id,
-  active,
-  onPick,
-}: {
-  id: AiCliId;
-  active: boolean;
-  onPick: (id: AiCliId) => void;
-}) {
-  return (
-    <button
-      onClick={() => onPick(id)}
-      aria-pressed={active}
-      title={`${AI_CLIS[id]} — not on your PATH`}
-      style={active ? selectedStyle(id) : undefined}
-      className={cn(
-        'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left',
-        'font-display text-xs tracking-tight transition-all duration-150 ease-apple',
-        active
-          ? 'text-fg-base'
-          : 'border-transparent text-fg-subtle hover:border-border-hairline hover:bg-surface-1 hover:text-fg-muted',
-      )}
-    >
-      <AgentDot id={id} filled={false} />
-      <span className="flex-1 truncate">{AI_CLIS[id]}</span>
-    </button>
-  );
-}
-
-/** ARC's section label: small caps, wide tracking, quiet. Matches the launcher
- *  (`EmptyWorkspace`) so the two surfaces read as one system. */
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-2 font-display text-2xs font-semibold uppercase tracking-[0.14em] text-fg-subtle/80">
-      {children}
-    </div>
-  );
+  return <div className="mb-1.5 font-display text-2xs font-medium text-fg-muted">{children}</div>;
 }

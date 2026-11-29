@@ -142,7 +142,7 @@ export function MergeView({ filePath, mergeRoot }: Props) {
       {/* ── Header ── */}
       <div className="flex shrink-0 items-center gap-2 border-b border-border-hairline px-3 py-1.5">
         <span className="truncate font-mono text-sm text-fg-base">{fileName}</span>
-        <span className="ml-1 shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-sans text-2xs text-fg-subtle">
+        <span className="ml-1 shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-sans text-2xs text-fg-muted">
           Merge
         </span>
         {total > 0 && (
@@ -175,20 +175,26 @@ export function MergeView({ filePath, mergeRoot }: Props) {
             onClick={() => void load()}
             disabled={loading || busy}
             title="Re-read the file from disk"
+            aria-label="Re-read the file from disk"
             className="flex h-6 w-6 items-center justify-center rounded text-fg-muted transition-all hover:bg-surface-2 hover:text-fg-base disabled:opacity-40"
           >
-            <RefreshCw size={12} className={loading ? 'animate-spin-slow' : ''} />
+            <RefreshCw size={12} className={loading ? 'animate-spin-slow motion-reduce:animate-none' : ''} />
           </button>
         </div>
       </div>
 
+      <div role="status" aria-live="polite" className="sr-only">
+        {loading ? 'Loading file' : total > 0 ? `${resolved} of ${total} conflicts resolved` : ''}
+      </div>
+
       {/* ── Error banner ── */}
       {error && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-border-hairline bg-status-err/10 px-3 py-1.5 font-sans text-xs text-status-err">
+        <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-border-hairline bg-status-err/10 px-3 py-1.5 font-sans text-xs text-status-err">
           <span className="flex-1 truncate">{error}</span>
           <button
             type="button"
             onClick={() => setError(null)}
+            aria-label="Dismiss error"
             className="shrink-0 hover:opacity-70"
           >
             <X size={12} />
@@ -200,14 +206,14 @@ export function MergeView({ filePath, mergeRoot }: Props) {
       <div className="flex-1 overflow-auto">
         {loading && (
           <div className="flex h-32 items-center justify-center text-fg-subtle">
-            <RefreshCw size={14} className="animate-spin-slow" />
+            <RefreshCw size={14} className="animate-spin-slow motion-reduce:animate-none" aria-hidden />
           </div>
         )}
 
         {!loading && text != null && total === 0 && (
-          <div className="flex h-32 flex-col items-center justify-center gap-1 font-sans text-xs text-fg-subtle">
+          <div className="flex h-32 flex-col items-center justify-center gap-1 font-sans text-xs text-fg-muted">
             <span>No conflict markers in this file.</span>
-            <span className="text-fg-subtle/70">
+            <span className="text-fg-muted">
               It may already be resolved — stage it from Source Control.
             </span>
           </div>
@@ -245,7 +251,8 @@ function ContextBlock({ lines }: { lines: string[] }) {
           <button
             type="button"
             onClick={() => setExpanded(false)}
-            className="flex w-full items-center gap-1.5 bg-surface-1 px-2 py-0.5 font-sans text-2xs text-fg-subtle hover:text-fg-base"
+            aria-expanded
+            className="flex w-full items-center gap-1.5 bg-surface-1 px-2 py-0.5 font-sans text-2xs text-fg-muted hover:text-fg-base"
           >
             <ChevronDown size={10} strokeWidth={2} />
             collapse {lines.length} unchanged lines
@@ -267,7 +274,8 @@ function ContextBlock({ lines }: { lines: string[] }) {
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="flex w-full items-center gap-1.5 bg-surface-1 px-2 py-0.5 font-sans text-2xs text-fg-subtle hover:text-fg-base"
+        aria-expanded={false}
+        className="flex w-full items-center gap-1.5 bg-surface-1 px-2 py-0.5 font-sans text-2xs text-fg-muted hover:text-fg-base"
       >
         <ChevronRight size={10} strokeWidth={2} />
         {hidden} unchanged lines
@@ -286,8 +294,8 @@ function Line({ text, tone }: { text: string; tone?: 'ours' | 'theirs' }) {
     <div
       className={cn(
         'min-h-[19px] whitespace-pre-wrap break-all px-3 font-mono text-sm leading-[19px] text-fg-base/85',
-        tone === 'ours' && 'bg-sky-500/[0.12]',
-        tone === 'theirs' && 'bg-amber-500/[0.12]',
+        tone === 'ours' && 'bg-accent/[0.12]',
+        tone === 'theirs' && 'bg-status-warn/[0.12]',
       )}
     >
       {text || ' '}
@@ -326,12 +334,12 @@ function ConflictBlock({ seg, choice, onChoose, onClear }: ConflictProps) {
       {/* Action bar */}
       <div className="flex items-center gap-1.5 bg-surface-2 px-2 py-1">
         {choice ? (
-          <Check size={11} strokeWidth={2.5} className="shrink-0 text-status-ok" />
+          <Check size={11} strokeWidth={2.5} className="shrink-0 text-status-ok" aria-hidden />
         ) : (
-          <AlertTriangle size={11} strokeWidth={2} className="shrink-0 text-status-warn" />
+          <AlertTriangle size={11} strokeWidth={2} className="shrink-0 text-status-warn" aria-hidden />
         )}
-        <span className="flex-1 truncate font-mono text-xs text-fg-subtle/70">
-          conflict {seg.index + 1}
+        <span className="flex-1 truncate font-display text-xs text-fg-muted">
+          Conflict {seg.index + 1}
           {choice && ` — kept ${describe(choice)}`}
         </span>
         <Pick label="Ours" active={choice?.kind === 'ours'} onClick={() => onChoose({ kind: 'ours' })} />
@@ -345,6 +353,7 @@ function ConflictBlock({ seg, choice, onChoose, onClear }: ConflictProps) {
           type="button"
           onClick={startEditing}
           title="Edit the merged result by hand"
+          aria-pressed={choice?.kind === 'custom'}
           className={cn(
             'flex items-center gap-1 rounded px-2 py-0.5 font-sans text-2xs transition',
             choice?.kind === 'custom'
@@ -372,6 +381,7 @@ function ConflictBlock({ seg, choice, onChoose, onClear }: ConflictProps) {
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            aria-label={`Merged result for conflict ${seg.index + 1}`}
             spellCheck={false}
             rows={Math.min(24, Math.max(4, draft.split('\n').length + 1))}
             className="w-full resize-y rounded border border-border-subtle bg-bg-base px-2 py-1.5 font-mono text-sm leading-[19px] text-fg-base focus:border-accent/45 focus:outline-none"
@@ -438,6 +448,7 @@ function Pick({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         'rounded px-2 py-0.5 font-sans text-2xs transition',
         active
@@ -461,11 +472,11 @@ function Side({
 }) {
   return (
     <div className="min-w-0 flex-1">
-      <div className="truncate px-3 py-1 font-sans text-2xs uppercase tracking-widest text-fg-subtle/60">
-        {tone === 'ours' ? 'ours' : 'theirs'} · {label}
+      <div className="truncate px-3 py-1 font-sans text-2xs text-fg-muted">
+        {tone === 'ours' ? 'Ours' : 'Theirs'} · {label}
       </div>
       {lines.length === 0 ? (
-        <div className="px-3 py-1 font-sans text-2xs italic text-fg-subtle/60">
+        <div className="px-3 py-1 font-sans text-2xs italic text-fg-muted">
           (nothing on this side)
         </div>
       ) : (
@@ -482,7 +493,8 @@ function BaseBlock({ lines }: { lines: string[] }) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-1.5 bg-surface-1 px-2 py-0.5 font-sans text-2xs text-fg-subtle hover:text-fg-base"
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 bg-surface-1 px-2 py-0.5 font-sans text-2xs text-fg-muted hover:text-fg-base"
       >
         {open ? <ChevronDown size={10} strokeWidth={2} /> : <ChevronRight size={10} strokeWidth={2} />}
         common ancestor ({lines.length} {lines.length === 1 ? 'line' : 'lines'})

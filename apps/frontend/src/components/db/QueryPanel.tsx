@@ -36,8 +36,9 @@ export function QueryPanel(props: Props) {
   );
 
   return (
-    <div className="flex w-72 shrink-0 flex-col border-l border-edge-1 bg-bg-panel/40">
+    <div className="flex w-72 shrink-0 flex-col bg-bg-chrome">
       <ToolWindowHeader
+        tabsLabel="Query lists"
         actions={
           <>
             {tab === 'history' && history.length > 0 && (
@@ -56,14 +57,14 @@ export function QueryPanel(props: Props) {
       </ToolWindowHeader>
       <div className="border-b border-edge-1 p-2">
         <label className="flex h-6 items-center gap-1.5 rounded bg-surface-1 px-2 ring-1 ring-inset ring-edge-1 focus-within:ring-accent/50">
-          <Search size={11} className="shrink-0 text-fg-subtle" />
+          <Search size={11} className="shrink-0 text-fg-subtle" aria-hidden />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search"
             aria-label="Search queries"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent font-mono text-xs text-fg-base placeholder:font-display placeholder:text-fg-subtle/70 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent font-mono text-xs text-fg-base placeholder:font-display placeholder:text-fg-subtle focus:outline-none"
           />
         </label>
       </div>
@@ -71,7 +72,7 @@ export function QueryPanel(props: Props) {
         {tab === 'history' ? (
           <>
             {shownHistory.length === 0 && (
-              <p className="px-3 py-3 font-display text-xs text-fg-subtle">
+              <p className="px-3 py-3 font-display text-xs text-fg-muted">
                 {history.length === 0 ? 'No queries run yet.' : 'No matches.'}
               </p>
             )}
@@ -85,7 +86,7 @@ export function QueryPanel(props: Props) {
                   className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:shadow-focus"
                 >
                   <span className="line-clamp-2 break-all font-mono text-xs text-fg-base/85">{h.sql}</span>
-                  <span className="mt-0.5 flex gap-2 font-mono text-2xs tabular-nums text-fg-subtle">
+                  <span className="mt-0.5 flex gap-2 font-mono text-2xs tabular-nums text-fg-muted">
                     <span>{new Date(h.executed_at).toLocaleString()}</span>
                     <span>{h.duration_ms} ms</span>
                     {h.error ? (
@@ -98,7 +99,7 @@ export function QueryPanel(props: Props) {
                   </span>
                 </button>
                 <span className="shrink-0 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
-                  <ToolButton icon={X} label="Delete" onClick={() => props.onDeleteHistory(h)} />
+                  <ToolButton icon={X} label="Delete from history" onClick={() => props.onDeleteHistory(h)} />
                 </span>
               </div>
             ))}
@@ -106,7 +107,7 @@ export function QueryPanel(props: Props) {
         ) : (
           <>
             {shownSaved.length === 0 && (
-              <p className="px-3 py-3 font-display text-xs leading-relaxed text-fg-subtle">
+              <p className="px-3 py-3 font-display text-xs leading-relaxed text-fg-muted">
                 {saved.length === 0
                   ? 'No saved queries. Use Save in the editor toolbar to keep one here.'
                   : 'No matches.'}
@@ -156,7 +157,7 @@ function SavedRow({
             aria-label="Saved query name"
             className={cn(inputCls, 'h-6 min-w-0 flex-1 font-display')}
           />
-          <Check size={11} className="shrink-0 text-fg-subtle" />
+          <Check size={11} className="shrink-0 text-fg-subtle" aria-hidden />
         </div>
       ) : (
         <button
@@ -169,14 +170,14 @@ function SavedRow({
             <Bookmark size={11} className="shrink-0 text-accent-bright" />
             <span className="truncate font-display text-xs font-medium text-fg-base">{query.name}</span>
           </span>
-          <span className="mt-0.5 line-clamp-2 break-all font-mono text-2xs text-fg-subtle">{query.sql}</span>
+          <span className="mt-0.5 line-clamp-2 break-all font-mono text-2xs text-fg-muted">{query.sql}</span>
         </button>
       )}
       {!renaming && (
         <span className="flex shrink-0 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
-          <ToolButton icon={Pencil} label="Rename" onClick={() => setRenaming(true)} />
-          <ToolButton icon={Save} label="Replace with the editor's SQL" onClick={() => onOverwriteSaved(query)} />
-          <ToolButton icon={Trash2} label="Delete" onClick={() => onDeleteSaved(query)} />
+          <ToolButton icon={Pencil} label={`Rename ${query.name}`} onClick={() => setRenaming(true)} />
+          <ToolButton icon={Save} label={`Replace ${query.name} with the editor's SQL`} onClick={() => onOverwriteSaved(query)} />
+          <ToolButton icon={Trash2} label={`Delete ${query.name}`} onClick={() => onDeleteSaved(query)} />
         </span>
       )}
     </div>

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, File, FilePlus, FolderPlus, Search } from 'lucide-react';
 import { fsListFiles, fsWriteFile, fsCreateDir, isTauri, type FileItem } from '../lib/tauri';
 import { useFiles } from '../state/files';
 import { useSettings } from '../state/settings';
 import { useWorkspace } from '../state/workspace';
 import { cn } from '../lib/cn';
+import { useFocusTrap } from '../lib/focus';
+import { pathBasename } from '../lib/remote';
 
 interface Props {
   open: boolean;
@@ -22,6 +24,9 @@ export function SearchPalette({ open, onClose }: Props) {
   const [selected, setSelected] = useState(0);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  useFocusTrap(dialogRef, open);
   const root = useFiles((s) => s.root);
   const openFile = useWorkspace((s) => s.openFile);
   const ignoreDirs = useSettings((s) => s.searchIgnoreDirs);
@@ -148,6 +153,10 @@ export function SearchPalette({ open, onClose }: Props) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Quick open"
         onClick={(e) => e.stopPropagation()}
         className="material-sheet mt-[14vh] flex w-[680px] max-w-[92vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
@@ -158,31 +167,41 @@ export function SearchPalette({ open, onClose }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="search files by name…"
-            className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={total ? `${listId}-${selected}` : undefined}
+            aria-label="Search files by name"
+            placeholder="Search files by name…"
+            className="flex-1 bg-transparent font-display text-base text-fg-base placeholder:text-fg-muted focus:outline-none"
             autoComplete="off"
             spellCheck={false}
           />
           {loading && (
-            <span className="h-1 w-1 animate-pulse-soft rounded-full bg-accent" />
+            <span role="status" aria-label="Searching" className="h-1 w-1 animate-pulse-soft rounded-full bg-accent" />
           )}
-          <kbd className="font-mono text-2xs text-fg-subtle">esc</kbd>
+          <kbd className="font-mono text-2xs text-fg-muted">esc</kbd>
         </div>
 
-        <div className="max-h-[480px] overflow-y-auto py-1">
+        <div id={listId} role="listbox" aria-label="Files" className="max-h-[480px] overflow-y-auto py-1">
           {!query.trim() && (
-            <div className="px-4 py-6 text-center font-display text-xs italic text-fg-subtle">
-              type to search files in {root ?? 'the workspace'}
+            <div className="px-4 py-6 text-center font-display text-xs text-fg-muted">
+              Type a file name to search {root ? pathBasename(root) : 'the workspace'}
             </div>
           )}
           {query.trim() && !loading && visible.length === 0 && !creatable && (
-            <div className="px-4 py-6 text-center font-display text-xs italic text-fg-subtle">
-              no matches for “{query}”
+            <div className="px-4 py-6 text-center font-display text-xs text-fg-muted">
+              No files match “{query}”
             </div>
           )}
           {visible.map((hit, idx) => (
             <button
               key={hit.path}
+              id={`${listId}-${idx}`}
+              role="option"
+              aria-selected={idx === selected}
+              tabIndex={-1}
               onMouseEnter={() => setSelected(idx)}
               onClick={() => pick(hit)}
               className={cn(
@@ -196,7 +215,7 @@ export function SearchPalette({ open, onClose }: Props) {
               <span className="shrink-0 truncate font-display text-sm font-medium text-fg-base/90">
                 {hit.name}
               </span>
-              <span className="truncate font-mono text-2xs text-fg-subtle">
+              <span className="truncate font-mono text-2xs text-fg-muted">
                 {parentDir(hit.rel)}
               </span>
               {idx === selected && (
@@ -215,6 +234,10 @@ export function SearchPalette({ open, onClose }: Props) {
               ).map(({ idx, Icon, verb, run }) => (
                 <button
                   key={verb}
+                  id={`${listId}-${idx}`}
+                  role="option"
+                  aria-selected={idx === selected}
+                  tabIndex={-1}
                   onMouseEnter={() => setSelected(idx)}
                   onClick={() => void run()}
                   className={cn(
@@ -238,7 +261,7 @@ export function SearchPalette({ open, onClose }: Props) {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-subtle">
+        <div className="flex items-center justify-between border-t border-border-hairline px-3.5 py-1.5 font-display text-2xs text-fg-muted">
           <span>
             <kbd className="font-mono">↑↓</kbd> select · <kbd className="font-mono">return</kbd> open · <kbd className="font-mono">esc</kbd> close
           </span>

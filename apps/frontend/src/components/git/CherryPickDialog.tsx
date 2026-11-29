@@ -10,6 +10,7 @@ import {
 import { useFiles } from '../../state/files';
 import { useGitUi } from '../../state/gitUi';
 import { cn } from '../../lib/cn';
+import { useFocusTrap } from '../../lib/focus';
 
 /**
  * Cherry-pick across branches. Opens with a target commit pre-selected via
@@ -101,16 +102,23 @@ export function CherryPickDialog() {
     }
   };
 
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(sheetRef, !!target);
   if (!target) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim-2"
       onClick={() => !running && close()}
     >
       <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-label="Cherry-pick to branch"
         onClick={(e) => e.stopPropagation()}
-        className="material-sheet mt-[12vh] flex w-[520px] max-w-[92vw] animate-sheet-in flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
+        className="material-sheet mt-[12vh] flex w-[520px] max-w-[92vw] animate-sheet-in motion-reduce:animate-none flex-col overflow-hidden rounded-window shadow-sheet ring-1 ring-edge-2"
       >
         <div className="flex items-center justify-between border-b border-border-hairline px-4 py-2.5">
           <div className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-fg-base">
@@ -120,16 +128,16 @@ export function CherryPickDialog() {
           <button
             onClick={() => !running && close()}
             disabled={running}
-            title="Close (esc)"
-            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-50"
+            title="Close (esc)" aria-label="Close"
+            className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg-base disabled:opacity-50"
           >
             <X size={11} strokeWidth={2.2} />
           </button>
         </div>
 
         <div className="border-b border-border-hairline px-4 py-2">
-          <div className="font-display text-2xs uppercase tracking-wider text-fg-subtle">
-            commit
+          <div className="font-display text-2xs text-fg-muted">
+            Commit
           </div>
           <div className="mt-1 flex items-center gap-2">
             <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-fg-base">
@@ -148,7 +156,8 @@ export function CherryPickDialog() {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="filter branches…"
-            className="flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-subtle focus:outline-none"
+            aria-label="Filter branches"
+            className="flex-1 bg-transparent font-display text-sm text-fg-base placeholder:text-fg-muted focus:outline-none"
             autoComplete="off"
             spellCheck={false}
           />
@@ -156,12 +165,12 @@ export function CherryPickDialog() {
 
         <div className="max-h-[40vh] overflow-y-auto py-1">
           {loading && (
-            <div className="px-4 py-4 text-center font-display text-xs italic text-fg-subtle">
+            <div className="px-4 py-4 text-center font-display text-xs italic text-fg-muted">
               loading branches…
             </div>
           )}
           {!loading && visible.length === 0 && (
-            <div className="px-4 py-4 text-center font-display text-xs italic text-fg-subtle">
+            <div className="px-4 py-4 text-center font-display text-xs italic text-fg-muted">
               {filter ? `no branches match "${filter}"` : 'no local branches found'}
             </div>
           )}
@@ -185,29 +194,29 @@ export function CherryPickDialog() {
                 {b.name}
               </span>
               {b.current && (
-                <span className="rounded bg-accent-soft px-1 font-mono text-2xs text-accent">
-                  current
+                <span className="rounded bg-accent-soft px-1 font-display text-2xs text-accent">
+                  Current
                 </span>
               )}
               {b.upstream && (
-                <span className="font-mono text-2xs text-fg-subtle">→ {b.upstream}</span>
+                <span className="font-mono text-2xs text-fg-muted">→ {b.upstream}</span>
               )}
             </button>
           ))}
         </div>
 
         {err && (
-          <div className="border-t border-border-hairline bg-red-500/[0.06] px-4 py-2 font-mono text-xs text-red-300">
+          <div className="border-t border-border-hairline bg-status-err/[0.06] px-4 py-2 font-mono text-xs text-status-err">
             {err}
-            <div className="mt-1 text-2xs text-red-300/70">
+            <div className="mt-1 text-2xs text-status-err/70">
               On conflict, resolve it in the side-by-side diff view, then run{' '}
               <span className="font-mono">git cherry-pick --continue</span> in a terminal.
             </div>
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base/30 px-4 py-2">
-          <div className="font-display text-2xs text-fg-subtle">
+        <div className="flex items-center justify-between border-t border-border-hairline bg-bg-base px-4 py-2">
+          <div className="font-display text-2xs text-fg-muted">
             checkout target → cherry-pick → stay on target
           </div>
           <div className="flex items-center gap-2">

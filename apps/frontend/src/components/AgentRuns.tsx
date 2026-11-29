@@ -33,6 +33,8 @@ import { askConfirm, askText } from '../state/confirm';
 import { toast, toastError } from '../state/toast';
 import { HunkBlock, parseDiff } from './DiffView';
 import { Select } from './Select';
+import { EmptyState, ErrorNote } from './ui';
+import { friendlyError } from '../lib/friendlyError';
 
 /**
  * Agent runs: every race `createRaceWorktrees` started, side by side.
@@ -78,7 +80,7 @@ export function AgentRuns() {
   const [groups, setGroups] = useState<RaceGroup[] | null>(null);
   const [stats, setStats] = useState<Record<string, StatsEntry>>({});
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
 
   const seq = useRef(0);
@@ -102,7 +104,7 @@ export function AgentRuns() {
       );
       if (mine === seq.current) setStats(Object.fromEntries(entries));
     } catch (err) {
-      if (mine === seq.current) setError(errorText(err));
+      if (mine === seq.current) setError(err);
     } finally {
       if (mine === seq.current) setLoading(false);
     }
@@ -116,13 +118,15 @@ export function AgentRuns() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-border-hairline px-3 py-1.5">
+      <div className="flex shrink-0 items-baseline justify-between gap-2 bg-bg-chrome px-3 py-1.5">
         <div className="flex items-baseline gap-2">
           <span className="font-display text-xs font-medium tracking-tight text-fg-base">
             Agent runs
           </span>
-          <span className="font-mono text-2xs tabular-nums text-fg-subtle">
-            {groups ? `${groups.length} race${groups.length === 1 ? '' : 's'}` : ''}
+          <span role="status" className="font-display text-2xs tabular-nums text-fg-muted">
+            {groups
+              ? `${groups.length} launch${groups.length === 1 ? '' : 'es'} with separate checkouts`
+              : ''}
           </span>
         </div>
         <button
@@ -132,26 +136,27 @@ export function AgentRuns() {
           aria-label="Refresh agent runs"
           className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
         >
-          <RefreshCw size={11} strokeWidth={2} className={cn(loading && 'animate-spin')} />
+          <RefreshCw
+            size={11}
+            strokeWidth={2}
+            aria-hidden
+            className={cn(loading && 'animate-spin motion-reduce:animate-none')}
+          />
         </button>
       </div>
 
-      {error && (
-        <p className="border-b border-border-hairline bg-red-900/20 px-3 py-1.5 font-sans text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      {error != null && <ErrorNote error={error} onDismiss={() => setError(null)} className="m-2" />}
 
       {!root ? (
         <Empty title="No folder open" body="Open a git repository to see its agent runs." />
       ) : groups && groups.length === 0 ? (
         <Empty
           title="No agent runs"
-          body="Launch agents with “Give each its own checkout” and their worktrees appear here to compare."
+          body="Start agents with “Give each its own checkout” on, and their results show up here side by side so you can keep the best one."
         />
       ) : (
         <div className="flex min-h-0 flex-1">
-          <ul className="w-[380px] shrink-0 overflow-y-auto border-r border-border-hairline">
+          <ul className="w-[380px] shrink-0 overflow-y-auto bg-bg-chrome">
             {groups?.map((g) => (
               <GroupBlock
                 key={g.id}
@@ -174,19 +179,13 @@ export function AgentRuns() {
 }
 
 function Empty({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-8 text-center">
-      <Trophy size={18} strokeWidth={1.6} className="text-fg-subtle" />
-      <p className="font-display text-xs text-fg-muted">{title}</p>
-      <p className="max-w-sm font-display text-2xs leading-relaxed text-fg-subtle">{body}</p>
-    </div>
-  );
+  return <EmptyState icon={Trophy} title={title} body={body} className="min-h-0 flex-1" />;
 }
 
 const STATUS_LABEL: Record<RunStatus, { text: string; tone: string }> = {
   running: { text: 'running', tone: 'text-accent-bright' },
   waiting: { text: 'waiting on you', tone: 'text-status-warn' },
-  exited: { text: 'exited', tone: 'text-fg-subtle' },
+  exited: { text: 'exited', tone: 'text-fg-muted' },
 };
 
 function GroupBlock({
@@ -205,12 +204,17 @@ function GroupBlock({
   onChanged: () => void;
 }) {
   return (
-    <li className={cn('border-b border-border-hairline', selected && 'bg-surface-1/60')}>
-      <button type="button" onClick={onSelect} className="block w-full px-3 pb-1 pt-2 text-left">
+    <li className={cn('mb-px', selected && 'bg-surface-1')}>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={selected || undefined}
+        className="block w-full px-3 pb-1 pt-2 text-left"
+      >
         <p className="truncate font-display text-xs text-fg-base" title={group.label}>
           {group.label}
         </p>
-        <p className="truncate font-mono text-2xs text-fg-subtle">
+        <p className="truncate font-display text-2xs text-fg-muted">
           {[
             group.agent,
             group.baseBranch ? `from ${group.baseBranch}` : 'no base branch',
@@ -227,15 +231,15 @@ function GroupBlock({
           const label = STATUS_LABEL[status];
           return (
             <li key={run.path} className="group/run flex items-center gap-2 px-3 py-1">
-              <span className={cn('shrink-0 font-mono text-2xs', label.tone)} title={label.text}>
+              <span className={cn('shrink-0 text-2xs', label.tone)} aria-hidden>
                 ●
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-display text-xs text-fg-base/90">
+                <p className="truncate font-display text-xs text-fg-base">
                   {tab?.title ?? `${group.agent ?? 'Agent'} ${run.index}`}
-                  <span className={cn('ml-1.5 font-mono text-2xs', label.tone)}>{label.text}</span>
+                  <span className={cn('ml-1.5 font-display text-2xs', label.tone)}>{label.text}</span>
                 </p>
-                <p className="truncate font-mono text-2xs text-fg-subtle" title={run.path}>
+                <p className="truncate font-mono text-2xs text-fg-muted" title={run.path}>
                   {run.branch} ·{' '}
                   {run.prunable ? (
                     'checkout missing'
@@ -243,7 +247,7 @@ function GroupBlock({
                     'reading…'
                   ) : 'error' in s ? (
                     <span className="text-status-err" title={s.error}>
-                      unreadable
+                      couldn&rsquo;t read
                     </span>
                   ) : (
                     <>
@@ -259,7 +263,7 @@ function GroupBlock({
                   )}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-0.5 opacity-60 group-hover/run:opacity-100">
+              <div className="flex shrink-0 items-center gap-0.5 opacity-60 focus-within:opacity-100 group-hover/run:opacity-100">
                 {group.baseBranch && !run.prunable && (
                   <IconButton
                     label={`Merge into ${group.baseBranch}`}
@@ -269,7 +273,7 @@ function GroupBlock({
                   </IconButton>
                 )}
                 <IconButton
-                  label="Remove this worktree and branch"
+                  label="Delete this run (its checkout and branch)"
                   onClick={() => void removeRuns(group, [run]).finally(onChanged)}
                 >
                   <Trash2 size={11} strokeWidth={2} />
@@ -298,7 +302,7 @@ function IconButton({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg-base"
+      className="rounded p-1 text-fg-subtle transition-colors hover:bg-bg-hover hover:text-fg-base"
     >
       {children}
     </button>
@@ -315,7 +319,7 @@ function Compare({ group, stats }: { group: RaceGroup; stats: Record<string, Sta
   const [files, setFiles] = useState<NumstatSummary | null>(null);
   const [file, setFile] = useState<string | null>(null);
   const [diff, setDiff] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const options = [
     ...(group.baseBranch ? [{ value: BASE, label: `${group.baseBranch} (base)` }] : []),
@@ -347,7 +351,7 @@ function Compare({ group, stats }: { group: RaceGroup; stats: Record<string, Sta
         setFiles(summary);
         setFile(summary.files[0]?.path ?? null);
       })
-      .catch((e) => live && setError(errorText(e)));
+      .catch((e) => live && setError(e));
     return () => {
       live = false;
     };
@@ -359,7 +363,7 @@ function Compare({ group, stats }: { group: RaceGroup; stats: Record<string, Sta
     let live = true;
     gitDiffTrees(group.repo, from, to, file, false)
       .then((text) => live && setDiff(text))
-      .catch((e) => live && setError(errorText(e)));
+      .catch((e) => live && setError(e));
     return () => {
       live = false;
     };
@@ -370,38 +374,40 @@ function Compare({ group, stats }: { group: RaceGroup; stats: Record<string, Sta
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border-hairline px-3 py-1.5">
+      <div className="flex shrink-0 items-center gap-2 px-3 py-1.5">
         <Select value={left} options={options} onChange={setLeft} ariaLabel="Compare from" mono size="compact" className="w-56" />
-        <span className="font-display text-2xs text-fg-subtle">→</span>
+        <span className="font-display text-2xs text-fg-subtle" aria-hidden>
+          →
+        </span>
         <Select value={right} options={options} onChange={setRight} ariaLabel="Compare to" mono size="compact" className="w-56" />
         {files && (
-          <span className="ml-auto font-mono text-2xs tabular-nums text-fg-subtle">
+          <span className="ml-auto font-display text-2xs tabular-nums text-fg-muted">
             {files.files.length} files <span className="text-status-ok">+{files.insertions}</span>{' '}
             <span className="text-status-err">−{files.deletions}</span>
           </span>
         )}
       </div>
 
-      {error && (
-        <p className="border-b border-border-hairline bg-red-900/20 px-3 py-1.5 font-sans text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      <span role="status" className="sr-only">
+        {files ? `${files.files.length} file${files.files.length === 1 ? '' : 's'} differ` : ''}
+      </span>
+      {error != null && <ErrorNote error={error} className="mx-3 mb-1.5" />}
 
       <div className="flex min-h-0 flex-1">
-        <ul className="w-56 shrink-0 overflow-y-auto border-r border-border-hairline py-1">
+        <ul className="w-56 shrink-0 overflow-y-auto bg-bg-chrome py-1">
           {!from || !to ? (
-            <li className="px-3 py-1 font-mono text-2xs text-fg-subtle">
-              {left === right ? 'pick two different sides' : 'reading checkouts…'}
+            <li className="px-3 py-1 font-display text-2xs text-fg-muted">
+              {left === right ? 'Pick two different sides to compare.' : 'Reading…'}
             </li>
           ) : files?.files.length === 0 ? (
-            <li className="px-3 py-1 font-mono text-2xs text-fg-subtle">identical</li>
+            <li className="px-3 py-1 font-display text-2xs text-fg-muted">No differences.</li>
           ) : (
             files?.files.map((f) => (
               <li key={f.path}>
                 <button
                   type="button"
                   onClick={() => setFile(f.path)}
+                  aria-current={f.path === file || undefined}
                   title={f.path}
                   className={cn(
                     'flex w-full items-center gap-2 px-3 py-0.5 text-left font-mono text-2xs',
@@ -418,15 +424,15 @@ function Compare({ group, stats }: { group: RaceGroup; stats: Record<string, Sta
         </ul>
         <div className="min-w-0 flex-1 overflow-auto text-sm">
           {file && (
-            <div className="flex border-b border-border-hairline bg-surface-1">
-              <div className="w-1/2 truncate border-r border-border-hairline px-3 py-1 font-mono text-2xs text-fg-subtle/80">
+            <div className="flex bg-surface-1">
+              <div className="w-1/2 truncate px-3 py-1 font-mono text-2xs text-fg-muted">
                 {labelOf(left)}
               </div>
-              <div className="w-1/2 truncate px-3 py-1 font-mono text-2xs text-fg-subtle/80">{labelOf(right)}</div>
+              <div className="w-1/2 truncate px-3 py-1 font-mono text-2xs text-fg-muted">{labelOf(right)}</div>
             </div>
           )}
           {file && diff !== null && hunks.length === 0 && (
-            <p className="px-3 py-3 font-sans text-xs text-fg-subtle">No text changes (binary or mode only)</p>
+            <p className="px-3 py-3 font-display text-xs text-fg-muted">No text changes (binary or permissions only).</p>
           )}
           {hunks.map((hunk, i) => (
             // `head` scope: a comparison is read-only, so no stage/discard.
@@ -470,7 +476,7 @@ async function mergeRun(group: RaceGroup, run: RaceRun): Promise<void> {
       const message = await askText(
         `Commit ${runName(group, run)}'s uncommitted changes`,
         { label: 'Commit message', value: `${group.label} (${runName(group, run)})` },
-        'commit',
+        'Commit',
       );
       if (message === null) return;
       await gitStage(run.path, ['.']);
@@ -489,9 +495,9 @@ async function mergeRun(group: RaceGroup, run: RaceRun): Promise<void> {
         title: `Merge ${run.branch} into ${base}?`,
         body:
           strategy === 'fast-forward'
-            ? `${plural(ahead, 'commit')}, fast-forwarded — ${base} has not moved since the race started.`
+            ? `${plural(ahead, 'commit')}, added straight onto ${base}, which hasn't moved since the agents started.`
             : `${plural(ahead, 'commit')}. ${base} has ${plural(behind, 'new commit')} since, so this makes a merge commit.`,
-        confirmLabel: 'merge',
+        confirmLabel: 'Merge',
       });
       if (!ok) return;
       const result = await gitMerge(group.repo, run.branch);
@@ -502,7 +508,7 @@ async function mergeRun(group: RaceGroup, run: RaceRun): Promise<void> {
         for (const c of conflicted) {
           useWorkspace.getState().openMerge(`${group.repo}${sep}${c.path.replace(/\//g, sep)}`, group.repo);
         }
-        toastError(`Merge stopped on ${plural(conflicted.length, 'conflict')} — resolve them, then commit`);
+        toastError(`The merge stopped on ${plural(conflicted.length, 'conflict')}. Resolve them, then commit.`);
         return;
       }
       toast(`Merged ${run.branch} into ${base}`);
@@ -511,7 +517,7 @@ async function mergeRun(group: RaceGroup, run: RaceRun): Promise<void> {
     const others = group.runs.filter((r) => r !== run);
     if (others.length > 0) await removeRuns(group, others);
   } catch (err) {
-    toastError(`Merge failed: ${errorText(err)}`);
+    toastError(`Couldn't merge. ${friendlyError(err).message}`);
   }
 }
 
@@ -544,14 +550,14 @@ async function removeRuns(group: RaceGroup, runs: RaceRun[]): Promise<void> {
         .join(', ')})`,
   );
   const ok = await askConfirm({
-    title: runs.length === 1 ? `Remove ${runName(group, runs[0]!)}?` : `Remove the other ${runs.length} runs?`,
+    title: runs.length === 1 ? `Delete ${runName(group, runs[0]!)}?` : `Delete the other ${runs.length} runs?`,
     body:
       (lost.length > 0
         ? `This deletes work that is not in ${group.baseBranch ?? 'the base'}: ${lost.join('; ')}.`
         : `Everything they did is already in ${group.baseBranch}.`) +
-      ' Their worktrees, branches and any open agent tabs go too.',
-    confirmLabel: 'remove',
-    destructive: lost.length > 0,
+      " Their checkouts, branches and any open agent tabs go too. This can't be undone.",
+    confirmLabel: 'Delete',
+    destructive: true,
   });
   if (!ok) return;
 
@@ -575,9 +581,9 @@ async function removeRuns(group: RaceGroup, runs: RaceRun[]): Promise<void> {
       });
       await gitBranchDelete(group.repo, run.branch, true);
     } catch (err) {
-      failed.push(`${run.branch}: ${errorText(err)}`);
+      failed.push(`${run.branch}: ${friendlyError(err).message}`);
     }
   }
-  if (failed.length > 0) toastError(`Could not remove ${failed.join('; ')}`);
-  else toast(`Removed ${plural(runs.length, 'run')}`);
+  if (failed.length > 0) toastError(`Couldn't delete ${failed.join('; ')}`);
+  else toast(`Deleted ${plural(runs.length, 'run')}`);
 }

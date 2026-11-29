@@ -9,7 +9,7 @@
 // help per option — so a choice like "acceptEdits" can say what it does
 // before you commit to it rather than after.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, TriangleAlert } from 'lucide-react';
 import { cn } from '../lib/cn';
@@ -156,6 +156,7 @@ function SelectPopover<T extends string>({
   const [focusIdx, setFocusIdx] = useState(0);
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const optId = useId();
 
   // Anchor under the trigger, or above it when the space below is too tight.
   // The Settings window is only 700px tall, so a six-row list opened from the
@@ -261,6 +262,7 @@ function SelectPopover<T extends string>({
         ref={listRef}
         role="listbox"
         aria-label={ariaLabel}
+        aria-activedescendant={`${optId}-${focusIdx}`}
         tabIndex={-1}
         onKeyDown={onKey}
         style={{ maxHeight: pos.maxHeight }}
@@ -272,8 +274,10 @@ function SelectPopover<T extends string>({
           return (
             <button
               key={o.value}
+              id={`${optId}-${idx}`}
               role="option"
               aria-selected={isCurrent}
+              tabIndex={-1}
               data-idx={idx}
               onMouseEnter={() => setFocusIdx(idx)}
               onClick={() => onChange(o.value)}
@@ -313,7 +317,7 @@ function SelectPopover<T extends string>({
                   )}
                 </span>
                 {o.hint && (
-                  <span className="mt-0.5 block font-display text-2xs leading-relaxed text-fg-subtle">
+                  <span className="mt-0.5 block font-display text-2xs leading-relaxed text-fg-muted">
                     {o.hint}
                   </span>
                 )}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, FolderOpen, PanelLeftOpen, ShieldAlert, Sparkles } from 'lucide-react';
+import { ChevronDown, FolderOpen, PanelLeftOpen, ShieldAlert } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import {
   AI_CLIS,
@@ -16,14 +16,20 @@ import {
   claudeWindow,
   disposeClaudeWindow,
   useClaudeCode,
-  type ClaudeChatItem,
   type ClaudeWindowPrefs,
 } from '../../state/claudeCode';
 import { useSettings } from '../../state/settings';
 import { useFiles } from '../../state/files';
 import { useWorkspace } from '../../state/workspace';
-import { ChatMarkdown } from '../ChatMarkdown';
-import { AttachmentNames, ChatRow, EditedFiles, basename } from './ClaudePanel';
+import {
+  EditedFiles,
+  ExamplePrompts,
+  NotInstalled,
+  Transcript,
+  TurnStatus,
+  basename,
+  modeName,
+} from './ClaudePanel';
 import { ClaudeComposer } from './ClaudeComposer';
 import { AgentConfigPickers } from './AgentConfigPickers';
 import { ClaudeHistoryRail, sessionLabel } from './ClaudeHistoryRail';
@@ -104,6 +110,8 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
   const [listable, setListable] = useState(!provider);
   const [opening, setOpening] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  // An example prompt picked from the empty state, for the composer to take.
+  const [seed, setSeed] = useState<{ text: string } | undefined>();
   const scrollRef = useRef<HTMLDivElement>(null);
   const remote = !!cwd?.startsWith('ssh://');
 
@@ -203,30 +211,12 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
   }, [sessionId]);
 
   if (status !== 'ready') {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-        <Sparkles size={20} strokeWidth={1.6} className="text-fg-subtle" />
-        {status === 'checking' ? (
-          <p className="font-display text-sm text-fg-subtle">
-            Looking for the {agent ?? 'Claude Code'} CLI…
-          </p>
-        ) : agent ? (
-          <>
-            <p className="font-display text-base text-fg-muted">{agent} isn&rsquo;t installed</p>
-            <p className="max-w-sm font-display text-sm leading-relaxed text-fg-subtle">
-              Install it and sign in, then reopen this tab. ARC uses your existing login.
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="font-display text-base text-fg-muted">Claude Code isn&rsquo;t installed</p>
-            <p className="max-w-sm font-display text-sm leading-relaxed text-fg-subtle">
-              Install the <code className="font-mono">claude</code> CLI and sign in, then reopen
-              this tab. ARC uses your existing login.
-            </p>
-          </>
-        )}
-      </div>
+    return status === 'checking' ? (
+      <p role="status" className="flex h-full items-center justify-center font-display text-sm text-fg-muted">
+        Looking for {agent ?? 'Claude Code'}…
+      </p>
+    ) : (
+      <NotInstalled agent={agent} onRetry={() => void detect()} roomy />
     );
   }
 
@@ -278,16 +268,16 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
           onClick={() => store.setState({ sidebarHidden: false })}
           aria-label="Show conversations"
           title="Show conversations"
-          className="absolute left-2 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-bg-panel text-fg-muted shadow-control ring-1 ring-edge-2 transition-colors hover:text-fg-base"
+          className="absolute left-2 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-bg-panel text-fg-muted shadow-control transition-colors hover:bg-bg-hover hover:text-fg-base focus-visible:ring-2 focus-visible:ring-accent/85"
         >
-          <PanelLeftOpen size={14} strokeWidth={1.9} />
+          <PanelLeftOpen size={14} strokeWidth={1.9} aria-hidden />
         </button>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           className={cn(
-            'flex h-10 shrink-0 items-center gap-2 border-b border-border-hairline pr-3',
+            'flex h-10 shrink-0 items-center gap-2 pr-3',
             hidden && listable ? 'pl-11' : 'pl-3',
           )}
         >
@@ -296,19 +286,19 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
             onClick={() => void pickFolder()}
             disabled={streaming}
             title={
-              cwd ? `${agent ?? 'Claude'} runs in ${cwd}. Click to change folder.` : 'Choose a folder'
+              cwd ? `${agent ?? 'Claude'} works in ${cwd}. Click to change folder.` : 'Choose a folder'
             }
             className="flex h-7 min-w-0 max-w-[40%] shrink-0 items-center gap-1.5 rounded-md px-2 font-display text-sm text-fg-base transition-colors hover:bg-surface-2 disabled:opacity-50"
           >
-            <FolderOpen size={13} strokeWidth={1.9} className="shrink-0 text-fg-muted" />
+            <FolderOpen size={13} strokeWidth={1.9} className="shrink-0 text-fg-muted" aria-hidden />
             <span className="truncate">{cwd ? basename(cwd) : 'Choose folder'}</span>
-            <ChevronDown size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" />
+            <ChevronDown size={12} strokeWidth={2} className="shrink-0 text-fg-subtle" aria-hidden />
           </button>
           <span className="min-w-0 flex-1 truncate font-display text-sm text-fg-muted">{title}</span>
           {costUsd > 0 && (
             <span
-              className="shrink-0 font-mono text-xs tabular-nums text-fg-subtle"
-              title="Spent in this window's turns"
+              className="shrink-0 font-display text-xs tabular-nums text-fg-muted"
+              title="Spent on this window's conversations"
             >
               ${costUsd.toFixed(2)}
             </span>
@@ -324,14 +314,18 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
             ) : opening && empty ? (
               <EmptyNote>Opening the conversation…</EmptyNote>
             ) : empty ? (
-              <EmptyState cwd={cwd} recent={sessions.slice(0, 3)} onOpen={open} />
+              <EmptyState
+                cwd={cwd}
+                agent={agent ?? 'Claude Code'}
+                recent={sessions.slice(0, 3)}
+                onOpen={open}
+                onExample={(text) => setSeed({ text })}
+              />
             ) : (
               <div className="flex flex-col gap-4">
-                {chat.map((item, i) => (
-                  <Row key={i} item={item} root={cwd} />
-                ))}
+                <Transcript chat={chat} root={cwd} roomy />
                 {streaming && !pending && (
-                  <span className="animate-pulse-soft font-display text-sm text-fg-subtle">
+                  <span className="animate-pulse-soft font-display text-sm text-fg-muted motion-reduce:animate-none">
                     Working…
                   </span>
                 )}
@@ -343,9 +337,9 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
         <div className="mx-auto w-full max-w-[760px] shrink-0 px-6 pb-5">
           {denials.length > 0 && (
             <p className="mb-2 flex items-start gap-1.5 font-display text-xs text-status-warn">
-              <ShieldAlert size={13} strokeWidth={2} className="mt-px shrink-0" />
+              <ShieldAlert size={13} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
               <span>
-                Blocked by the {mode} mode: {denials.join(', ')}
+                Blocked{provider ? '' : ` by the ${modeName(mode)} mode`}: {denials.join(', ')}
               </span>
             </p>
           )}
@@ -356,43 +350,29 @@ export function ClaudeWindow({ tabId }: { tabId: string }) {
             <ClaudeComposer
               store={store}
               agent={agent}
+              seed={seed}
               pickers={provider && <AgentConfigPickers store={store} provider={provider} />}
             />
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Transcript rows, set as a document: prompts are marked by a rule rather
- *  than a bubble, answers read as body text, and everything else is the
- *  panel's compact one-liner. */
-function Row({ item, root }: { item: ClaudeChatItem; root: string | null }) {
-  if (item.kind === 'user') {
-    return (
-      <div className="border-l-2 border-edge-2 pl-3">
-        <ChatMarkdown text={item.text} className="md-roomy text-fg-muted" />
-        <AttachmentNames names={item.attachments} />
-      </div>
-    );
-  }
-  if (item.kind === 'assistant') return <ChatMarkdown text={item.text} className="md-roomy" />;
-  return (
-    <div className="-mx-1 text-xs">
-      <ChatRow item={item} root={root} />
+      <TurnStatus agent={agent ?? 'Claude Code'} streaming={streaming} asking={!!pending} />
     </div>
   );
 }
 
 function EmptyState({
   cwd,
+  agent,
   recent,
   onOpen,
+  onExample,
 }: {
   cwd: string | null;
+  agent: string;
   recent: ClaudeSessionMeta[];
   onOpen: (id: string) => void;
+  onExample: (text: string) => void;
 }) {
   if (!cwd) return <EmptyNote>Choose a folder above to start a conversation.</EmptyNote>;
   return (
@@ -400,10 +380,16 @@ function EmptyState({
       <h1 className="font-display text-2xl font-semibold tracking-tight text-fg-base">
         {basename(cwd)}
       </h1>
-      <p className="mt-1 truncate font-mono text-xs text-fg-subtle">{cwd}</p>
+      <p className="mt-1 truncate font-mono text-xs text-fg-muted">{cwd}</p>
+      <p className="mt-6 font-display text-base text-fg-base">What should {agent} do?</p>
+      <p className="mt-1 font-display text-sm leading-relaxed text-fg-muted">
+        Describe it in plain words, the way you would to a colleague. It reads and edits files in
+        this folder, and every file it changes shows up for review. Try one of these:
+      </p>
+      <ExamplePrompts onPick={onExample} roomy />
       {recent.length > 0 && (
         <div className="mt-8">
-          <h2 className="font-display text-xs text-fg-subtle">Pick up where you left off</h2>
+          <h2 className="font-display text-xs text-fg-muted">Pick up where you left off</h2>
           <ul className="mt-2">
             {recent.map((s) => (
               <li key={s.id}>
@@ -415,7 +401,7 @@ function EmptyState({
                   <span className="min-w-0 flex-1 truncate font-display text-sm text-fg-base">
                     {sessionLabel(s)}
                   </span>
-                  <span className="shrink-0 font-display text-2xs text-fg-subtle">
+                  <span className="shrink-0 font-display text-2xs text-fg-muted">
                     {new Date(s.updatedAt).toLocaleDateString(undefined, {
                       month: 'short',
                       day: 'numeric',
@@ -432,5 +418,9 @@ function EmptyState({
 }
 
 function EmptyNote({ children }: { children: React.ReactNode }) {
-  return <p className="pt-[18vh] text-center font-display text-sm text-fg-subtle">{children}</p>;
+  return (
+    <p role="status" className="pt-[18vh] text-center font-display text-sm text-fg-muted">
+      {children}
+    </p>
+  );
 }
